@@ -66,6 +66,24 @@ export function apiRangeProblem(api: number, min: number | null | undefined, max
   return `${f(api)} API is outside this product's range (${f(lo)} to ${f(hi)}, plus or minus ${f(margin)} allowed).`;
 }
 
+/** An API read at a hot (or cold) temperature, brought back to 60 F by the product's expansion, the way the published
+ *  range is stated. A BOL gravity of 66.2 at 76.8 F is about 63.9 at 60 F. */
+export function apiAtSixty(api: number, tempF: number | null | undefined, alphaPerF: number | null | undefined): number {
+  const t = tempF == null ? NaN : Number(tempF), a = alphaPerF == null ? NaN : Number(alphaPerF);
+  if (!Number.isFinite(t) || !Number.isFinite(a) || !Number.isFinite(api) || api <= -131.5) return api;
+  const sg = 141.5 / (api + 131.5);
+  return 141.5 / (sg * (1 + a * (t - 60))) - 131.5;
+}
+
+/** The range check for a typed API with its temperature: compared at 60 F, because that is what the range is. */
+export function apiRangeProblemAt(api: number, tempF: number | null | undefined, alphaPerF: number | null | undefined, min: number | null | undefined, max: number | null | undefined, margin = API_RANGE_MARGIN): string | null {
+  const at60 = apiAtSixty(api, tempF, alphaPerF);
+  const msg = apiRangeProblem(at60, min, max, margin);
+  if (!msg) return null;
+  const f = (n: number) => String(Math.round(n * 10) / 10);
+  return Math.abs(at60 - api) > 0.05 ? `${f(api)} API at ${f(Number(tempF))}°F is ${f(at60)} at 60°F. ${msg}` : msg;
+}
+
 const HOUR_MS = 3600 * 1000;
 const LAST_READING_MAX_AGE_MS = 7 * 24 * HOUR_MS;
 

@@ -141,3 +141,12 @@ test("API range block", () => {
   assert.equal(apiRangeProblem(41, null, null), null);
   assert.equal(apiRangeProblem(-1.7, -2.04, -1.31), null);
 });
+
+import { apiAtSixty, apiRangeProblemAt } from "./apiBasis.ts";
+test("a hot BOL gravity is brought back to 60 F before the range check", () => {
+  const at60 = apiAtSixty(66.2, 76.8, 0.00069);
+  assert.ok(at60 > 63.7 && at60 < 64.1, String(at60));
+  // 66.2 API at 76.8 F is inside regular's 55-64 (+-2) range once corrected; the raw number alone was just outside.
+  assert.equal(apiRangeProblemAt(66.2, 76.8, 0.00069, 55, 64), null);
+  assert.ok(apiRangeProblemAt(70, 60, 0.00069, 55, 64));
+});

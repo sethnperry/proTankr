@@ -6,7 +6,7 @@
 import { useRef } from "react";
 import { useFinishLeave } from "./useFinishLeave";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
-import { apiRangeProblem } from "../../utils/apiBasis";
+import { apiRangeProblemAt } from "../../utils/apiBasis";
 import { useSequencePrefill } from "./useSequencePrefill";
 import { useSequenceState } from "./useSequenceState";
 import { numOrNull } from "../../components/trip/tripUi";
@@ -192,7 +192,7 @@ export function useFinishSequence(props: LoadingModalProps, b: ReturnType<typeof
     }
 
     const prod = catalog.find((p) => p.product_id === group.productId);
-    const rangeMsg = apiRangeProblem(apiN, prod?.api_min, prod?.api_max);
+    const rangeMsg = apiRangeProblemAt(apiN, tempN, (prod as any)?.alpha_per_f, prod?.api_min, prod?.api_max);
     if (rangeMsg) { setSeqError(rangeMsg); return; }
 
     // The cap here is the compartments' safety cap (never the driver's own plan cap: a custom cap can be loaded

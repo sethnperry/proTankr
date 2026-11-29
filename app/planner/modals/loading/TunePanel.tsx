@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
-import { apiRangeProblem } from "../../utils/apiBasis";
+import { apiRangeProblemAt } from "../../utils/apiBasis";
 import ValueEntryOverlay from "../../components/ValueEntryOverlay";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../../cards/cardTheme";
 
@@ -53,7 +53,7 @@ export function TunePanel({
     const api = Number(apiStr);
     const t = Number(tempStr);
     const prod = catalog.find((p) => p.product_id === editing.productId);
-    const rangeMsg = Number.isFinite(api) ? apiRangeProblem(api, prod?.api_min, prod?.api_max) : null;
+    const rangeMsg = Number.isFinite(api) ? apiRangeProblemAt(api, t, (prod as any)?.alpha_per_f, prod?.api_min, prod?.api_max) : null;
     if (rangeMsg) { setTuneErr(rangeMsg); return; }
     if (Number.isFinite(api) && api > -10 && apiStr.trim() !== "" && apiStr.trim() !== "-" && Number.isFinite(t)) {
       onTune(editing.productId, Math.round(api * 10) / 10, Math.round(t * 10) / 10);
