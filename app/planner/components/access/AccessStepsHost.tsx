@@ -33,6 +33,13 @@ export function AccessStepsHost({ userId, companyId, onCardIssued }: {
   const qc = useQueryClient();
   const { data: catalog } = useTerminalsCatalog();
   const [open, setOpen] = useState<{ terminalId: string; fromLoad: boolean; setupOnly?: boolean } | null>(null);
+  // Tell other sheets (the arrival sourcing sheet) whether this one is up, so they wait their turn instead of stacking on it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    (window as any).__accessStepsOpen = !!open;
+    window.dispatchEvent(new CustomEvent("protankr:access-steps-state"));
+    return () => { (window as any).__accessStepsOpen = false; };
+  }, [open]);
 
   useEffect(() => {
     const onOpen = async (ev: Event) => {

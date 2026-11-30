@@ -34,6 +34,8 @@ const primaryBtn: React.CSSProperties = {
   textTransform: "uppercase", letterSpacing: "0.06em",
 };
 
+const DRAFT_KEY = "proTankr:planWizardDraft";
+
 export default function PlanWizard({
   open, mode, compartments, products, canSetCap, replacingLetter, busy, onSaveCaps, onFinish, onCancel,
 }: {
@@ -67,9 +69,32 @@ export default function PlanWizard({
   // Reset whenever the wizard is (re)opened.
   const wasOpen = React.useRef(false);
   React.useEffect(() => {
-    if (open && !wasOpen.current) { setStep(0); setPlan({}); setPinned([]); setCapText({}); setError(null); setFromSummary(false); }
+    if (open && !wasOpen.current) {
+      setStep(0); setPlan({}); setPinned([]); setCapText({}); setError(null); setFromSummary(false);
+      // First plan only: picks survive a reload or a closed app, so a driver never has to start over before saving.
+      if (mode === "first") {
+        try {
+          const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+          if (d && d.sig === sigRef.current && d.plan && typeof d.plan === "object") {
+            setPlan(d.plan); setPinned(Array.isArray(d.pinned) ? d.pinned : []); setCapText(d.capText ?? {});
+            const n = sigRef.current.split(",").length;
+            const answered = Object.keys(d.plan).length;
+            setStep(Math.min(answered, n));
+          }
+        } catch { /* no draft */ }
+      }
+    }
     wasOpen.current = open;
-  }, [open]);
+  }, [open, mode]);
+  const sigRef = React.useRef("");
+  sigRef.current = comps.map((c) => c.n).join(",");
+  React.useEffect(() => {
+    if (!open || mode !== "first") return;
+    try {
+      if (Object.keys(plan).length === 0) return;
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ sig: sigRef.current, plan, pinned, capText }));
+    } catch { /* storage blocked */ }
+  }, [open, mode, plan, pinned, capText]);
 
   const byId = useMemo(() => new Map<string, any>(products.map((p) => [p.product_id, p])), [products]);
   const total = comps.length;
@@ -99,6 +124,7 @@ export default function PlanWizard({
     // Fill in explicit empties so the plan always covers every compartment.
     const full: Record<number, CompPlanInput> = {};
     for (const c of comps) full[c.n] = plan[c.n] ?? { empty: true, productId: "" };
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     onFinish(full);
   };
 

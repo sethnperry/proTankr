@@ -31,6 +31,7 @@ export function WeightSteps({ m }: { m: SoloOnboardingModel }) {
           </div>
           {error && <div style={S.err}>{error}</div>}
           <button style={disabledPrimary(!tareInput)} disabled={!tareInput} onClick={saveTare}>Save & Continue</button>
+          <button style={S.secondary} onClick={backTo("safety")}>‹ Back</button>
         </div>
       )}
 

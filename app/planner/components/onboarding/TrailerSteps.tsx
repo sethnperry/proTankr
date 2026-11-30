@@ -7,7 +7,7 @@ import type { SoloOnboardingModel } from "./useSoloOnboarding";
 import { SAFETY_BUFFER_GAL, S, disabledPrimary, fmt, digits } from "./helpers";
 
 export function TrailerSteps({ m }: { m: SoloOnboardingModel }) {
-  const { busy, capIdx, capInput, caps, commitTrailer, compCount, error, safetyCapFor, saveCap, setCapIdx, setCapInput, setCompCount, setCurrentEquipment, setError, setStep, setTrailerNumber, skipTrailerBobtail, startTrailer, step, trailerNumber } = m;
+  const { backTo, busy, capIdx, capInput, caps, commitTrailer, compCount, error, safetyCapFor, saveCap, setCapIdx, setCapInput, setCompCount, setCurrentEquipment, setError, setStep, setTrailerNumber, skipTrailerBobtail, startTrailer, step, trailerNumber } = m;
   return (
     <>
       {/* ── Trailer ── */}
@@ -38,6 +38,7 @@ export function TrailerSteps({ m }: { m: SoloOnboardingModel }) {
               {busy ? "Skipping…" : "Skip — I'm bobtail (no trailer yet)"}
             </button>
           )}
+          <button style={S.secondary} onClick={backTo("truck")}>‹ Back to truck</button>
         </div>
       )}
 

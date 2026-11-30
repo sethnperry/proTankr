@@ -40,15 +40,23 @@ export default function HopSupplierFlow() {
   const [arrivalOpen, setArrivalOpen] = useState(false);
   const pk = (tripPickup ?? tripWaitingPickup ?? null) as { pickup_id: string; terminal_id: string | null; arrived_at: string | null; begin_at: string | null; left_at: string | null; outcome: string | null } | null;
   const pickupId = pk?.pickup_id ?? null;
+  // The access-steps sheet goes first; sourcing waits until it is closed.
+  const [accessUp, setAccessUp] = useState(false);
+  useEffect(() => {
+    const sync = () => setAccessUp(!!(window as any).__accessStepsOpen);
+    sync();
+    window.addEventListener("protankr:access-steps-state", sync);
+    return () => window.removeEventListener("protankr:access-steps-state", sync);
+  }, []);
   const atRack = !!pk && !!pk.arrived_at && !pk.begin_at && !pk.left_at && !pk.outcome && String(pk.terminal_id ?? "") === String(location.selectedTerminalId ?? "");
   useEffect(() => {
-    if (!atRack || !pickupId || !needsSupplier) return;
+    if (!atRack || !pickupId || !needsSupplier || accessUp) return;
     const key = `proTankr:supplierAsked:${pickupId}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* storage blocked: ask once per mount */ }
     setArrivalOpen(true);
-  }, [atRack, pickupId, needsSupplier]);
+  }, [atRack, pickupId, needsSupplier, accessUp]);
 
-  const open = (leaving && needsSupplier) || arrivalOpen;
+  const open = (leaving && needsSupplier) || (arrivalOpen && !accessUp);
   if (!open) return null;
   const leavingName: string = leaving ? couldntLoad.prev.terminalName : (terminalLabel ?? "this terminal");
   const done = () => { if (leaving) onLeaveSupplierDone(); setArrivalOpen(false); };
@@ -73,7 +81,7 @@ export default function HopSupplierFlow() {
           onPicks={onSupplierPicks}
           suppliers={tripSuppliers}
           onAddSupplier={addTripSupplier}
-          promptToken={1}
+          promptToken={0}
           onSkip={supplierPicks.skip}
           onSwitched={onSupplierSwitched}
         />

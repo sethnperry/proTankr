@@ -137,7 +137,8 @@ export function StartLoadSheet({
   // Re-seed each time the card opens, so a reopen reflects the current trip.
   useEffect(() => {
     if (!open) { setEdit(null); setQueue([]); return; }
-    setV(initial);
+    // One saved plan is the obvious choice: preselect it so a new driver doesn't have to open a list of one.
+    setV(!editing && !dispatchPlan && initial.planSlot == null && presets.length === 1 ? { ...initial, planSlot: presets[0].slot } : initial);
     if (!editing) {
       const missing = AUTO_KEYS.filter((k) => (k === "miles" ? !forDriver && !initial.beginMiles.trim() : !initial.orderNumber.trim()));
       if (missing.length) { setQueue(missing.slice(1)); openEdit(missing[0], initial); }

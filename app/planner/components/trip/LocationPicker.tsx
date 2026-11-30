@@ -33,6 +33,8 @@ import { CAPS, FIELD, HAIR, MUTE, PANEL } from "./deliveryUi";
 import { LocationEditor } from "./LocationEditor";
 
 const PAGE = 60;
+// At or under this many saved locations the picker lists them directly instead of asking for a city first.
+const FEW_LOCATIONS = 8;
 
 export function LocationBrowser({
   origin = null, locations: allLocations, tanks = [], companyId, userId, onPick, onChanged, selectedLocationId = null, onToggleStar, kinds,
@@ -220,6 +222,12 @@ export function LocationBrowser({
               {list.slice(0, limit).map((l) => storeRow(l, true))}
               {list.length > limit && toggleBtn(false, () => setLimit((n) => n + PAGE), `Show ${Math.min(PAGE, list.length - limit)} more`)}
             </div>
+          ) : onPick && !cityObj && locations.length <= FEW_LOCATIONS ? (
+            // A handful of saved stores: just list them (city on each), no city step.
+            <>
+              <div className="grid grid-cols-1 gap-2">{[...locations].filter((l) => l.is_active !== false).sort(byNumberThenName).map((l) => storeRow(l, true))}</div>
+              {newBtn}
+            </>
           ) : cityObj ? (
             <>
               <div className="text-sm text-white/70 flex items-center justify-between gap-2">

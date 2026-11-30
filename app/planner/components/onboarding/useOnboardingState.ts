@@ -73,6 +73,8 @@ export function useOnboardingState(props: SoloOnboardingProps) {
         const firstTruck = (truckRows ?? [])[0] as { truck_id: string } | undefined;
         const firstTrailer = (trailerRows ?? [])[0] as { trailer_id: string } | undefined;
         truckIdRef.current = firstTruck?.truck_id ?? null;
+        if ((firstTruck as any)?.truck_name) setTruckNumber(String((firstTruck as any).truck_name));
+        if ((firstTrailer as any)?.trailer_name) setTrailerNumber(String((firstTrailer as any).trailer_name));
         trailerIdRef.current = firstTrailer?.trailer_id ?? null;
 
         const truckExists = Boolean(firstTruck);

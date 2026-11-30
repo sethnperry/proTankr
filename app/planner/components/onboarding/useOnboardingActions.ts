@@ -51,12 +51,18 @@ export function useOnboardingActions(s: OnboardingState) {
     if (!num) { setError("Enter your truck number."); return; }
     setBusy(true); setError(null);
     try {
-      const { data, error: e } = await supabase
-        .from("trucks")
-        .insert({ truck_name: num, active: true, company_id: companyId })
-        .select("truck_id").single();
-      if (e) throw e;
-      truckIdRef.current = String((data as any).truck_id);
+      if (truckIdRef.current) {
+        // Back to this step after the truck was saved: fix the number in place, never add a second truck.
+        const { error: e } = await supabase.from("trucks").update({ truck_name: num }).eq("truck_id", truckIdRef.current);
+        if (e) throw e;
+      } else {
+        const { data, error: e } = await supabase
+          .from("trucks")
+          .insert({ truck_name: num, active: true, company_id: companyId })
+          .select("truck_id").single();
+        if (e) throw e;
+        truckIdRef.current = String((data as any).truck_id);
+      }
       builtRef.current = true;
       setStep("trailer");
     } catch (e: any) {
@@ -131,13 +137,22 @@ export function useOnboardingActions(s: OnboardingState) {
     if (filled.length !== compCount) { setError("Please enter every compartment capacity."); return; }
     setBusy(true); setError(null);
     try {
-      const { data, error: e } = await supabase
-        .from("trailers")
-        .insert({ trailer_name: num, active: true, company_id: companyId })
-        .select("trailer_id").single();
-      if (e) throw e;
-      const trailerId = String((data as any).trailer_id);
-      trailerIdRef.current = trailerId;
+      let trailerId = trailerIdRef.current;
+      if (trailerId) {
+        // Back to this step after the trailer was saved: update it in place and rewrite its compartments.
+        const { error: e } = await supabase.from("trailers").update({ trailer_name: num }).eq("trailer_id", trailerId);
+        if (e) throw e;
+        const { error: de } = await supabase.from("trailer_compartments").delete().eq("trailer_id", trailerId);
+        if (de) throw de;
+      } else {
+        const { data, error: e } = await supabase
+          .from("trailers")
+          .insert({ trailer_name: num, active: true, company_id: companyId })
+          .select("trailer_id").single();
+        if (e) throw e;
+        trailerId = String((data as any).trailer_id);
+        trailerIdRef.current = trailerId;
+      }
 
       const rows = caps.map((c, i) => {
         const total = Number(c);

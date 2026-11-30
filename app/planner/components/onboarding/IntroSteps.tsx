@@ -7,7 +7,7 @@ import type { SoloOnboardingModel } from "./useSoloOnboarding";
 import { S, disabledPrimary } from "./helpers";
 
 export function IntroSteps({ m }: { m: SoloOnboardingModel }) {
-  const { busy, company, error, name, saveIdentity, saveTruck, setCompany, setName, setStep, setTruckNumber, step, truckNumber } = m;
+  const { backTo, busy, company, error, name, saveIdentity, saveTruck, setCompany, setName, setStep, setTruckNumber, step, truckNumber } = m;
   return (
     <>
       {/* ── Welcome ── */}
@@ -33,6 +33,7 @@ export function IntroSteps({ m }: { m: SoloOnboardingModel }) {
           </div>
           {error && <div style={S.err}>{error}</div>}
           <button aria-busy={!!(busy)} style={disabledPrimary(busy || !name.trim())} disabled={busy || !name.trim()} onClick={saveIdentity}>{busy ? "Saving…" : "Next"}</button>
+          <button style={S.secondary} onClick={backTo("welcome")}>‹ Back</button>
         </div>
       )}
 
@@ -47,6 +48,7 @@ export function IntroSteps({ m }: { m: SoloOnboardingModel }) {
           </div>
           {error && <div style={S.err}>{error}</div>}
           <button aria-busy={!!(busy)} style={disabledPrimary(busy || !truckNumber.trim())} disabled={busy || !truckNumber.trim()} onClick={saveTruck}>{busy ? "Saving…" : "Next"}</button>
+          <button style={S.secondary} onClick={backTo("identity")}>‹ Back</button>
         </div>
       )}
 

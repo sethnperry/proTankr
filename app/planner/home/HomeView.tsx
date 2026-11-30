@@ -1590,13 +1590,13 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         onChangeEquipment={addingLoad || editDispatchedId ? () => setPlanEquipOpen(true) : undefined}
         liveMiles={truckReading?.odometerMi ?? null}
         milesStatus={odometerStatus(truckReading ?? null, truckReadingFailed)}
-        suggestStart={async () => (truckReading?.city ? { city: truckReading.city, state: truckReading.state } : await truckLastKnownPlace(truckId))}
+        suggestStart={async () => (truckReading?.city ? { city: truckReading.city, state: truckReading.state } : ((await truckLastKnownPlace(truckId)) ?? (location.selectedCity ? { city: location.selectedCity, state: location.selectedState || null } : null)))}
       />
 
       <DispatchedBeginSheet open={beginPopOpen && !shell.equipOpen && !sheetOpen && !!openTrip}
         miles0={openTrip?.begin_miles == null ? "" : String(openTrip.begin_miles)} city0={openTrip?.start_city ?? ""} state0={openTrip?.start_state ?? ""}
         liveMiles={truckReading?.odometerMi ?? null}
-        suggestStart={async () => (truckReading?.city ? { city: truckReading.city, state: truckReading.state } : await truckLastKnownPlace(truckId))}
+        suggestStart={async () => (truckReading?.city ? { city: truckReading.city, state: truckReading.state } : ((await truckLastKnownPlace(truckId)) ?? (location.selectedCity ? { city: location.selectedCity, state: location.selectedState || null } : null)))}
         plannedTruckId={openTrip?.planned_truck_id ?? null} plannedTrailerId={openTrip?.planned_trailer_id ?? null} truckId={truckId ?? null} trailerId={trailerId ?? null}
         onChangeEquipment={() => shell.setEquipOpen(true)}
         onMore={() => { setBeginPopOpen(false); setSheetOpen(true); }}
