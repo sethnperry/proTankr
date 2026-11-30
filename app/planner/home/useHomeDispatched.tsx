@@ -104,7 +104,7 @@ import { type DispatchedItem } from "./DispatchedCard";
 import type { useHomeDelays } from "./useHomeDelays";
 
 export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
-  const { addingLoad, planEquip, setPlanEquip, setAddingLoad, children, compSizes, companyId, deliveryName, editing, emptyMoves, equipAsk, equipSawOpen, equipSwitching, equipment, location, locations, openTrip, parkStampRef, plannedNames, resumeAfterMove, resumeDraft, router, setBusy, setEquipAsk, setEquipSwitching, setError, setNotice, setPlannedNames, setSheetOpen, setVerifyActive, setVerifyTripId, sheetPresets, shell, snap, state, store, storedLocId, suppliers, syncNow, terminalName, trailerId, trips, truckId, userId, verifyActive, verifyBaseTerminal, verifyTripId } = p;
+  const { shift, askShiftStart, addingLoad, planEquip, setPlanEquip, setAddingLoad, children, compSizes, companyId, deliveryName, editing, emptyMoves, equipAsk, equipSawOpen, equipSwitching, equipment, location, locations, openTrip, parkStampRef, plannedNames, resumeAfterMove, resumeDraft, router, setBusy, setEquipAsk, setEquipSwitching, setError, setNotice, setPlannedNames, setSheetOpen, setVerifyActive, setVerifyTripId, sheetPresets, shell, snap, state, store, storedLocId, suppliers, syncNow, terminalName, trailerId, trips, truckId, userId, verifyActive, verifyBaseTerminal, verifyTripId } = p;
 
   // ── Loads dispatch planned for this driver ───────────────────────────────
   const dispatchedList = useMemo(() => (userId ? dispatchedForDriver(trips, userId) : []), [trips, userId]);
@@ -235,6 +235,13 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     setVerifyActive(false);
     void syncNow();
   };
+  // Every way of beginning a dispatched load starts the shift first when one isn't running (the big button already does,
+  // through runGates): the Run button in the Trips chip and a tap from the Trips list used to skip it.
+  const beginDispatchedGated = (tripId?: string) => {
+    const go = () => void askEquipment(() => beginDispatchedLoad(tripId));
+    if (shift.current) { go(); return; }
+    askShiftStart("Every trip is part of a shift, so your shift starts with it. If you started earlier, change the time.", go, { always: true });
+  };
   const beginDispatchedLoad = (tripId?: string) => {
     const trip = tripId ? dispatchedList.find((t) => t.trip_id === tripId) : dispatchedList[0];
     if (!store || !userId || !trip || openTrip) return;
@@ -309,7 +316,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     const params = new URLSearchParams(window.location.search);
     params.delete("run");
     window.history.replaceState(null, "", window.location.pathname + (params.toString() ? `?${params}` : ""));
-    if (!openTrip && dispatchedList.some((t) => t.trip_id === id)) void askEquipment(() => beginDispatchedLoad(id));
+    if (!openTrip && dispatchedList.some((t) => t.trip_id === id)) beginDispatchedGated(id);
   }, [dispatchedList.length, openTrip?.trip_id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (verifyTripId && openTrip?.trip_id === verifyTripId) {
@@ -577,5 +584,5 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
   useEffect(() => {
     if (addingLoad && equipment.currentTruckName && defaultPlanEquip.current) { defaultPlanEquip.current = false; setPlanEquip(null); }
   }, [equipment.currentTruckName, addingLoad]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { ...p, openDispatchedEdit, editDispatchedId, setEditDispatchedId, dTrip, dChildren, beginPopOpen, setBeginPopOpen, confirmBeginPop, dispatchedList, dispatchedItems, openEquipPicker, askEquipment, parkPreset, alignPlannerToPickup, beginDispatchedLoad, swapDispatched, dispatchedPickup, startPickupChange, initialValues, submit } as const;
+  return { ...p, beginDispatchedGated, openDispatchedEdit, editDispatchedId, setEditDispatchedId, dTrip, dChildren, beginPopOpen, setBeginPopOpen, confirmBeginPop, dispatchedList, dispatchedItems, openEquipPicker, askEquipment, parkPreset, alignPlannerToPickup, beginDispatchedLoad, swapDispatched, dispatchedPickup, startPickupChange, initialValues, submit } as const;
 }
