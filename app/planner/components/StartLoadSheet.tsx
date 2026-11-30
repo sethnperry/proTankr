@@ -146,6 +146,13 @@ export function StartLoadSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Presets can arrive after the card opens: preselect the only saved plan whenever it shows up and none is chosen.
+  useEffect(() => {
+    if (!open || editing || dispatchPlan || presets.length !== 1) return;
+    setV((s) => (s.planSlot == null ? { ...s, planSlot: presets[0].slot } : s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, presets]);
+
   const initialMiles = initial.beginMiles;
   useEffect(() => {
     if (!open || liveMiles == null || editing) return;
