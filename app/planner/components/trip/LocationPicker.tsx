@@ -187,7 +187,10 @@ export function LocationBrowser({
       <AreaChooser noCity open={areaOpen} locations={locations} value={area ?? { state: "", county: "", city: "" }}
         onPick={(p) => { setArea({ ...p, city: "" }); setLimit(PAGE); setQuery(""); setShowAll(false); setCitiesOpen(false); }} onClose={() => setAreaOpen(false)} />
       {locations.length === 0 ? (
-        <div style={{ ...PANEL, fontSize: 14, color: MUTE, padding: 14 }}>No saved locations yet.</div>
+        <div>
+          <div style={{ ...PANEL, fontSize: 14, color: MUTE, padding: 14 }}>No saved locations yet. Add the store you are delivering to and it is saved for next time.</div>
+          {newBtn}
+        </div>
       ) : (
         <div className="space-y-4">
           {onPick && (
