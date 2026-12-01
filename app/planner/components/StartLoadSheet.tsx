@@ -18,6 +18,7 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { StartLoadDelivery } from "@/lib/trips/tripLogic";
 import { locationPlace, locationTitle, type DeliveryLocation, type LatLon, type LocationTank } from "@/lib/trips/deliveryLocations";
 import { LocationPicker } from "./trip/LocationPicker";
+import { usePlanPreselect } from "./startLoad/usePlanPreselect";
 import { PlanLine, type PlanLineComp } from "./PlanLine";
 import { currentCity, type StartPlace } from "@/lib/trips/startPlace";
 import { SupplierPicker } from "./trip/SupplierPicker";
@@ -137,8 +138,7 @@ export function StartLoadSheet({
   // Re-seed each time the card opens, so a reopen reflects the current trip.
   useEffect(() => {
     if (!open) { setEdit(null); setQueue([]); return; }
-    // One saved plan is the obvious choice: preselect it so a new driver doesn't have to open a list of one.
-    setV(!editing && !dispatchPlan && initial.planSlot == null && presets.length === 1 ? { ...initial, planSlot: presets[0].slot } : initial);
+    setV(initial);
     if (!editing) {
       const missing = AUTO_KEYS.filter((k) => (k === "miles" ? !forDriver && !initial.beginMiles.trim() : !initial.orderNumber.trim()));
       if (missing.length) { setQueue(missing.slice(1)); openEdit(missing[0], initial); }
@@ -146,12 +146,7 @@ export function StartLoadSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Presets can arrive after the card opens: preselect the only saved plan whenever it shows up and none is chosen.
-  useEffect(() => {
-    if (!open || editing || dispatchPlan || presets.length !== 1) return;
-    setV((s) => (s.planSlot == null ? { ...s, planSlot: presets[0].slot } : s));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, presets]);
+  usePlanPreselect(open, !!editing || !!dispatchPlan, presets, setV);
 
   const initialMiles = initial.beginMiles;
   useEffect(() => {
