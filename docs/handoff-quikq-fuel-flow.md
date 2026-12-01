@@ -126,3 +126,28 @@ Nothing uses Capacitor `appStateChange`.
 - Repo rules in `CLAUDE.md` apply: size-limit tests in `app/planner/architecture.test.ts` (400 lines per file in
   `modals/loading`, 450 for components), so new logic goes in small files. Migrations are applied through the Supabase
   Management API (`POST /v1/projects/<ref>/database/query`).
+
+## Addendum: scope narrowed to web/PWA, and what was built (2026-12-02)
+
+Capacitor and `@capacitor/app-launcher` are out of scope for now; nothing native was touched. Built:
+
+- `lib/fuel/quikq.ts` (+ test): pure helpers and the isolated `openQuikQ()` launch experiment (Android intent link by package,
+  one string). Delete or swap that one function to remove the experiment. Setting key `quikq_launch` in `platform_settings`
+  (`android_package`, `return_window_min`), edited on the ProTankr Dash (`app/superadmin/QuikQSettingsCard.tsx`); an empty
+  package turns the launch off. A QuikQ method is an RFID / account method whose name matches quikq/quickq.
+- Saved defaults: `profiles.fuel_default_products` and `fuel_default_method_id` (migration `20261203000000`, applied), hook
+  `lib/fuel/useFuelDefaults.ts`. Product chips on the fuel grid save on tap; the method is saved when a stop is staged or
+  finished; the default method's tile is first and says "Default".
+- Staging: the QuikQ tile stages the stop (method, odometer, product, phone position) then tries the launch. With the
+  odometer already known (tracker, or typed earlier) that is one tap; otherwise the pop-out asks for it and has an
+  OPEN QUIKQ button. A staged banner (Open QuikQ again / Finished Fueling / store link on fallback) stays on the grid.
+- Return: `lib/fuel/useQuikQReturn.ts` fires once after a hide then visible (or a reload) inside the window;
+  `QuikQReturnSheet` offers Finished Fueling (gallons optional) and Pump Down (the existing form). "Not yet" closes it;
+  the marker is cleared the moment it fires or expires, so nothing nags. Wiring is in `FuelSheetHost.tsx`, which wraps
+  `FuelSheet.tsx` (the screen, now `FuelSheetMain`).
+
+Tested (headless Chromium with an Android user agent, demo solo account; test data removed afterwards): staging, the
+intent navigation attempt, the fallback message with store link, the return sheet on a simulated hide/show, Finished
+Fueling with no gallons (saved complete), Pump Down from the return sheet (form opens), Not yet / reload / no re-show,
+cancelling a staged draft. NOT tested: whether the intent link really opens QuikQ on a phone (headless can't), an installed
+PWA, and the Geotab-linked odometer prefill (the demo truck has no tracker; the prefill is the existing `liveOdometer`).
