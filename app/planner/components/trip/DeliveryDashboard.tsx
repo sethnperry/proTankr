@@ -82,7 +82,6 @@ import { saveTankOrder, type DelayReason, type TripSettings } from "@/lib/trips/
 import { TankPickList } from "./TankPickList";
 import { LocationEditor } from "./LocationEditor";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
-import { locationSetupGaps, setupGapText } from "@/lib/trips/locationSetup";
 import { CaptureSheet } from "@/app/planner/components/capture/CaptureSheet";
 import {
   SignatureAccept,
@@ -609,16 +608,9 @@ export function DeliveryDashboard({
     for (const c of rows) if (!ids.includes(c.product_id)) ids.push(c.product_id);
     return ids;
   }, [rows]);
-  // A store that is missing its tanks or address gets a link to its edit page.
+  // The store's edit page is always one tap away.
   const [editStoreOpen, setEditStoreOpen] = useState(false);
   const { data: productCatalog } = useProductsCatalog();
-  const setupGaps = useMemo(
-    () => (delivery.location_id && location
-      ? locationSetupGaps(location, locationTanks.filter((t) => t.location_id === delivery.location_id), productIdsHere.filter(Boolean) as string[], (c, t) => acceptsProduct(c, t))
-      : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [delivery.location_id, location, locationTanks, productIdsHere],
-  );
   const lastFor = (pid: string | null): StoreDelivery | null =>
     pid ? pastDrops.find((x) => x.products.some((p) => p.productId === pid)) ?? null : null;
   // The last drop's after reading for a tank, for gallons sold since.
@@ -1210,13 +1202,10 @@ export function DeliveryDashboard({
           <div style={{ fontSize: 12, color: muted, margin: "0 2px 10px" }}>
             {pumpOff ? "Pump off" : "Delivery"} · arrived {fmtTime(arrivedAt)}
           </div>
-          {setupGaps?.any && companyId && userId && (
+          {companyId && userId && location && (
             <button type="button" onClick={() => setEditStoreOpen(true)}
-              style={{ display: "block", width: "100%", textAlign: "left", margin: "0 0 10px", padding: "12px 14px", border: "1px solid rgba(251,191,36,0.6)", background: "rgba(251,191,36,0.08)", color: "#fff", cursor: "pointer" }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#fbbf24" }}>This store isn't fully set up</div>
-              <div style={{ fontSize: 13, color: muted, marginTop: 2 }}>
-                {setupGapText(setupGaps, (id) => productInfo(id).code || productInfo(id).name)}. Tap to edit the store ›
-              </div>
+              style={{ display: "block", margin: "0 0 8px auto", padding: "4px 2px", background: "none", border: "none", color: "#93c5fd", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              Edit store ›
             </button>
           )}
           <div style={{ ...sectionCard, padding: 0 }}>
