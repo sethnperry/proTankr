@@ -84,6 +84,30 @@ export function apiRangeProblemAt(api: number, tempF: number | null | undefined,
   return Math.abs(at60 - api) > 0.05 ? `${f(api)} API at ${f(Number(tempF))}°F is ${f(at60)} at 60°F. ${msg}` : msg;
 }
 
+/** How far past the published range a BOL reading can sit before we ask the driver to double-check it. Real loads run
+ *  well outside the spec sheet (a summer regular at 66+ API), so this is wide on purpose. */
+export const API_WARN_MARGIN = 6;
+
+export type ApiCheck = { level: "ok" | "warn" | "block"; message: string | null };
+
+/** Catches typos without blocking real BOL readings. "block" is only for numbers that cannot be an API gravity;
+ *  "warn" is a reading well outside the product's range or far from what it usually is: the screen says so once and
+ *  the driver's next tap uses it anyway. Compared at 60 F, because that is what the range is. */
+export function checkApiReading(api: number, tempF: number | null | undefined, alphaPerF: number | null | undefined,
+  min: number | null | undefined, max: number | null | undefined, ref?: number | null): ApiCheck {
+  if (!Number.isFinite(api)) return { level: "block", message: "Enter the API as a number." };
+  const r = ref == null ? NaN : Number(ref);
+  const lowest = Number.isFinite(r) && r < 5 ? -10 : 5;
+  if (api > 90 || api < lowest) return { level: "block", message: `${api} can't be an API gravity. Check the reading.` };
+  const at60 = apiAtSixty(api, tempF, alphaPerF);
+  if (apiRangeProblem(at60, min, max, API_WARN_MARGIN)) {
+    const f = (n: number) => String(Math.round(n * 10) / 10);
+    return { level: "warn", message: `${f(at60)} API at 60°F is well outside the usual ${f(Number(min))} to ${f(Number(max))} for this product. Double-check it against the BOL.` };
+  }
+  if (Number.isFinite(r) && Math.abs(api - r) > 15) return { level: "warn", message: `${api} API is far from this product's usual (about ${Math.round(r)}). Double-check it against the BOL.` };
+  return { level: "ok", message: null };
+}
+
 const HOUR_MS = 3600 * 1000;
 const LAST_READING_MAX_AGE_MS = 7 * 24 * HOUR_MS;
 

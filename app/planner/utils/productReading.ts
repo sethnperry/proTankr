@@ -6,19 +6,16 @@
 // teach the terminal's temperature bias.
 
 import { supabase } from "@/lib/supabase/client";
-import { apiRangeProblemAt, isPlausibleApi } from "./apiBasis";
+import { checkApiReading, type ApiCheck } from "./apiBasis";
 
 type CatalogProduct = { product_id: string; api_60?: number | null; alpha_per_f?: number | null; api_min?: number | null; api_max?: number | null; canonical_product_id?: string | null };
 
-/** Returns a sentence to show when the reading doesn't fit the product, else null. */
-export function readingProblem(catalog: CatalogProduct[], productId: string, api: number | null, tempF: number | null): string | null {
-  if (api == null) return null;
+/** How a reading fits the product: "block" only for a number that can't be an API, "warn" for one well outside the
+ *  usual (the caller says so once and lets the next save through), else ok. Real BOLs run off the spec sheet. */
+export function readingCheck(catalog: CatalogProduct[], productId: string, api: number | null, tempF: number | null): ApiCheck {
+  if (api == null) return { level: "ok", message: null };
   const cp = catalog.find((p) => p.product_id === productId);
-  const range = apiRangeProblemAt(api, tempF, cp?.alpha_per_f as any, cp?.api_min as any, cp?.api_max as any);
-  if (range) return range;
-  const ref = cp?.api_60;
-  if (!isPlausibleApi(api, ref as any)) return `${api} API doesn't look right for this product${ref != null ? ` (about ${Math.round(Number(ref))})` : ""}. Check the reading.`;
-  return null;
+  return checkApiReading(api, tempF, cp?.alpha_per_f as any, cp?.api_min as any, cp?.api_max as any, cp?.api_60 as any);
 }
 
 /** Copies a reading to this rack's rows for the same product family (D2 and its dyed variant). Update-only. */
@@ -59,10 +56,13 @@ export async function feedTempBias(terminalId: string, city: string, state: stri
 export async function saveProductReading(i: {
   rackId: string; terminalId: string; productId: string; api: number | null; tempF: number | null; userId: string | null;
   city: string; state: string; catalog: CatalogProduct[]; rackProductIds: string[];
-}): Promise<{ error: string | null }> {
+  /** The driver already saw the warning for this reading and chose to keep it. */
+  confirmedWarning?: boolean;
+}): Promise<{ error: string | null; warning?: boolean }> {
   if (i.api == null && i.tempF == null) return { error: "Enter an API, a temperature, or both." };
-  const problem = readingProblem(i.catalog, i.productId, i.api, i.tempF);
-  if (problem) return { error: problem };
+  const chk = readingCheck(i.catalog, i.productId, i.api, i.tempF);
+  if (chk.level === "block") return { error: chk.message };
+  if (chk.level === "warn" && !i.confirmedWarning) return { error: `${chk.message} Tap Save again to use it anyway.`, warning: true };
   // Only the columns given are written, so an existing Out flag stays as it is.
   const row: Record<string, unknown> = { rack_id: i.rackId, product_id: i.productId, updated_at: new Date().toISOString(), updated_by: i.userId || null, active: true };
   if (i.api != null) row.last_api = i.api;

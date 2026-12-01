@@ -77,6 +77,7 @@ export function TerminalStatusSheet({
   const [rTemp, setRTemp] = useState("");
   const [rErr, setRErr] = useState<string | null>(null);
   const [rOut, setROut] = useState(false);
+  const warnedReading = React.useRef<string | null>(null);
   const openReading = (p: TerminalProductStatus) => {
     setReading(p); setRErr(null); setROut(p.isOut);
     setRApi(p.lastApi != null ? String(p.lastApi) : "");
@@ -96,7 +97,9 @@ export function TerminalStatusSheet({
       const r = await saveProductReading({
         rackId, terminalId, productId: reading.productId, api, tempF, userId,
         city: t?.city ?? "", state: t?.state ?? "", catalog: catalog as any, rackProductIds: products.map((x) => x.productId),
+        confirmedWarning: warnedReading.current === `${reading.productId}|${api}|${tempF}`,
       });
+      if (r.warning) warnedReading.current = `${reading.productId}|${api}|${tempF}`;
       if (r.error) { setRErr(r.error); return; }
     }
     const p = reading;

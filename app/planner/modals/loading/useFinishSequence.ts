@@ -6,7 +6,7 @@
 import { useRef } from "react";
 import { useFinishLeave } from "./useFinishLeave";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
-import { apiRangeProblemAt } from "../../utils/apiBasis";
+import { apiGate } from "./apiGate";
 import { useSequencePrefill } from "./useSequencePrefill";
 import { useSequenceState } from "./useSequenceState";
 import { numOrNull } from "../../components/trip/tripUi";
@@ -24,6 +24,7 @@ export function useFinishSequence(props: LoadingModalProps, b: ReturnType<typeof
   const { productNameById, persistedCapForComp, report, onEditLoad, onLoaded, trip, editingReport, setEditingReport, orderedCompLines } = b;
   const st = useSequenceState(b);
   const capWarned = useRef<string | null>(null);
+  const apiWarned = useRef<string | null>(null);
   const catalog = useProductsCatalog().data;
   const {
     compSeqIndex,
@@ -192,8 +193,8 @@ export function useFinishSequence(props: LoadingModalProps, b: ReturnType<typeof
     }
 
     const prod = catalog.find((p) => p.product_id === group.productId);
-    const rangeMsg = apiRangeProblemAt(apiN, tempN, (prod as any)?.alpha_per_f, prod?.api_min, prod?.api_max);
-    if (rangeMsg) { setSeqError(rangeMsg); return; }
+    const apiMsg = apiGate(apiWarned, `${compSeqIndex}|${apiN}|${tempN}`, apiN, tempN, prod, "Tap Next again");
+    if (apiMsg) { setSeqError(apiMsg); return; }
 
     // The cap here is the compartments' safety cap (never the driver's own plan cap: a custom cap can be loaded
     // right up to the safety cap). Going over the safety cap warns once and the second Next logs it, because a real

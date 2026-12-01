@@ -22,7 +22,7 @@
 // terminal card"). Behavior is otherwise unchanged from the original.
 
 import React, { useEffect, useState } from "react";
-import { copyToSiblings, feedTempBias, readingProblem } from "../utils/productReading";
+import { copyToSiblings, feedTempBias, readingCheck } from "../utils/productReading";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
 import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
@@ -63,6 +63,7 @@ export default function RackProductStatusModal({
   const [tempF, setTempF] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const warned = React.useRef<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -89,8 +90,12 @@ export default function RackProductStatusModal({
 
     const apiNum = api.trim() ? Number(api) : null;
     const tempNum = tempF.trim() ? Number(tempF) : null;
-    const rangeMsg = readingProblem(catalog, productId, apiNum, tempNum);
-    if (rangeMsg) { setError(rangeMsg); setSaving(false); return; }
+    const chk = readingCheck(catalog as any, productId, apiNum, tempNum);
+    if (chk.level === "block") { setError(chk.message); setSaving(false); return; }
+    if (chk.level === "warn") {
+      const k = `${productId}|${apiNum}|${tempNum}`;
+      if (warned.current !== k) { warned.current = k; setError(`${chk.message} Tap Done again to use it anyway.`); setSaving(false); return; }
+    }
 
     const { error: upsertErr } = await supabase.from("rack_product_status").upsert(
       {

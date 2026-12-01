@@ -3,9 +3,9 @@
 //
 // The "Load basis" panel in Plan Review.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
-import { apiRangeProblemAt } from "../../utils/apiBasis";
+import { checkApiReading } from "../../utils/apiBasis";
 import ValueEntryOverlay from "../../components/ValueEntryOverlay";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../../cards/cardTheme";
 
@@ -38,6 +38,7 @@ export function TunePanel({
   const [apiStr, setApiStr] = useState("");
   const [tempStr, setTempStr] = useState("");
   const [tuneErr, setTuneErr] = useState<string | null>(null);
+  const warned = useRef<string | null>(null);
   const catalog = useProductsCatalog().data;
 
   if (!rows || rows.length === 0) return null;
@@ -53,8 +54,12 @@ export function TunePanel({
     const api = Number(apiStr);
     const t = Number(tempStr);
     const prod = catalog.find((p) => p.product_id === editing.productId);
-    const rangeMsg = Number.isFinite(api) ? apiRangeProblemAt(api, t, (prod as any)?.alpha_per_f, prod?.api_min, prod?.api_max) : null;
-    if (rangeMsg) { setTuneErr(rangeMsg); return; }
+    const chk = Number.isFinite(api) ? checkApiReading(api, t, (prod as any)?.alpha_per_f, prod?.api_min, prod?.api_max, (prod as any)?.api_60) : null;
+    if (chk?.level === "block") { setTuneErr(chk.message); return; }
+    if (chk?.level === "warn") {
+      const k = `${editing.productId}|${api}|${t}`;
+      if (warned.current !== k) { warned.current = k; setTuneErr(`${chk.message} Tap Set again to use it anyway.`); return; }
+    }
     if (Number.isFinite(api) && api > -10 && apiStr.trim() !== "" && apiStr.trim() !== "-" && Number.isFinite(t)) {
       onTune(editing.productId, Math.round(api * 10) / 10, Math.round(t * 10) / 10);
     }

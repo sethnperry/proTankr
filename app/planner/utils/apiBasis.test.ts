@@ -150,3 +150,17 @@ test("a hot BOL gravity is brought back to 60 F before the range check", () => {
   assert.equal(apiRangeProblemAt(66.2, 76.8, 0.00069, 55, 64), null);
   assert.ok(apiRangeProblemAt(70, 60, 0.00069, 55, 64));
 });
+
+import { checkApiReading } from "./apiBasis.ts";
+test("a real winter-gasoline BOL reading is not flagged (67.6 API at 69F for regular)", () => {
+  assert.equal(checkApiReading(67.6, 69, 0.00045, 55, 64, 57).level, "ok");
+});
+test("a reading far outside the range warns instead of blocking", () => {
+  const c = checkApiReading(78, 60, 0.00045, 55, 64, 57);
+  assert.equal(c.level, "warn");
+});
+test("only a number that cannot be an API is blocked", () => {
+  assert.equal(checkApiReading(360, 60, 0.00045, 33, 39, 35).level, "block");
+  assert.equal(checkApiReading(NaN, 60, 0.00045, 33, 39, 35).level, "block");
+  assert.equal(checkApiReading(-1.7, 60, 0.0, -2.04, -1.31, -1.7).level, "ok"); // DEF
+});
