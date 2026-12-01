@@ -35,6 +35,7 @@ export default function FuelSheet(props: Props) {
   const [retOpen, setRetOpen] = useState(false);
   const [gal, setGal] = useState("");
   const [pumpNo, setPumpNo] = useState("");
+  const [defGal, setDefGal] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pumpReq, setPumpReq] = useState(0);
@@ -55,7 +56,7 @@ export default function FuelSheet(props: Props) {
       const place = p.state ? null : await resolveStopPlace(p.truck_id).catch(() => null);
       const done = finishQuick({ ...p, pump_number: pumpNo.trim() || p.pump_number }, {
         payKind: p.pay_kind ?? "rfid", methodId: p.method_id, odometer: p.odometer != null ? String(p.odometer) : "",
-        gallons: gal, filledToFull: !!gal.trim(), city: place?.city, state: place?.state,
+        gallons: gal, defGallons: p.products === "diesel_def" ? defGal : undefined, filledToFull: !!gal.trim(), city: place?.city, state: place?.state,
       }, new Date().toISOString());
       const ok = await stop.complete(done, NO_PAYMENT);
       if (!ok) { setErr(stop.error ?? "Couldn't save. Try again when you have signal."); setBusy(false); return; }
@@ -65,6 +66,7 @@ export default function FuelSheet(props: Props) {
       onDone?.(`Fuel saved ${fmtStamp(done.finished_at)} · ${mins} min at the pump`);
       setGal("");
       setPumpNo("");
+      setDefGal("");
       closeSheet();
       onClose();
     } catch (e: any) {
@@ -92,6 +94,9 @@ export default function FuelSheet(props: Props) {
         summary={summary}
         gallons={gal}
         onGallons={setGal}
+        showDef={p?.products === "diesel_def"}
+        defGallons={defGal}
+        onDefGallons={setDefGal}
         pump={pumpNo}
         onPump={setPumpNo}
         busy={busy}

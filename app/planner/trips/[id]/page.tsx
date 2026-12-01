@@ -194,7 +194,7 @@ export default function TripPtdPage() {
   useEffect(() => {
     if (!tripDriverId || !tripStart) return;
     let off = false;
-    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind,method_id,pump_number,products,attempts").eq("driver_id", tripDriverId).gte("started_at", tripStart);
+    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind,method_id,pump_number,products,attempts,def_gallons").eq("driver_id", tripDriverId).gte("started_at", tripStart);
     if (tripEnd) q = q.lte("started_at", tripEnd);
     void q.then(async ({ data: rows, error }) => {
       if (off || error) return;

@@ -39,7 +39,8 @@ export function buildTimeline(ptd: Ptd): TimelineEntry[] {
     const bits = [
       f.method ? `paid with ${f.method}` : null,
       f.pump ? `pump ${f.pump}` : null,
-      f.gallons != null ? `${f.gallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal diesel${f.def ? " + DEF" : ""}` : null,
+      f.gallons != null ? `${f.gallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal diesel` : null,
+      f.defGallons != null ? `${f.defGallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal DEF` : f.def ? "+ DEF" : null,
       f.odometer != null ? `odometer ${f.odometer.toLocaleString("en-US")}` : null,
       atPump != null ? `${mins(atPump) || "0 min"} at the pump` : f.open ? "not finished" : null,
       f.failedTries ? `${f.failedTries} failed ${f.failedTries === 1 ? "try" : "tries"}` : null,

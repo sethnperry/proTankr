@@ -9,12 +9,16 @@ import React from "react";
 const hair = "rgba(255,255,255,0.14)";
 const muted = "rgba(255,255,255,0.55)";
 
-export function QuikQReturnSheet({ open, summary, gallons, onGallons, pump, onPump, busy, error, onFinished, onPumpDown, onClose }: {
+export function QuikQReturnSheet({ open, summary, gallons, onGallons, showDef, defGallons, onDefGallons, pump, onPump, busy, error, onFinished, onPumpDown, onClose }: {
   open: boolean;
   /** "Truck 25184 · 310,600 mi · Diesel" */
   summary: string;
   gallons: string;
   onGallons: (v: string) => void;
+  /** The stop was staged as Diesel + DEF: ask for the DEF gallons too. */
+  showDef: boolean;
+  defGallons: string;
+  onDefGallons: (v: string) => void;
   pump: string;
   onPump: (v: string) => void;
   busy: boolean;
@@ -28,14 +32,24 @@ export function QuikQReturnSheet({ open, summary, gallons, onGallons, pump, onPu
     <div role="dialog" aria-label="Back from QuikQ" style={{ position: "fixed", inset: 0, zIndex: 10500, background: "rgba(0,0,0,0.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div style={{ width: "100%", maxWidth: 480, background: "#111111", border: `1px solid ${hair}`, padding: "18px 16px calc(18px + env(safe-area-inset-bottom))", color: "#fff" }}>
         <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 2 }}>Back from QuikQ</div>
-        <div style={{ fontSize: 13, color: muted, marginBottom: 14 }}>{summary}</div>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "rgba(255,255,255,0.85)", marginBottom: 10 }}>{summary}</div>
+        <div style={{ fontSize: 14, lineHeight: 1.45, color: "#fbbf24", border: "1px solid rgba(251,191,36,0.35)", padding: "9px 11px", marginBottom: 14 }}>
+          Temporary: these are optional for now. Until ProTankr can link to QuikQ, fill them in if you want them on your record.
+        </div>
         <label style={{ display: "block", marginBottom: 14 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Diesel gallons (optional)</div>
+          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Diesel gallons (optional)</div>
           <input inputMode="decimal" value={gallons} onChange={(e) => onGallons(e.target.value)} placeholder="From the pump, if you have it"
             style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 18, borderRadius: 0 }} />
         </label>
+        {showDef && (
+          <label style={{ display: "block", marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>DEF gallons (optional)</div>
+            <input inputMode="decimal" value={defGallons} onChange={(e) => onDefGallons(e.target.value)} placeholder="From the DEF pump, if you have it"
+              style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 18, borderRadius: 0 }} />
+          </label>
+        )}
         <label style={{ display: "block", marginBottom: 14 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Pump # (optional)</div>
+          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Pump # (optional)</div>
           <input inputMode="numeric" value={pump} onChange={(e) => onPump(e.target.value)} placeholder="The pump you used"
             style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 18, borderRadius: 0 }} />
         </label>

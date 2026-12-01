@@ -56,7 +56,7 @@ export function recordFailedTry(p: FuelPurchase, e: PumpEntry, now: string): Fue
 // (for MPG) and the time; price comes from the fuel network.
 export function finishQuick(
   p: FuelPurchase,
-  e: { payKind: PayKind; methodId: string | null; odometer: string; gallons: string; filledToFull: boolean; pos?: { lat: number; lon: number } | null; city?: string; state?: string },
+  e: { payKind: PayKind; methodId: string | null; odometer: string; gallons: string; defGallons?: string; filledToFull: boolean; pos?: { lat: number; lon: number } | null; city?: string; state?: string },
   now: string,
 ): FuelPurchase {
   return {
@@ -69,6 +69,7 @@ export function finishQuick(
     method_id: e.methodId,
     odometer: num(e.odometer) ?? p.odometer,
     diesel_gallons: num(e.gallons),
+    def_gallons: e.defGallons != null ? num(e.defGallons) : p.def_gallons,
     filled_to_full: e.filledToFull,
     lat: e.pos?.lat ?? p.lat,
     lon: e.pos?.lon ?? p.lon,
