@@ -40,7 +40,7 @@ type Draft = {
 
 const NEW_DRAFT = (kind: MethodKind): Draft => ({
   id: null, kind,
-  name: kind === "rfid" ? "Love's QuickQ" : kind === "company_account" ? "Company account" : "Company card",
+  name: kind === "rfid" ? "Love's QuikQ" : kind === "company_account" ? "Company account" : "Company card",
   account_number: "", card_last4: "",
   steps: kind === "rfid"
     ? ["Pull up to the pump, the RFID tag reads automatically", "Enter employee ID", "Enter truck number", "Enter PIN", "Enter odometer"]

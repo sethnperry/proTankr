@@ -68,8 +68,8 @@ without fueling (no stuck state).
   returns to the grid.
 - **Card / cash pop-out:** odometer, Diesel or Diesel+DEF, card pick from the Vault (`vault_entries`), then Finished
   Fueling goes to a details screen (receipt, store, gallons, total). Pump Down is shared.
-- **"QuickQ" in the code:** it is **only a name.** `app/admin/FuelSettingsModal.tsx` seeds a new RFID method with
-  the name "Love's QuickQ" and steps. The type is `rfid`; nothing launches an outside app. Receipt rules
+- **"QuikQ" in the code:** it is **only a name.** `app/admin/FuelSettingsModal.tsx` seeds a new RFID method with
+  the name "Love's QuikQ" and steps. The type is `rfid`; nothing launches an outside app. Receipt rules
   (`receiptRequired`) never ask a receipt for `rfid` / `company_account`.
 
 ### Odometer and Geotab (client side)

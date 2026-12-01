@@ -1,6 +1,6 @@
 -- Driver PINs for RFID / company-account fuel methods (2026-10-15).
 --
--- The pump asks for a driver PIN on programs like Love's QuickQ. The driver
+-- The pump asks for a driver PIN on programs like Love's QuikQ. The driver
 -- enters it the first time they use that method; it's shown on the pump
 -- screen after that. One row per driver per method. Only the driver can read
 -- or change it, not company admins or staff. Card numbers are still never

@@ -20,8 +20,9 @@ test("settings default to the Android package, an empty package turns the launch
 });
 
 test("only an RFID or account method named for QuikQ counts", () => {
-  assert.equal(isQuikQMethod({ kind: "rfid", name: "Love's QuickQ" }), true);
+  assert.equal(isQuikQMethod({ kind: "rfid", name: "Love's QuikQ" }), true);
   assert.equal(isQuikQMethod({ kind: "rfid", name: "QuikQ" }), true);
+  assert.equal(isQuikQMethod({ kind: "rfid", name: "Love's QuickQ" }), true); // the old spelling on methods named before
   assert.equal(isQuikQMethod({ kind: "rfid", name: "Pilot RFID" }), false);
   assert.equal(isQuikQMethod({ kind: "fuel_card", name: "QuikQ" }), false);
 });

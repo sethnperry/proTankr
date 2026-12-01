@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { newFuelStop, recordFailedTry, startPumping, finishFueling, missingForComplete, completeStop, paymentAmounts, failedKeys, fillToFillMpg } from "./fuelFlow.ts";
 
 const base = () => newFuelStop({ id: "f1", companyId: "c", driverId: "d", truckId: "t", trailerId: null, tripId: null, now: "2026-10-15T10:00:00Z" });
-const entry = (over: object = {}) => ({ payKind: "rfid" as const, methodId: "m1", label: "QuickQ", pumpNumber: "7", odometer: "310,600", products: "diesel_def" as const, ...over });
+const entry = (over: object = {}) => ({ payKind: "rfid" as const, methodId: "m1", label: "QuikQ", pumpNumber: "7", odometer: "310,600", products: "diesel_def" as const, ...over });
 
 test("failed try keeps the pump number at that moment, then pumping on another method", () => {
   let p = recordFailedTry(base(), entry(), "2026-10-15T10:02:00Z");
@@ -58,7 +58,7 @@ test("fill-to-fill MPG counts partial fills in the window", () => {
 
 test("RFID: pump down keeps location, pump and issue; finished fueling needs only odometer", async () => {
   const { recordPumpDown, finishQuick } = await import("./fuelFlow.ts");
-  let p = recordPumpDown(base(), { payKind: "rfid", methodId: "m1", label: "QuickQ", pumpNumber: "12", issue: "Won't authorize", storeName: "Love's", city: "Ocala", state: "fl" }, "2026-10-15T10:02:00Z");
+  let p = recordPumpDown(base(), { payKind: "rfid", methodId: "m1", label: "QuikQ", pumpNumber: "12", issue: "Won't authorize", storeName: "Love's", city: "Ocala", state: "fl" }, "2026-10-15T10:02:00Z");
   assert.equal(p.status, "fueling");
   assert.deepEqual([p.attempts[0].pump_number, p.attempts[0].issue, p.attempts[0].state], ["12", "Won't authorize", "FL"]);
   assert.equal(p.store_name, "Love's");
