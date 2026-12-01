@@ -524,7 +524,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
         const products: Record<number, string> = {};
         for (const [n, m] of readPlannedMeta(dispatchedPickup.planned_comps).entries()) products[n] = m.product_id;
         for (const n of Object.keys(compSizes).map(Number)) if (!(n in products)) products[n] = "";
-        await savePresetPlan(userId, equipment.selectedComboId, target.slot, products);
+        await savePresetPlan(userId, equipment.selectedCombo?.trailer_id ? String(equipment.selectedCombo.trailer_id) : equipment.selectedComboId, target.slot, products);
         planSlot = target.slot;
         openPlanner = v.savePlan.modify;
       }
@@ -532,7 +532,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
       if (planSlot !== (getTripPlan(userId, rows.trip.trip_id)?.slot ?? null)) setTripPlan(userId, rows.trip.trip_id, planSlot);
       // Keep the plan on the trip itself so the trip card shows it even if the preset can't be found later.
       if (planSlot != null) {
-        const fresh = await fetchPresets(userId, equipment.selectedComboId || null, Object.keys(compSizes).map(Number));
+        const fresh = await fetchPresets(userId, (equipment.selectedCombo?.trailer_id ? String(equipment.selectedCombo.trailer_id) : null) ?? (equipment.selectedComboId || null), Object.keys(compSizes).map(Number));
         const chosen = fresh.find((p) => p.slot === planSlot) ?? sheetPresets.find((p) => p.slot === planSlot);
         if (chosen) setTripPlanSnapshot(userId, rows.trip.trip_id, { comps: chosen.comps });
       }

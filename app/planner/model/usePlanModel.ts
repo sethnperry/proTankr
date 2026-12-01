@@ -160,7 +160,7 @@ export function usePlanModel(v: UsePlannerViewModel) {
   // ── Plan slots ─────────────────────────────────────────────────────────────
   // Must be declared BEFORE loadWorkflow so planSlots.refreshLastLoad is defined
   const planSlots = usePlanSlots({
-    authUserId: effectiveUserId, selectedTerminalId: location.selectedTerminalId, selectedComboId: equipment.selectedComboId,
+    authUserId: effectiveUserId, selectedTerminalId: location.selectedTerminalId, selectedComboId: equipment.selectedComboId, planScopeId: equipment.selectedCombo?.trailer_id ? String(equipment.selectedCombo.trailer_id) : undefined,
     tempF, compPlan, setCompPlan,
     cgSlider, setCgSlider,
     compartmentsLoaded: compartments.length > 0,

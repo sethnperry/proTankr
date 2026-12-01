@@ -15,6 +15,7 @@ import type { usePlanSlotsCore } from "./usePlanSlotsCore";
 export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlotsCore>) {
   const {
     selectedComboId,
+    planScopeId,
     compPlan,
     compartmentsLoaded,
     selectedTerminalId,
@@ -123,7 +124,7 @@ export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlots
           const { data: comboRow } = await supabase
             .from("equipment_combos")
             .select("trailer_id")
-            .eq("combo_id", selectedComboId)
+            .eq("combo_id", planScopeId)
             .maybeSingle();
           const tid = (comboRow as any)?.trailer_id;
           if (tid) {
@@ -214,8 +215,8 @@ export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlots
         }
 
         serverLastPulledScopeRef.current = planScopeKey;
-        if (presetsReadyForComboRef.current !== selectedComboId) {
-          presetsReadyForComboRef.current = selectedComboId;
+        if (presetsReadyForComboRef.current !== planScopeId) {
+          presetsReadyForComboRef.current = planScopeId;
           setPresetsReady(true);
         }
       } finally {
@@ -223,5 +224,5 @@ export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlots
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverSyncEnabled, planScopeKey, selectedTerminalId, selectedComboId, compartmentsLoaded, slotBump]);
+  }, [serverSyncEnabled, planScopeKey, selectedTerminalId, selectedComboId, planScopeId, compartmentsLoaded, slotBump]);
 }

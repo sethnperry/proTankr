@@ -9,6 +9,9 @@ export type Props = {
   authUserId: string;
   selectedTerminalId: string;
   selectedComboId: string;
+  // Plans are saved per driver and TRAILER (so a truck swap or another terminal keeps them). The trailer's id;
+  // when it isn't known yet the combo id is used.
+  planScopeId?: string;
   tempF: number;
   compPlan: Record<number, CompPlanInput>;
   setCompPlan: (v: Record<number, CompPlanInput>) => void;

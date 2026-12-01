@@ -20,6 +20,7 @@ export function usePlanSlotsCore(props: Props) {
     authUserId,
     selectedTerminalId: selectedTerminalIdRaw,
     selectedComboId,
+    planScopeId: planScopeIdRaw,
     tempF,
     compPlan,
     setCompPlan,
@@ -36,6 +37,8 @@ export function usePlanSlotsCore(props: Props) {
   // run with no terminal selected. "__universal__" is only the label stored in
   // a snapshot's informational terminalId field.
   const selectedTerminalId = selectedTerminalIdRaw || UNIVERSAL_SCOPE;
+  // What saved plans are keyed on: the trailer (falls back to the pairing until the trailer is known).
+  const planScopeId = planScopeIdRaw || selectedComboId;
   const activeSlotLetterRef = useRef<number | null | undefined>(activeSlotLetter);
   useEffect(() => {
     activeSlotLetterRef.current = activeSlotLetter;
@@ -105,9 +108,9 @@ export function usePlanSlotsCore(props: Props) {
   // combo as "nothing to scope to yet").
   const planScopeKey = useMemo(() => {
     const who = authUserId ? `u:${authUserId}` : "anon";
-    const combo = selectedComboId ? `c:${selectedComboId}` : "c:none";
+    const combo = planScopeId ? `c:${planScopeId}` : "c:none";
     return `proTankr:${who}:${combo}`;
-  }, [authUserId, selectedComboId]);
+  }, [authUserId, planScopeId]);
 
   const planStoreKey = useCallback((slot: number) => `${planScopeKey}:${slot === 0 ? "plan" : "preset"}:slot:${slot}`, [planScopeKey]);
 
@@ -205,7 +208,7 @@ export function usePlanSlotsCore(props: Props) {
   // ── Server and load_log access ────────────────────────────────────────────
   // The calls live in utils/planSlotServer and utils/lastLoadLog; these bind them to
   // the current user, combo and terminal.
-  const serverCtx = { authUserId, comboId: selectedComboId };
+  const serverCtx = { authUserId, comboId: planScopeId };
   const lastLoadCtx = { authUserId, comboId: selectedComboId, terminalId: selectedTerminalId, readSlot };
   const serverFetchSlots = () => fetchServerSlots(serverCtx);
   const serverUpsertSlot = (slot: number, payload: any) => upsertServerSlot(serverCtx, slot, payload);
@@ -295,6 +298,7 @@ export function usePlanSlotsCore(props: Props) {
   return {
     authUserId,
     selectedComboId,
+    planScopeId,
     tempF,
     compPlan,
     cgSlider,

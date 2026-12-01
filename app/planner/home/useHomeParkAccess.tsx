@@ -491,7 +491,7 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
   useEffect(() => {
     if (!sheetOpen && !openTrip?.trip_id) return;
     let alive = true;
-    void fetchPresets(userId, equipment.selectedComboId ?? null, Object.keys(compSizes).map(Number)).then((p) => { if (alive) setSheetPresets(p); });
+    void fetchPresets(userId, (equipment.selectedCombo?.trailer_id ? String(equipment.selectedCombo.trailer_id) : null) ?? equipment.selectedComboId ?? null, Object.keys(compSizes).map(Number)).then((p) => { if (alive) setSheetPresets(p); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen, openTrip?.trip_id, userId, equipment.selectedComboId]);

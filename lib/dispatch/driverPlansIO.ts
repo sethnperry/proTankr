@@ -9,11 +9,9 @@ import { planSnapshot, saveErrorText, SLOTS, UNIVERSAL, type CompPlanLite } from
 
 export type PlanComp = { comp_number: number; max_gallons: number | null; cap_gallons: number | null };
 
-/** The pairing (combo) of a truck and trailer: plans are saved per pairing. */
-export async function comboFor(truckId: string | null, trailerId: string | null): Promise<string | null> {
-  if (!truckId || !trailerId) return null;
-  const { data } = await supabase.from("equipment_combos").select("combo_id").eq("truck_id", truckId).eq("trailer_id", trailerId).eq("active", true).limit(1);
-  return ((data ?? [])[0] as any)?.combo_id ?? null;
+/** What a driver's plans are saved under: the trailer. Kept the name comboFor so callers stay as they are. */
+export async function comboFor(_truckId: string | null, trailerId: string | null): Promise<string | null> {
+  return trailerId || null;
 }
 
 export async function trailerComps(trailerId: string | null): Promise<PlanComp[]> {
