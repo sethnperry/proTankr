@@ -22,7 +22,7 @@
 // terminal card"). Behavior is otherwise unchanged from the original.
 
 import React, { useEffect, useState } from "react";
-import { apiRangeProblemAt, isPlausibleApi } from "../utils/apiBasis";
+import { copyToSiblings, feedTempBias, readingProblem } from "../utils/productReading";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
 import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
@@ -89,15 +89,8 @@ export default function RackProductStatusModal({
 
     const apiNum = api.trim() ? Number(api) : null;
     const tempNum = tempF.trim() ? Number(tempF) : null;
-    const refApi = catalog.find((p) => p.product_id === productId)?.api_60;
-    const cp = catalog.find((p) => p.product_id === productId) as any;
-    const rangeMsg = apiNum != null ? apiRangeProblemAt(apiNum, tempNum, cp?.alpha_per_f, cp?.api_min, cp?.api_max) : null;
+    const rangeMsg = readingProblem(catalog, productId, apiNum, tempNum);
     if (rangeMsg) { setError(rangeMsg); setSaving(false); return; }
-    if (apiNum != null && !isPlausibleApi(apiNum, refApi)) {
-      setError(`${apiNum} API doesn't look right for this product${refApi != null ? ` (about ${Math.round(Number(refApi))})` : ""}. Check the reading.`);
-      setSaving(false);
-      return;
-    }
 
     const { error: upsertErr } = await supabase.from("rack_product_status").upsert(
       {
@@ -129,52 +122,10 @@ export default function RackProductStatusModal({
     // Same API+temp-both-supplied gate as the temp-bias call below, so a
     // partial STUD (say, API only) never blanks out a sibling's previously-
     // good value in the other column.
+    // Same API+temp-both-supplied gate: a partial STUD never blanks a sibling's good value in the other column.
     if (apiNum != null && tempNum != null) {
-      const canonicalRootByProductId = new Map(
-        rackProducts.map((r) => [r.product_id, productsById[r.product_id]?.canonical_product_id || r.product_id])
-      );
-      const root = canonicalRootByProductId.get(productId) ?? productId;
-      const siblingIds = rackProducts
-        .map((r) => r.product_id)
-        .filter((pid) => pid !== productId && (canonicalRootByProductId.get(pid) ?? pid) === root);
-      const nowIso = new Date().toISOString();
-      for (const siblingId of siblingIds) {
-        const { error: siblingErr } = await supabase
-          .from("rack_product_status")
-          .update({ last_api: apiNum, last_temp_f: tempNum, updated_at: nowIso, updated_by: authUserId || null })
-          .eq("rack_id", rack.rack_id)
-          .eq("product_id", siblingId);
-        if (siblingErr) console.warn("rack_product_status sibling propagation failed (non-fatal):", siblingErr);
-      }
-    }
-
-    // Feed the existing temp-bias system, same pattern as useLoadWorkflow.ts.
-    if (apiNum != null && tempNum != null && terminalCity && terminalState) {
-      try {
-        const res = await fetch("/api/fuel-temp", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ city: terminalCity, state: terminalState, terminalId: rack.terminal_id }),
-        });
-        const json: any = await res.json().catch(() => ({}));
-        const predicted = Number(json?.predictedFuelTempF);
-        if (res.ok && Number.isFinite(predicted)) {
-          const observedError = tempNum - predicted;
-          if (Math.abs(observedError) < 25) {
-            const now = new Date();
-            const hourUtc = Math.floor(now.getUTCHours() / 3) * 3;
-            const monthOfYear = now.getUTCMonth() + 1;
-            await supabase.rpc("update_terminal_temp_bias", {
-              p_terminal_id: rack.terminal_id,
-              p_hour_of_day: hourUtc,
-              p_month_of_year: monthOfYear,
-              p_error: observedError,
-            });
-          }
-        }
-      } catch {
-        // Non-fatal -- the rack_product_status write above already succeeded.
-      }
+      await copyToSiblings(rack.rack_id, productId, rackProducts.map((r) => r.product_id), catalog as any, apiNum, tempNum, authUserId);
+      await feedTempBias(rack.terminal_id, terminalCity, terminalState, tempNum);
     }
 
     // Link to the same terminal-outage banner "Report Terminal Issue"

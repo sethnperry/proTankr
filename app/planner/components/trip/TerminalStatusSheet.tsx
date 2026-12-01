@@ -18,6 +18,10 @@ import {
   type ComposedOutageReport,
 } from "../../hooks/useTerminalOutageReports";
 import type { TerminalProductStatus } from "../../hooks/useDashboardCards";
+import ValueEntryOverlay from "../ValueEntryOverlay";
+import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
+import { useTerminalsCatalog } from "@/lib/queries/useTerminalsCatalog";
+import { saveProductReading } from "../../utils/productReading";
 
 const muted = "rgba(255,255,255,0.5)";
 const red = "#f87171";
@@ -64,6 +68,33 @@ export function TerminalStatusSheet({
   const [error, setError] = useState<string | null>(null);
 
   const ready = !!terminalId && !!companyId && !!userId;
+
+  // A reading (API and temp) for a product the driver did not load: saved on the rack for every driver.
+  const { data: catalog } = useProductsCatalog();
+  const { data: terminalCatalog } = useTerminalsCatalog();
+  const [reading, setReading] = useState<TerminalProductStatus | null>(null);
+  const [rApi, setRApi] = useState("");
+  const [rTemp, setRTemp] = useState("");
+  const [rErr, setRErr] = useState<string | null>(null);
+  const openReading = (p: TerminalProductStatus) => {
+    setReading(p); setRErr(null);
+    setRApi(p.lastApi != null ? String(p.lastApi) : "");
+    setRTemp(p.lastTempF != null ? String(Math.round(p.lastTempF * 10) / 10) : "");
+  };
+  const submitReading = async () => {
+    if (!reading || !rackId || !terminalId) { setRErr("This terminal has no rack set up yet."); return; }
+    const api = rApi.trim() ? Number(rApi) : null;
+    const tempF = rTemp.trim() ? Number(rTemp) : null;
+    if ((api != null && !Number.isFinite(api)) || (tempF != null && !Number.isFinite(tempF))) { setRErr("Enter numbers only."); return; }
+    const t = (terminalCatalog ?? []).find((x: any) => String(x.terminal_id) === String(terminalId)) as any;
+    const r = await saveProductReading({
+      rackId, terminalId, productId: reading.productId, api, tempF, userId,
+      city: t?.city ?? "", state: t?.state ?? "", catalog: catalog as any, rackProductIds: products.map((x) => x.productId),
+    });
+    if (r.error) { setRErr(r.error); return; }
+    setReading(null);
+    onChanged();
+  };
 
   async function run(key: string, fn: () => Promise<{ error: string | null }>) {
     setBusy(key);
@@ -158,6 +189,9 @@ export function TerminalStatusSheet({
             <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: p.isOut ? "line-through" : undefined, color: p.isOut ? muted : "#fff" }}>
               {p.name}
             </span>
+            <button type="button" disabled={!ready || !rackId} onClick={() => openReading(p)} style={pill(false)}>
+              {p.lastApi != null ? `${p.lastApi.toFixed(1)}${p.lastTempF != null ? ` · ${p.lastTempF.toFixed(0)}°` : ""}` : "Reading"}
+            </button>
             <button type="button" disabled={!!busy || !ready || !p.isOut} onClick={() => void setProductOut(p, false)} style={pill(!p.isOut)}>
               Available
             </button>
@@ -199,6 +233,20 @@ export function TerminalStatusSheet({
         Out of Product, Long Line and Terminal Issue show to every driver headed here. A product comes back
         automatically when anyone loads it here.
       </div>
+      <ValueEntryOverlay
+        open={!!reading}
+        title={reading ? `${reading.code || reading.name} reading` : "Reading"}
+        dotColor={reading?.hex ?? undefined}
+        error={rErr}
+        fields={[
+          { key: "api", label: "API", value: rApi, onChange: setRApi, decimal: true, signed: true, suffix: "API" },
+          { key: "temp", label: "Temp °F", value: rTemp, onChange: setRTemp, decimal: true, suffix: "°F" },
+        ]}
+        hint={<span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Read it off the BOL or the rack. Shown to every driver at this rack. You don't have to load it.</span>}
+        onCancel={() => setReading(null)}
+        onSubmit={() => void submitReading()}
+        submitLabel="Save reading"
+      />
     </FullscreenModal>
   );
 }
