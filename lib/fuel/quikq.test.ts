@@ -5,15 +5,19 @@ import { newFuelStop } from "./fuelFlow.ts";
 
 const stop = () => newFuelStop({ id: "s1", companyId: "c", driverId: "d", truckId: "t", trailerId: null, tripId: null, now: "2026-12-02T10:00:00Z" });
 
-test("the intent link is the one string, and a bad package makes none", () => {
-  assert.equal(androidIntentUrl("com.quikq.mobile"), "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.quikq.mobile;end");
+test("the intent link carries the scheme and package, so Chrome opens the app or falls back to the Play Store", () => {
+  assert.equal(androidIntentUrl("com.quikq.mobile"), "intent://#Intent;scheme=quikq;package=com.quikq.mobile;end");
+  assert.equal(androidIntentUrl("com.quikq.mobile", "other"), "intent://#Intent;scheme=other;package=com.quikq.mobile;end");
+  // no scheme: the plain launcher intent
+  assert.equal(androidIntentUrl("com.quikq.mobile", ""), "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.quikq.mobile;end");
   assert.equal(androidIntentUrl(""), null);
   assert.equal(androidIntentUrl("evil;end"), null);
   assert.equal(playStoreUrl("com.quikq.mobile"), "https://play.google.com/store/apps/details?id=com.quikq.mobile");
 });
 
 test("settings default to the Android package, an empty package turns the launch off", () => {
-  assert.deepEqual(parseQuikQSettings(null), { androidPackage: "com.quikq.mobile", returnWindowMin: 45 });
+  assert.deepEqual(parseQuikQSettings(null), { androidPackage: "com.quikq.mobile", scheme: "quikq", returnWindowMin: 45 });
+  assert.equal(parseQuikQSettings({ scheme: "bad scheme!" }).scheme, "");
   assert.equal(parseQuikQSettings({ android_package: "" }).androidPackage, "");
   assert.equal(parseQuikQSettings({ return_window_min: 9999 }).returnWindowMin, 45);
   assert.equal(parseQuikQSettings({ return_window_min: 20 }).returnWindowMin, 20);

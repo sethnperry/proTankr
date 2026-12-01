@@ -6,10 +6,11 @@
 
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
-import { DEFAULT_ANDROID_PACKAGE, DEFAULT_RETURN_WINDOW_MIN, QUIKQ_SETTING_KEY, parseQuikQSettings } from "@/lib/fuel/quikq";
+import { DEFAULT_ANDROID_PACKAGE, DEFAULT_RETURN_WINDOW_MIN, DEFAULT_SCHEME, QUIKQ_SETTING_KEY, parseQuikQSettings } from "@/lib/fuel/quikq";
 
 export function QuikQSettingsCard({ card, cardTitle, cardSub }: { card: React.CSSProperties; cardTitle: React.CSSProperties; cardSub: React.CSSProperties }) {
   const [pkg, setPkg] = useState(DEFAULT_ANDROID_PACKAGE);
+  const [scheme, setScheme] = useState(DEFAULT_SCHEME);
   const [win, setWin] = useState(String(DEFAULT_RETURN_WINDOW_MIN));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -18,13 +19,14 @@ export function QuikQSettingsCard({ card, cardTitle, cardSub }: { card: React.CS
       if (!r.data) return;
       const s = parseQuikQSettings(r.data.value);
       setPkg(s.androidPackage);
+      setScheme(s.scheme);
       setWin(String(s.returnWindowMin));
     });
   }, []);
 
   async function save() {
     setMsg(null);
-    const value = { android_package: pkg.trim(), return_window_min: Math.min(720, Math.max(1, parseInt(win, 10) || DEFAULT_RETURN_WINDOW_MIN)) };
+    const value = { android_package: pkg.trim(), scheme: scheme.trim().toLowerCase(), return_window_min: Math.min(720, Math.max(1, parseInt(win, 10) || DEFAULT_RETURN_WINDOW_MIN)) };
     const { error } = await supabase.from("platform_settings").upsert({ key: QUIKQ_SETTING_KEY, value, updated_at: new Date().toISOString() });
     setMsg(error ? { ok: false, text: error.message } : { ok: true, text: "Saved." });
   }
@@ -37,6 +39,10 @@ export function QuikQSettingsCard({ card, cardTitle, cardSub }: { card: React.CS
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
         <div style={{ fontSize: 13 }}>Android package</div>
         <input value={pkg} onChange={(e) => setPkg(e.target.value)} autoCapitalize="none" autoCorrect="off" style={{ ...field, width: 200 }} />
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+        <div style={{ fontSize: 13 }}>Link scheme (opens the app when installed, the Play Store when not)</div>
+        <input value={scheme} onChange={(e) => setScheme(e.target.value)} autoCapitalize="none" autoCorrect="off" style={{ ...field, width: 110 }} />
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
         <div style={{ fontSize: 13 }}>Return window (minutes)</div>

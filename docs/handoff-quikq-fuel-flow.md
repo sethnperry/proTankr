@@ -151,3 +151,10 @@ intent navigation attempt, the fallback message with store link, the return shee
 Fueling with no gallons (saved complete), Pump Down from the return sheet (form opens), Not yet / reload / no re-show,
 cancelling a staged draft. NOT tested: whether the intent link really opens QuikQ on a phone (headless can't), an installed
 PWA, and the Geotab-linked odometer prefill (the demo truck has no tracker; the prefill is the existing `liveOdometer`).
+
+### Launch result (2026-12-02, tested on a real Android phone)
+
+The plain launcher intent only ever opened QuikQ's Play Store page (Chrome adds BROWSABLE, which a launcher activity doesn't
+match). QuikQ answers `quikq://`: the intent link `intent://#Intent;scheme=quikq;package=com.quikq.mobile;end` and plain
+`quikq://` both opened the app. `openQuikQ()` now uses the scheme form (setting `scheme`, default `quikq`); with the package on
+the intent, Chrome falls back to the Play Store page when QuikQ is not installed. The temporary `/quikq-test` page is removed.
