@@ -11,7 +11,7 @@ import { EXPIRY_COLOR, type ExpiryState } from "@/lib/expiry";
 import { DispatchedCard, type DispatchedItem } from "./DispatchedCard";
 import { useDashLook } from "./dashLook";
 
-export type ExpRow = { key: string; name: string; sub?: string | null; detail: string; state: ExpiryState };
+export type ExpRow = { key: string; name: string; sub?: string | null; detail: string; state: ExpiryState; /** Tap the row to correct it (or open where it's kept). */ onTap?: () => void };
 export type ExpGroup = { title: string; rows: ExpRow[]; more?: { label: string; onClick: () => void }; onOpen?: () => void };
 
 /** The one expirations list, shared by the Driver and Dispatch dashboards. Both feed it groups of rows
@@ -54,13 +54,16 @@ export function ExpirationsSheet({ open, groups, onClose, title = "Expirations",
           </div>
           <div style={{ ...L.secondary, overflow: "hidden" }}>
             {g.rows.map((r, i) => (
-              <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", borderTop: i === 0 ? "none" : `1px solid ${L.hairline}` }}>
+              <div key={r.key} role={r.onTap ? "button" : undefined} tabIndex={r.onTap ? 0 : undefined} onClick={r.onTap}
+                onKeyDown={r.onTap ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onTap!(); } } : undefined}
+                style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", borderTop: i === 0 ? "none" : `1px solid ${L.hairline}`, cursor: r.onTap ? "pointer" : undefined }}>
                 <span aria-hidden style={{ width: 8, height: 8, background: EXPIRY_COLOR[r.state], flexShrink: 0 }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 15, fontWeight: 700 }}>{r.name}</span>
                   {r.sub && <span style={{ display: "block", fontSize: 12, color: L.muted }}>{r.sub}</span>}
                 </span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: EXPIRY_COLOR[r.state], textAlign: "right" }}>{r.detail}</span>
+                {r.onTap && <span aria-hidden style={{ color: L.muted, fontSize: 18, lineHeight: 1 }}>›</span>}
               </div>
             ))}
           </div>

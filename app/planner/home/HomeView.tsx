@@ -151,6 +151,7 @@ import { SiteBoard } from "../dispatch/SiteBoard";
 import { ParkedPreloadsCard } from "../components/trip/DashboardCards";
 
 import FuelSheet from "../components/fuel/FuelSheetHost";
+import { ExpiryFixSheet } from "../components/expiry/ExpiryFixSheet";
 import { DispatchedCard } from "./DispatchedCard";
 
 // Sheets that only open on a tap load after the page is up, not before it can draw.
@@ -265,7 +266,11 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     equipmentLabel,
     error,
     expGroups,
+    fixTarget,
+    setFixTarget,
+    setFixTick,
     expSheetOpen,
+    expirations,
     expTotal,
     expWorst,
     explainOpen,
@@ -1250,6 +1255,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           To Rack gauge. */}
 
       <ExpirationsSheet open={expSheetOpen} groups={expGroups} onClose={() => setExpSheetOpen(false)} />
+      <ExpiryFixSheet target={fixTarget} ctx={{ userId: userId ?? "", companyId: companyId ?? null }} onClose={() => setFixTarget(null)}
+        onSaved={() => { expirations.refresh(); setFixTick((t) => t + 1); }} />
       <LoadsSheet open={loadsSheetOpen} items={dispatchedItems} moves={plannedMoves.map((m) => ({ id: m.move_id, text: stepText(m, { place: placeName, trailer: trailerNameOf }), when: m.planned_start_at ? new Date(m.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null }))} onSwap={swapDispatched} onClose={() => setLoadsSheetOpen(false)}
         onEdit={(id) => { setLoadsSheetOpen(false); openDispatchedEdit(id); }}
         onRun={openTrip ? undefined : (id) => { setLoadsSheetOpen(false); beginDispatchedGated(id); }} />

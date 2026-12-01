@@ -107,6 +107,9 @@ export function useExpirations(opts: {
   const [trainingRows, setTrainingRows] = useState<{ terminal_id: string; expires_at: string }[]>([]);
   const [vaultCards, setVaultCards] = useState<{ id: string; label: string; card_exp: string }[]>([]);
   const [deferred,   setDeferred]   = useState<Set<string>>(() => loadDeferred());
+  // Bumped after a record is corrected, to read everything again.
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   // Fetch truck permits
   useEffect(() => {
@@ -119,7 +122,7 @@ export function useExpirations(opts: {
       setTruckPermits((data ?? []) as unknown as PermitRow[]);
       setTruckLoaded(true);
     })();
-  }, [truckId]);
+  }, [truckId, tick]);
 
   // Fetch trailer permits
   useEffect(() => {
@@ -132,7 +135,7 @@ export function useExpirations(opts: {
       setTrailerPermits((data ?? []) as unknown as PermitRow[]);
       setTrailerLoaded(true);
     })();
-  }, [trailerId]);
+  }, [trailerId, tick]);
 
   // Fetch badges + credentials
   useEffect(() => {
@@ -151,7 +154,7 @@ export function useExpirations(opts: {
       setTwicExp((twicRow as any)?.expiration_date ?? null);
       setCredsLoaded(true);
     })();
-  }, [userId]);
+  }, [userId, tick]);
 
   // Terminal training dates (separate from card renewal).
   useEffect(() => {
@@ -332,6 +335,6 @@ export function useExpirations(opts: {
 
   // Memoized -- see useEquipment.ts's identical comment for why.
   return useMemo(() => ({
-    items, activeItems, deferredItems, expiredCount, warningCount, soonCount, mostUrgent, allDeferred, toggleDefer,
-  }), [items, activeItems, deferredItems, expiredCount, warningCount, soonCount, mostUrgent, allDeferred, toggleDefer]);
+    items, activeItems, deferredItems, expiredCount, warningCount, soonCount, mostUrgent, allDeferred, toggleDefer, refresh,
+  }), [items, activeItems, deferredItems, expiredCount, warningCount, soonCount, mostUrgent, allDeferred, toggleDefer, refresh]);
 }

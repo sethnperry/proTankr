@@ -22,7 +22,7 @@
 
 import { capturePosition } from "@/lib/position/capturePosition";
 import { releaseEquipment } from "@/lib/equipment/releaseEquipment";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 import type { TripPickupRow } from "@/lib/trips/types";
 
@@ -102,6 +102,7 @@ import { EXP_WARN_DAYS, type ExpiryState } from "@/lib/expiry";
 import { type ExpGroup, type ExpRow } from "./DashboardSheets";
 
 import { useUnitAlerts } from "../hooks/useDashboardCards";
+import type { CredentialKey, FixTarget } from "@/lib/expiry/fixRecords";
 import { readLastEquipment, resolveLast, lastFromTrips } from "@/lib/equipment/lastEquipment";
 
 import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
@@ -110,7 +111,7 @@ import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 import type { useHomeRacks } from "./useHomeRacks";
 
 export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
-  const { trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
+  const { router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
 
   // Arrival is never stamped automatically: a truck inside a stop's fence may be fueling or waiting on a delay.
   // The driver is asked (the card below, or the duty-log stop card) and answers.
@@ -146,12 +147,15 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
   // Truck / trailer alert squares: permits + service coming due.
   // Holding nothing (parked after a shift) the driver's own equipment is still theirs to keep current: fall back to
   // the truck last used and the trailer that went with it, so its permits and service don't vanish from the chip.
+  // The item being corrected from the Expirations chip, and a counter that makes the lists read again after a save.
+  const [fixTarget, setFixTarget] = useState<FixTarget | null>(null);
+  const [fixTick, setFixTick] = useState(0);
   const heldNothing = !truckId && !trailerId;
   const lastEq = heldNothing && userId ? resolveLast(readLastEquipment(userId), lastFromTrips((trips ?? []) as any, userId), []) : null;
   const alertTruckId = truckId ?? lastEq?.truckId ?? null;
   const alertTrailerId = trailerId ?? lastEq?.trailerId ?? null;
-  const truckAlerts = useUnitAlerts("truck", alertTruckId, companyId, undefined, truckId ? hookup?.engineHours ?? null : null);
-  const trailerAlerts = useUnitAlerts("trailer", alertTrailerId, companyId);
+  const truckAlerts = useUnitAlerts("truck", alertTruckId, companyId, fixTick, truckId ? hookup?.engineHours ?? null : null);
+  const trailerAlerts = useUnitAlerts("trailer", alertTrailerId, companyId, fixTick);
   useEffect(() => { setTruckSheetWatch(unitAlertsOpen === "truck"); }, [unitAlertsOpen]);
   // Everyone in the company with the SELECTED store on their trip: delivering there, loaded and on the way, or
   // planned. My own trip is included (from the server list, or from this phone when it hasn't synced yet).
@@ -410,19 +414,33 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
   // Every expiration in one chip, grouped by type. Truck and trailer come from
   // their own alerts (permits plus service); the rest from the shared list.
   const expGroups: ExpGroup[] = (() => {
+    // Tapping a row corrects it: a pop-out for dated records, or the place the record is kept (terminal screen, Vault).
+    const tapFor = (i: (typeof expirations.activeItems)[number]): (() => void) | undefined => {
+      if (i.entityType === "credential") return () => { setExpSheetOpen(false); setFixTarget({ kind: "credential", which: i.entityId as CredentialKey }); };
+      if (i.entityType === "badge") return () => { setExpSheetOpen(false); setFixTarget({ kind: "badge", id: i.entityId }); };
+      if (i.entityType === "terminal") return () => { setExpSheetOpen(false); openTerminalList(i.entityId); };
+      if (i.entityType === "card") return () => { setExpSheetOpen(false); router.push("/planner/vault"); };
+      return undefined;
+    };
     const rows = (type: string): ExpRow[] => expirations.activeItems.filter((i) => i.entityType === type).map((i) => ({
       key: i.id, name: i.entityName, sub: i.entitySubtitle,
       detail: i.expired ? `Expired ${-i.daysLeft}d ago` : `${i.daysLeft} days`,
       state: (i.expired ? "expired" : i.daysLeft <= EXP_WARN_DAYS ? "expiring" : "soon") as ExpiryState,
+      onTap: tapFor(i),
     }));
-    const unit = (s: UnitAlertSummary, w: string): ExpRow[] => s.alerts.map((a, n) => ({ key: `${w}${n}`, name: a.name, sub: a.kind === "permit" ? "Permit" : "Service", detail: a.detail, state: a.state }));
+    const unit = (s: UnitAlertSummary, w: string, kind: "truck" | "trailer", unitId: string | null): ExpRow[] => s.alerts.map((a, n) => ({
+      key: `${w}${n}`, name: a.name, sub: a.kind === "permit" ? "Permit" : "Service", detail: a.detail, state: a.state,
+      onTap: !unitId ? undefined
+        : a.kind === "permit" ? () => { setExpSheetOpen(false); setFixTarget({ kind: "permit", unit: kind, unitId, name: a.name }); }
+        : () => { setExpSheetOpen(false); setUnitAlertsOpen(kind); },
+    }));
     return [
       { title: "Terminals", rows: rows("terminal") },
       { title: "Credentials", rows: rows("credential") },
       { title: "Badges", rows: rows("badge") },
       { title: "Cards", rows: rows("card") },
-      { title: heldNothing && lastEq ? "Truck (last used)" : "Truck", rows: unit(truckAlerts, "truck"), more: { label: "Odometer & details", onClick: () => { setExpSheetOpen(false); setUnitAlertsOpen("truck"); } } },
-      { title: heldNothing && lastEq?.trailerId ? "Trailer (last used)" : "Trailer", rows: unit(trailerAlerts, "trailer") },
+      { title: heldNothing && lastEq ? "Truck (last used)" : "Truck", rows: unit(truckAlerts, "truck", "truck", alertTruckId), more: { label: "Odometer & details", onClick: () => { setExpSheetOpen(false); setUnitAlertsOpen("truck"); } } },
+      { title: heldNothing && lastEq?.trailerId ? "Trailer (last used)" : "Trailer", rows: unit(trailerAlerts, "trailer", "trailer", alertTrailerId) },
     ];
   })();
   const expTotal = expGroups.reduce((n, g) => n + g.rows.length, 0);
@@ -635,5 +653,5 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     const pk = activePickup(snap.pickups) ?? [...snap.pickups].sort((a, b) => a.seq - b.seq).find((p) => !p.left_at && p.outcome !== "no_load");
     return pk?.terminal_id ? { kind: "terminal" as const, id: String(pk.terminal_id), title: pk.name ?? "Terminal", word: "Terminal notes" } : null;
   })();
-  return { ...p, startEmptyMove, confirmDetectedArrival, confirmDutyArrival, onBigButton, truckAlerts, trailerAlerts, dropCount, countColor, loadLine, onBoardLines, showPark, parkRequested, handoffAlert, dismissHandoff, doPark, doTakeOver, expGroups, expTotal, expWorst, L, card, stepsByTerminal, readiness, readinessLabel, openTerminalList, pickups, liveDeliveries, anyDelivered, planLine, chipFor, baseByComp, splashPlanProp, splashPickup, baseStop, splashComps, saveSplash, swapSplashOrder, blendWarnings, keepBlendAsLoaded, lastLoadId, notesSite } as const;
+  return { ...p, startEmptyMove, confirmDetectedArrival, confirmDutyArrival, onBigButton, truckAlerts, trailerAlerts, dropCount, countColor, loadLine, onBoardLines, showPark, parkRequested, handoffAlert, dismissHandoff, doPark, doTakeOver, expGroups, fixTarget, setFixTarget, fixTick, setFixTick, expTotal, expWorst, L, card, stepsByTerminal, readiness, readinessLabel, openTerminalList, pickups, liveDeliveries, anyDelivered, planLine, chipFor, baseByComp, splashPlanProp, splashPickup, baseStop, splashComps, saveSplash, swapSplashOrder, blendWarnings, keepBlendAsLoaded, lastLoadId, notesSite } as const;
 }
