@@ -99,6 +99,7 @@ export function useExpirations(opts: {
 
   const [badgeRows, setBadgeRows] = useState<BadgeRow[]>([]);
   const [licenseExp, setLicenseExp] = useState<string | null>(null);
+  const [hazmatExp, setHazmatExp] = useState<string | null>(null);
   const [medicalExp, setMedicalExp] = useState<string | null>(null);
   const [twicExp, setTwicExp] = useState<string | null>(null);
   const [credsLoaded, setCredsLoaded] = useState(false);
@@ -135,16 +136,17 @@ export function useExpirations(opts: {
 
   // Fetch badges + credentials
   useEffect(() => {
-    if (!userId) { setBadgeRows([]); setLicenseExp(null); setMedicalExp(null); setTwicExp(null); setCredsLoaded(true); return; }
+    if (!userId) { setBadgeRows([]); setLicenseExp(null); setHazmatExp(null); setMedicalExp(null); setTwicExp(null); setCredsLoaded(true); return; }
     (async () => {
       const [{ data: badgeData }, { data: licRow }, { data: medRow }, { data: twicRow }] = await Promise.all([
         supabase.from("driver_port_ids").select("id, port_name, category, expiration_date").eq("user_id", userId),
-        supabase.from("driver_licenses").select("expiration_date").eq("user_id", userId).maybeSingle(),
+        supabase.from("driver_licenses").select("expiration_date, hazmat_expiration_date").eq("user_id", userId).maybeSingle(),
         supabase.from("driver_medical_cards").select("expiration_date").eq("user_id", userId).maybeSingle(),
         supabase.from("driver_twic_cards").select("expiration_date").eq("user_id", userId).maybeSingle(),
       ]);
       setBadgeRows((badgeData ?? []) as BadgeRow[]);
       setLicenseExp((licRow as any)?.expiration_date ?? null);
+      setHazmatExp((licRow as any)?.hazmat_expiration_date ?? null);
       setMedicalExp((medRow as any)?.expiration_date ?? null);
       setTwicExp((twicRow as any)?.expiration_date ?? null);
       setCredsLoaded(true);
@@ -269,6 +271,7 @@ export function useExpirations(opts: {
 
     const credentialEntries: { key: string; name: string; iso: string | null }[] = [
       { key: "license", name: "License", iso: licenseExp },
+      { key: "hazmat", name: "Hazmat endorsement", iso: hazmatExp },
       { key: "medical", name: "Medical", iso: medicalExp },
       { key: "twic", name: "TWIC", iso: twicExp },
     ];
@@ -282,7 +285,7 @@ export function useExpirations(opts: {
 
     out.sort((a, b) => a.daysLeft - b.daysLeft);
     return out;
-  }, [truckPermits, trailerPermits, truckId, trailerId, truckName, trailerName, accessDateByTerminalId, terminals, terminalCatalog, addDaysISO_, trainingRows, vaultCards, badgeRows, licenseExp, medicalExp, twicExp]);
+  }, [truckPermits, trailerPermits, truckId, trailerId, truckName, trailerName, accessDateByTerminalId, terminals, terminalCatalog, addDaysISO_, trainingRows, vaultCards, badgeRows, licenseExp, hazmatExp, medicalExp, twicExp]);
 
   // Auto-remove from deferred only when data is fully loaded
   // Guards against wiping deferred state during initial load before data arrives

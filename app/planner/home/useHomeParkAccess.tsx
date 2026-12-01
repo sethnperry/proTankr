@@ -102,6 +102,7 @@ import { EXP_WARN_DAYS, type ExpiryState } from "@/lib/expiry";
 import { type ExpGroup, type ExpRow } from "./DashboardSheets";
 
 import { useUnitAlerts } from "../hooks/useDashboardCards";
+import { readLastEquipment, resolveLast, lastFromTrips } from "@/lib/equipment/lastEquipment";
 
 import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 
@@ -109,7 +110,7 @@ import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 import type { useHomeRacks } from "./useHomeRacks";
 
 export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
-  const { emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
+  const { trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
 
   // Arrival is never stamped automatically: a truck inside a stop's fence may be fueling or waiting on a delay.
   // The driver is asked (the card below, or the duty-log stop card) and answers.
@@ -143,8 +144,14 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     return () => window.clearInterval(id);
   }, []);
   // Truck / trailer alert squares: permits + service coming due.
-  const truckAlerts = useUnitAlerts("truck", truckId, companyId, undefined, hookup?.engineHours ?? null);
-  const trailerAlerts = useUnitAlerts("trailer", trailerId, companyId);
+  // Holding nothing (parked after a shift) the driver's own equipment is still theirs to keep current: fall back to
+  // the truck last used and the trailer that went with it, so its permits and service don't vanish from the chip.
+  const heldNothing = !truckId && !trailerId;
+  const lastEq = heldNothing && userId ? resolveLast(readLastEquipment(userId), lastFromTrips((trips ?? []) as any, userId), []) : null;
+  const alertTruckId = truckId ?? lastEq?.truckId ?? null;
+  const alertTrailerId = trailerId ?? lastEq?.trailerId ?? null;
+  const truckAlerts = useUnitAlerts("truck", alertTruckId, companyId, undefined, truckId ? hookup?.engineHours ?? null : null);
+  const trailerAlerts = useUnitAlerts("trailer", alertTrailerId, companyId);
   useEffect(() => { setTruckSheetWatch(unitAlertsOpen === "truck"); }, [unitAlertsOpen]);
   // Everyone in the company with the SELECTED store on their trip: delivering there, loaded and on the way, or
   // planned. My own trip is included (from the server list, or from this phone when it hasn't synced yet).
@@ -414,8 +421,8 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
       { title: "Credentials", rows: rows("credential") },
       { title: "Badges", rows: rows("badge") },
       { title: "Cards", rows: rows("card") },
-      { title: "Truck", rows: unit(truckAlerts, "truck"), more: { label: "Odometer & details", onClick: () => { setExpSheetOpen(false); setUnitAlertsOpen("truck"); } } },
-      { title: "Trailer", rows: unit(trailerAlerts, "trailer") },
+      { title: heldNothing && lastEq ? "Truck (last used)" : "Truck", rows: unit(truckAlerts, "truck"), more: { label: "Odometer & details", onClick: () => { setExpSheetOpen(false); setUnitAlertsOpen("truck"); } } },
+      { title: heldNothing && lastEq?.trailerId ? "Trailer (last used)" : "Trailer", rows: unit(trailerAlerts, "trailer") },
     ];
   })();
   const expTotal = expGroups.reduce((n, g) => n + g.rows.length, 0);

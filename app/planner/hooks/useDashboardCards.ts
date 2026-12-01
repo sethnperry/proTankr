@@ -235,7 +235,7 @@ export function useUnitAlerts(unit: "truck" | "trailer", unitId: string | null, 
     const col = unit === "truck" ? "truck_id" : "trailer_id";
     void (async () => {
       try {
-        const [permits, records, types, trips] = await Promise.all([
+        const [permits, records, types, trips, others] = await Promise.all([
           supabase.from("equipment_permits").select("expiration_date, permit_types(name)").eq(col, unitId),
           supabase.from("service_records").select("service_type_id, date, reading_value, created_at").eq(col, unitId),
           companyId
@@ -245,6 +245,8 @@ export function useUnitAlerts(unit: "truck" | "trailer", unitId: string | null, 
             ? supabase.from("trips").select("begin_miles, end_miles, created_at, completed_at").eq("truck_id", unitId)
                 .order("created_at", { ascending: false }).limit(60)
             : Promise.resolve({ data: [] as unknown[] }),
+          // "Other permits" typed in on the truck's details screen (a label and a date): only that screen writes them.
+          unit === "truck" ? supabase.from("truck_other_permits").select("label, expiration_date").eq("truck_id", unitId) : Promise.resolve({ data: [] as unknown[] }),
         ]);
         const odometer: OdometerPoint[] = [];
         for (const t of (trips.data ?? []) as { begin_miles: number | null; end_miles: number | null; created_at: string; completed_at: string | null }[]) {
@@ -254,7 +256,8 @@ export function useUnitAlerts(unit: "truck" | "trailer", unitId: string | null, 
         const s = unitAlerts({
           unit,
           permits: ((permits.data ?? []) as unknown as { expiration_date: string | null; permit_types: { name: string } | null }[])
-            .map((p) => ({ name: p.permit_types?.name ?? "Permit", expiration_date: p.expiration_date })),
+            .map((p) => ({ name: p.permit_types?.name ?? "Permit", expiration_date: p.expiration_date }))
+            .concat(((others.data ?? []) as unknown as { label: string | null; expiration_date: string | null }[]).map((o) => ({ name: o.label?.trim() || "Other permit", expiration_date: o.expiration_date }))),
           types: ((types.data ?? []) as ServiceTypeInput[]).map((t) => ({ ...t, interval_value: t.interval_value == null ? null : Number(t.interval_value) })),
           records: ((records.data ?? []) as ServiceRecordInput[]).map((r) => ({ ...r, reading_value: r.reading_value == null ? null : Number(r.reading_value) })),
           odometer,
