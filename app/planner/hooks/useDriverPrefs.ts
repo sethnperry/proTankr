@@ -63,9 +63,10 @@ export function useDriverPrefs(i: {
 
   // CG: a fresh plan (CG still at the default) starts where the driver likes it, once per combo.
   useEffect(() => {
-    if (!prefs || prefs.cg == null || !comboId || cgAppliedFor.current === comboId) return;
+    if (!prefs || !comboId || cgAppliedFor.current === comboId) return;
+    // Settled even when no CG is on file yet: without that, the first CG ever saved was never replaced by a later one.
     cgAppliedFor.current = comboId;
-    if (Math.abs(cgSlider - DEFAULT_CG) < 0.0005 && Math.abs(prefs.cg - DEFAULT_CG) >= 0.0005) setCgSlider(prefs.cg);
+    if (prefs.cg != null && Math.abs(cgSlider - DEFAULT_CG) < 0.0005 && Math.abs(prefs.cg - DEFAULT_CG) >= 0.0005) setCgSlider(prefs.cg);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs, comboId]);
 
