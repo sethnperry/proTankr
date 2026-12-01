@@ -47,6 +47,8 @@ import { COMPANY_CARD, PERSONAL_CARD, maskCard, maskLast4, type VaultCard } from
 import { openRows } from "@/lib/vault/client";
 import { getVaultKey, onVaultKeyChange } from "@/lib/vault/session";
 import { VaultUnlockInline } from "./VaultUnlockInline";
+import { isQuikQMethod, openQuikQ, playStoreUrl, stageQuikQ, writeLaunchMarker, type QuikQSettings } from "@/lib/fuel/quikq";
+import type { FuelDefaults } from "@/lib/fuel/useFuelDefaults";
 
 const muted = "rgba(255,255,255,0.5)";
 const hair = "rgba(255,255,255,0.10)";
@@ -135,9 +137,16 @@ function StoreBlock({ title, value, onChange, nearby, locating, located, picked,
   );
 }
 
-export default function FuelSheet({
-  open, onClose, stop, settings, methods, userId, truckName, onDone, liveOdometer,
+export function FuelSheetMain({
+  open, onClose, stop, settings, methods, userId, truckName, onDone, liveOdometer, quikq, defaults, saveDefaults, pumpDownRequest = 0, onFinishedFromBanner,
 }: {
+  quikq: QuikQSettings;
+  defaults: FuelDefaults;
+  saveDefaults: (patch: Partial<FuelDefaults>) => void;
+  /** Changes when the QuikQ return sheet asks for the Pump Down form. */
+  pumpDownRequest?: number;
+  /** "Finished Fueling" on the staged-QuikQ banner: opens the return sheet. */
+  onFinishedFromBanner?: () => void;
   liveOdometer?: number | null; // from the truck's telematics, when connected
   open: boolean;
   onClose: () => void;
@@ -283,7 +292,7 @@ export default function FuelSheet({
     if (!p) return;
     setPump(p.pump_number ?? "");
     setOdo(p.odometer != null ? String(p.odometer) : "");
-    setProducts(p.products ?? "diesel");
+    setProducts(p.products ?? defaults.products ?? "diesel");
     setD((x) => ({
       ...x,
       dieselGallons: p.diesel_gallons != null ? String(p.diesel_gallons) : x.dieselGallons,
@@ -296,6 +305,11 @@ export default function FuelSheet({
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p?.id, p?.status]);
+  // The saved product default, once it has loaded, for a stop that has no product yet.
+  useEffect(() => {
+    if (p && !p.products && defaults.products) setProducts(defaults.products);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p?.id, defaults.products]);
 
   // Prefill city/state from the phone once the details screen shows.
   const detailsShown = !!p && (p.status === "details" || showDetails);
@@ -318,14 +332,31 @@ export default function FuelSheet({
     list.push({ payKind: "fuel_card", method: cardSteps, label: "Company Card", sub: sub(n(COMPANY_CARD)) });
     list.push({ payKind: "personal_card", method: null, label: "My Card", sub: sub(n(PERSONAL_CARD)) });
     list.push({ payKind: "cash", method: null, label: "Cash", sub: "Out of pocket" });
+    // The driver's saved default method comes first.
+    const di = list.findIndex((c) => !!c.method && c.method.id === defaults.methodId);
+    if (di > 0) list.unshift(...list.splice(di, 1));
     return list;
-  }, [methods, cards]);
+  }, [methods, cards, defaults.methodId]);
 
   // Hooks must all run before the early returns below, or finishing a stop (p goes null) crashes the screen.
   // The truck's own odometer fills the field when it's empty. Never overwrites a typed value.
   useEffect(() => {
     if (liveOdometer != null) setOdo((o) => (o.trim() ? o : String(liveOdometer)));
   }, [liveOdometer, p?.id, p?.status, p?.odometer, choice]);
+
+  // QuikQ: what the driver sees after the tap. The launch itself is the isolated experiment in lib/fuel/quikq.ts.
+  const [launchNote, setLaunchNote] = useState<"tried" | "fallback" | null>(null);
+  const noteTimer = React.useRef<number | null>(null);
+  useEffect(() => () => { if (noteTimer.current) window.clearTimeout(noteTimer.current); }, []);
+  useEffect(() => { setLaunchNote(null); }, [p?.id]);
+  // The return sheet asked for the Pump Down form: show it for the QuikQ method.
+  useEffect(() => {
+    if (!pumpDownRequest || !p) return;
+    const m = methods.find((x) => x.id === p.method_id) ?? methods.find((x) => isQuikQMethod(x)) ?? null;
+    setChoice({ payKind: p.pay_kind ?? m?.kind ?? "rfid", method: m, label: m?.name ?? "QuikQ", sub: null });
+    setDown(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pumpDownRequest]);
 
   if (!open) return null;
   if (!p) {
@@ -337,6 +368,8 @@ export default function FuelSheet({
   }
 
   const failed = failedKeys(p);
+  // A QuikQ stop that was staged (method set, odometer known) and not yet finished: the banner on the grid.
+  const stagedQuikQ = isQuikQMethod(methods.find((m) => m.id === p.method_id)) && p.odometer != null && p.status === "fueling";
   const entry = (c: Choice): PumpEntry => ({
     payKind: c.payKind, methodId: c.method?.id ?? null, label: c.label, pumpNumber: pump, odometer: odo, products,
   });
@@ -368,6 +401,27 @@ export default function FuelSheet({
 
   const closeChoice = () => { setChoice(null); setErr(null); setDown(false); setIssue(""); setIssueNote(""); setEditPin(false); setPinDraft(""); setChoosingCard(false); };
 
+  // Stage the stop (method, odometer, product, where the phone is), mark the launch, then try to open QuikQ.
+  // Whether QuikQ opened can't be known, so the staged stop and the banner below stand either way.
+  const stageAndLaunch = (c: Choice) => run(async () => {
+    if (!odo.trim()) { setErr("Enter the odometer."); return; }
+    const ok = await stop.save(stageQuikQ(p, { payKind: c.payKind, methodId: c.method?.id ?? null, odometer: odo, products, pos }));
+    if (!ok) setErr("Saved on this phone. It sends when there's signal.");
+    saveDefaults({ products, ...(c.method ? { methodId: c.method.id } : {}) });
+    writeLaunchMarker(userId, p.id, Date.now());
+    closeChoice();
+    const r = openQuikQ(quikq);
+    setLaunchNote(r.attempted ? "tried" : "fallback");
+    if (noteTimer.current) window.clearTimeout(noteTimer.current);
+    // Still in front of the driver a moment later: the link didn't take us anywhere.
+    if (r.attempted) noteTimer.current = window.setTimeout(() => { if (document.visibilityState === "visible") setLaunchNote("fallback"); }, 1500);
+  });
+  // One tap when the odometer is already known (the truck's tracker or earlier this stop); otherwise the pop-out asks for it.
+  const tapQuikQ = (c: Choice) => {
+    setErr(null);
+    if (odo.trim()) void stageAndLaunch(c); else { setChoosingCard(false); setChoice(c); }
+  };
+
   const savePin = (methodId: string) => run(async () => {
     const pin = pinDraft.trim();
     if (!pin) { setErr("Enter your PIN."); return; }
@@ -381,15 +435,17 @@ export default function FuelSheet({
   const finishedQuick = () => run(async () => {
     if (!choice) return;
     if (!odo.trim()) { setErr("Enter the odometer."); return; }
-    if (!quickGal.trim()) { setErr("Enter the gallons."); return; }
+    // QuikQ keeps the transaction, so its gallons are optional.
+    if (!quickGal.trim() && !isQuikQMethod(choice.method)) { setErr("Enter the gallons."); return; }
     const place = p.state ? null : await resolveStopPlace(p.truck_id);
-    const done = finishQuick(p, { payKind: choice.payKind, methodId: choice.method?.id ?? null, odometer: odo, gallons: quickGal, filledToFull: quickFull, pos, city: place?.city, state: place?.state }, new Date().toISOString());
+    const done = finishQuick(p, { payKind: choice.payKind, methodId: choice.method?.id ?? null, odometer: odo, gallons: quickGal, filledToFull: quickFull && !!quickGal.trim(), pos, city: place?.city, state: place?.state }, new Date().toISOString());
     const ok = await stop.complete(done, {
       is_personal: false, price_per_gallon: null, diesel_amount: null, def_amount: null, total_amount: null, vault_entry_id: null, receipt_path: null,
     });
     if (!ok) { setErr(stop.error ?? "Couldn't save. Try again when you have signal."); return; }
     const mins = Math.max(0, Math.round((Date.parse(done.finished_at!) - Date.parse(done.started_at)) / 60000));
     onDone?.(`Fuel saved ${fmtStamp(done.finished_at)} · ${mins} min at the pump`);
+    if (choice.method) saveDefaults({ methodId: choice.method.id });
     closeChoice();
     setQuickGal("");
     setQuickFull(true);
@@ -674,6 +730,11 @@ export default function FuelSheet({
           <button type="button" style={{ ...link, marginBottom: 14 }} onClick={() => void openGuide(m.guide_path!).catch(() => {})}>📄 {m.guide_name ?? "Detailed steps"}</button>
         )}
 
+        {isQuikQMethod(m) && (
+          <button type="button" style={{ ...primary, marginBottom: 14, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void stageAndLaunch(choice)}>
+            OPEN QUIKQ
+          </button>
+        )}
         <Field label="Diesel gallons"><input style={input} inputMode="decimal" value={quickGal} onChange={(e) => setQuickGal(e.target.value)} /></Field>
         <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", marginBottom: 14 }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>Filled to full</span>
@@ -812,14 +873,42 @@ export default function FuelSheet({
           <span style={{ display: "block", fontSize: 11, color: muted }}>Started {fmtStamp(p.started_at)}</span>
         </span>
       </div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        {(["diesel", "diesel_def"] as FuelProducts[]).map((k) => (
+          <button key={k} type="button" style={{ ...chip(products === k), flex: 1 }}
+            onClick={() => { setProducts(k); saveDefaults({ products: k }); }}>
+            {k === "diesel" ? "Diesel" : "Diesel + DEF"}
+          </button>
+        ))}
+      </div>
+      {stagedQuikQ && (
+        <div style={{ ...box, borderColor: "rgba(255,255,255,0.3)" }}>
+          <div style={{ ...lab, marginBottom: 6 }}>QuikQ · staged</div>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+            {[truckName ? `Truck ${truckName}` : null, p.odometer != null ? `${Number(p.odometer).toLocaleString("en-US")} mi` : null, p.products === "diesel_def" ? "Diesel + DEF" : "Diesel"].filter(Boolean).join(" · ")}
+          </div>
+          <div style={{ fontSize: 13, color: muted, marginBottom: 12 }}>
+            {launchNote === "fallback"
+              ? "QuikQ didn't open from here. Open QuikQ, then come back. Your stop is saved."
+              : "Pick your pump in QuikQ, fuel, then come back. Your stop is saved."}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <button type="button" style={{ ...secondary, padding: "13px 0", fontSize: 14 }} onClick={() => { writeLaunchMarker(userId, p.id, Date.now()); const r = openQuikQ(quikq); setLaunchNote(r.attempted ? "tried" : "fallback"); }}>OPEN QUIKQ</button>
+            <button type="button" style={{ ...primary, padding: "13px 0", fontSize: 14 }} onClick={() => onFinishedFromBanner?.()}>FINISHED FUELING</button>
+          </div>
+          {launchNote === "fallback" && playStoreUrl(quikq.androidPackage) && (
+            <a href={playStoreUrl(quikq.androidPackage)!} target="_blank" rel="noopener noreferrer" style={{ ...link, display: "inline-block", marginTop: 12, textDecoration: "underline" }}>Open store page</a>
+          )}
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1, background: hair, border: `1px solid ${hair}` }}>
         {choices.map((c) => {
           const tried = failed.has(c.method?.id ?? c.payKind);
           return (
             <button key={c.method?.id ?? c.payKind} type="button" className="dash-press" style={tile}
-              onClick={() => { setErr(null); setChoosingCard(false); setChoice(c); }}>
+              onClick={() => { if (isQuikQMethod(c.method)) { tapQuikQ(c); return; } setErr(null); setChoosingCard(false); setChoice(c); }}>
               <span style={{ fontSize: 14, fontWeight: 800, textDecoration: tried ? "line-through" : "none", opacity: tried ? 0.5 : 1 }}>{c.label}</span>
-              <span style={{ fontSize: 11, color: tried ? "#f87171" : muted }}>{tried ? "Didn't work" : c.sub}</span>
+              <span style={{ fontSize: 11, color: tried ? "#f87171" : muted }}>{tried ? "Didn't work" : `${c.method && c.method.id === defaults.methodId ? "Default · " : ""}${c.sub ?? ""}`}</span>
             </button>
           );
         })}

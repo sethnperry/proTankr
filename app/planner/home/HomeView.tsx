@@ -150,7 +150,7 @@ import { ExpirationsSheet, LoadsSheet } from "./DashboardSheets";
 import { SiteBoard } from "../dispatch/SiteBoard";
 import { ParkedPreloadsCard } from "../components/trip/DashboardCards";
 
-import FuelSheet from "../components/fuel/FuelSheet";
+import FuelSheet from "../components/fuel/FuelSheetHost";
 import { DispatchedCard } from "./DispatchedCard";
 
 // Sheets that only open on a tap load after the page is up, not before it can draw.
@@ -1430,6 +1430,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       <FuelSheet
         open={fuelOpen}
         onClose={() => setFuelOpen(false)}
+        onOpen={() => setFuelOpen(true)}
         stop={fuel}
         liveOdometer={truckReading?.odometerMi ?? null}
         settings={fuelSetup.settings}

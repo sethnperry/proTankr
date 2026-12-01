@@ -22,6 +22,7 @@ import { SUPPORT_NAME } from "@/lib/squawk/squawk";
 import { supabase } from "@/lib/supabase/client";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { TRAINING_CAMPAIGN_KEY, readCampaignEnabled } from "@/lib/platformSettings";
+import { QuikQSettingsCard } from "./QuikQSettingsCard";
 import { DEFAULT_STALE_API_DAYS } from "@/lib/config/plannerSafety";
 
 type CompanyRow = {
@@ -537,6 +538,8 @@ export default function ProTankrDashPage() {
         <button type="button" onClick={() => void saveSquawk()} style={{ padding: "10px 16px", border: "none", borderRadius: 2, cursor: "pointer", fontSize: 13, fontWeight: 800, background: "#fff", color: "#000" }}>Save</button>
         {sqMsg && <div style={{ fontSize: 12, color: sqMsg.ok ? "#4ade80" : "#f87171", marginTop: 8 }}>{sqMsg.text}</div>}
       </div>
+
+      <QuikQSettingsCard card={card} cardTitle={cardTitle} cardSub={cardSub} />
 
       {/* Planner Safety (placeholder) */}
       <div style={card}>
