@@ -80,6 +80,9 @@ import type { DeliveryLocation, LocationTank } from "@/lib/trips/deliveryLocatio
 import type { TripCompartmentLoadRow, TripDeliveryRow, TripDeliveryTankRow } from "@/lib/trips/types";
 import { saveTankOrder, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
 import { TankPickList } from "./TankPickList";
+import { LocationEditor } from "./LocationEditor";
+import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
+import { locationSetupGaps, setupGapText } from "@/lib/trips/locationSetup";
 import { CaptureSheet } from "@/app/planner/components/capture/CaptureSheet";
 import {
   SignatureAccept,
@@ -264,7 +267,7 @@ const fmtDayTime = (iso: string | null) => {
 
 export function DeliveryDashboard({
   open, title, delivery, location, compartments, laterAboard, trailerId, savedTanks, locationTanks, settings, reasons,
-  otherPlanned, beginMiles, liveOdometer, productInfo, signature, recordedDelayMin = 0, recordedDelayLabels = [], companyId = null, userId = null, ticketPhotos = 0, bolGroups = [], onTicketPhotos, onSaveSignature, onSaveProgress, onSubmit, onPark, onClose,
+  otherPlanned, beginMiles, liveOdometer, productInfo, signature, recordedDelayMin = 0, recordedDelayLabels = [], companyId = null, userId = null, ticketPhotos = 0, bolGroups = [], allLocations = [], onLocationChanged, onTicketPhotos, onSaveSignature, onSaveProgress, onSubmit, onPark, onClose,
 }: {
   // The loading BOL / supplier / signature were left for later (Finish Later): finishing the delivery waits for them.
   // Park Preloaded, offered until the delivery begins.
@@ -294,6 +297,9 @@ export function DeliveryDashboard({
   ticketPhotos?: number;
   /** The BOL numbers on the whole trip (a split load can have several), each scanned on its own. */
   bolGroups?: BolGroup[];
+  /** The company's saved locations, so a store that is not fully set up can be fixed from here. */
+  allLocations?: DeliveryLocation[];
+  onLocationChanged?: () => void;
   onTicketPhotos?: (paths: string[]) => void;
   onSaveSignature: (path: string) => Promise<void>;
   onSaveProgress: (p: DeliveryProgress) => void;
@@ -603,6 +609,16 @@ export function DeliveryDashboard({
     for (const c of rows) if (!ids.includes(c.product_id)) ids.push(c.product_id);
     return ids;
   }, [rows]);
+  // A store that is missing its tanks or address gets a link to its edit page.
+  const [editStoreOpen, setEditStoreOpen] = useState(false);
+  const { data: productCatalog } = useProductsCatalog();
+  const setupGaps = useMemo(
+    () => (delivery.location_id && location
+      ? locationSetupGaps(location, locationTanks.filter((t) => t.location_id === delivery.location_id), productIdsHere.filter(Boolean) as string[], (c, t) => acceptsProduct(c, t))
+      : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [delivery.location_id, location, locationTanks, productIdsHere],
+  );
   const lastFor = (pid: string | null): StoreDelivery | null =>
     pid ? pastDrops.find((x) => x.products.some((p) => p.productId === pid)) ?? null : null;
   // The last drop's after reading for a tank, for gallons sold since.
@@ -1194,6 +1210,15 @@ export function DeliveryDashboard({
           <div style={{ fontSize: 12, color: muted, margin: "0 2px 10px" }}>
             {pumpOff ? "Pump off" : "Delivery"} · arrived {fmtTime(arrivedAt)}
           </div>
+          {setupGaps?.any && companyId && userId && (
+            <button type="button" onClick={() => setEditStoreOpen(true)}
+              style={{ display: "block", width: "100%", textAlign: "left", margin: "0 0 10px", padding: "12px 14px", border: "1px solid rgba(251,191,36,0.6)", background: "rgba(251,191,36,0.08)", color: "#fff", cursor: "pointer" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#fbbf24" }}>This store isn't fully set up</div>
+              <div style={{ fontSize: 13, color: muted, marginTop: 2 }}>
+                {setupGapText(setupGaps, (id) => productInfo(id).code || productInfo(id).name)}. Tap to edit the store ›
+              </div>
+            </button>
+          )}
           <div style={{ ...sectionCard, padding: 0 }}>
             <Section title="Store info" summary={notes ? "Notes saved" : anyHose ? "Hose lengths" : "Last drop"} open={section === "know"} onToggle={() => toggle("know")} last>
               {knowCard}
@@ -1628,6 +1653,21 @@ export function DeliveryDashboard({
             </div>
           </div>
         </div>
+      )}
+      {companyId && userId && location && (
+        <FullscreenModal open={editStoreOpen} title="Edit store" onClose={() => setEditStoreOpen(false)} footer={null}>
+          <LocationEditor
+            key={location.location_id}
+            companyId={companyId}
+            userId={userId}
+            location={location}
+            tanks={locationTanks}
+            existing={allLocations}
+            products={productCatalog}
+            onSaved={() => { onLocationChanged?.(); setEditStoreOpen(false); }}
+            onRetired={() => { onLocationChanged?.(); setEditStoreOpen(false); }}
+          />
+        </FullscreenModal>
       )}
     </FullscreenModal>
   );

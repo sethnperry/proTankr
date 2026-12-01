@@ -1692,6 +1692,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             trailerId={openTrip?.trailer_id ?? trailerId}
             savedTanks={store.list("trip_delivery_tanks", (t) => t.delivery_id === finishDeliveryRow.delivery_id)}
             locationTanks={finishDeliveryRow.location_id ? locList.tanks.filter((t) => t.location_id === finishDeliveryRow.location_id) : []}
+            allLocations={locations}
+            onLocationChanged={() => void locList.reload()}
             settings={settings}
             reasons={reasons.filter((r) => r.kind === "delivery" && r.is_active)}
             otherPlanned={Math.max(0, plannedCount - 1)}
