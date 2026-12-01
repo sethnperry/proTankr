@@ -159,8 +159,14 @@ export function usePlanModel(v: UsePlannerViewModel) {
 
   // ── Plan slots ─────────────────────────────────────────────────────────────
   // Must be declared BEFORE loadWorkflow so planSlots.refreshLastLoad is defined
+  // Saved plans are keyed on the trailer. Until the trailer is known (the pairing list is still loading, or is
+  // refetching) the plan machinery waits, instead of falling back to the pairing id: that fallback read an old
+  // pairing-scoped copy of the plan on every open and could write it over the trailer's real one.
+  const trailerOfCombo = useRef<Record<string, string>>({});
+  if (equipment.selectedComboId && equipment.selectedCombo?.trailer_id) trailerOfCombo.current[String(equipment.selectedComboId)] = String(equipment.selectedCombo.trailer_id);
+  const planScopeId = equipment.selectedComboId ? trailerOfCombo.current[String(equipment.selectedComboId)] : undefined;
   const planSlots = usePlanSlots({
-    authUserId: effectiveUserId, selectedTerminalId: location.selectedTerminalId, selectedComboId: equipment.selectedComboId, planScopeId: equipment.selectedCombo?.trailer_id ? String(equipment.selectedCombo.trailer_id) : undefined,
+    authUserId: effectiveUserId, selectedTerminalId: location.selectedTerminalId, selectedComboId: planScopeId ? equipment.selectedComboId : "", planScopeId,
     tempF, compPlan, setCompPlan,
     cgSlider, setCgSlider,
     compartmentsLoaded: compartments.length > 0,
