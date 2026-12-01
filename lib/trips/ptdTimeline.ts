@@ -37,9 +37,12 @@ export function buildTimeline(ptd: Ptd): TimelineEntry[] {
   for (const f of ptd.fuelStops ?? []) {
     const atPump = f.endedAt ? Math.max(0, Math.round((Date.parse(f.endedAt) - Date.parse(f.at)) / 60000)) : null;
     const bits = [
-      f.gallons != null ? `${f.gallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal diesel` : null,
+      f.method ? `paid with ${f.method}` : null,
+      f.pump ? `pump ${f.pump}` : null,
+      f.gallons != null ? `${f.gallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal diesel${f.def ? " + DEF" : ""}` : null,
       f.odometer != null ? `odometer ${f.odometer.toLocaleString("en-US")}` : null,
       atPump != null ? `${mins(atPump) || "0 min"} at the pump` : f.open ? "not finished" : null,
+      f.failedTries ? `${f.failedTries} failed ${f.failedTries === 1 ? "try" : "tries"}` : null,
     ].filter(Boolean);
     add(f.at, "fuel", `Fuel stop · ${f.place}`, bits.join(" · ") || null);
   }

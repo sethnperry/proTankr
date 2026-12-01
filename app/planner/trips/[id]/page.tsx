@@ -194,9 +194,19 @@ export default function TripPtdPage() {
   useEffect(() => {
     if (!tripDriverId || !tripStart) return;
     let off = false;
-    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind").eq("driver_id", tripDriverId).gte("started_at", tripStart);
+    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind,method_id,pump_number,products,attempts").eq("driver_id", tripDriverId).gte("started_at", tripStart);
     if (tripEnd) q = q.lte("started_at", tripEnd);
-    void q.then(({ data: rows, error }) => { if (!off && !error) setFuelStops((rows ?? []) as typeof fuelStops); });
+    void q.then(async ({ data: rows, error }) => {
+      if (off || error) return;
+      // The payment method's own name (QuikQ, a company account), so the PTD says how it was paid.
+      const ids = [...new Set((rows ?? []).map((r: any) => r.method_id).filter(Boolean))] as string[];
+      const names: Record<string, string> = {};
+      if (ids.length) {
+        const { data: ms } = await supabase.from("fuel_payment_methods").select("id,name").in("id", ids);
+        for (const m of (ms ?? []) as { id: string; name: string }[]) names[m.id] = m.name;
+      }
+      if (!off) setFuelStops((rows ?? []).map((r: any) => ({ ...r, method_name: r.method_id ? names[r.method_id] ?? null : null })) as typeof fuelStops);
+    });
     return () => { off = true; };
   }, [tripDriverId, tripStart, tripEnd]);
 

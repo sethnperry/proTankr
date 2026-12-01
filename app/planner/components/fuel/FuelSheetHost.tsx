@@ -34,6 +34,7 @@ export default function FuelSheet(props: Props) {
 
   const [retOpen, setRetOpen] = useState(false);
   const [gal, setGal] = useState("");
+  const [pumpNo, setPumpNo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pumpReq, setPumpReq] = useState(0);
@@ -52,7 +53,7 @@ export default function FuelSheet(props: Props) {
     setBusy(true); setErr(null);
     try {
       const place = p.state ? null : await resolveStopPlace(p.truck_id).catch(() => null);
-      const done = finishQuick(p, {
+      const done = finishQuick({ ...p, pump_number: pumpNo.trim() || p.pump_number }, {
         payKind: p.pay_kind ?? "rfid", methodId: p.method_id, odometer: p.odometer != null ? String(p.odometer) : "",
         gallons: gal, filledToFull: !!gal.trim(), city: place?.city, state: place?.state,
       }, new Date().toISOString());
@@ -63,6 +64,7 @@ export default function FuelSheet(props: Props) {
       const mins = Math.max(0, Math.round((Date.parse(done.finished_at!) - Date.parse(done.started_at)) / 60000));
       onDone?.(`Fuel saved ${fmtStamp(done.finished_at)} · ${mins} min at the pump`);
       setGal("");
+      setPumpNo("");
       closeSheet();
       onClose();
     } catch (e: any) {
@@ -90,6 +92,8 @@ export default function FuelSheet(props: Props) {
         summary={summary}
         gallons={gal}
         onGallons={setGal}
+        pump={pumpNo}
+        onPump={setPumpNo}
         busy={busy}
         error={err}
         onFinished={() => void finished()}

@@ -9,12 +9,14 @@ import React from "react";
 const hair = "rgba(255,255,255,0.14)";
 const muted = "rgba(255,255,255,0.55)";
 
-export function QuikQReturnSheet({ open, summary, gallons, onGallons, busy, error, onFinished, onPumpDown, onClose }: {
+export function QuikQReturnSheet({ open, summary, gallons, onGallons, pump, onPump, busy, error, onFinished, onPumpDown, onClose }: {
   open: boolean;
   /** "Truck 25184 · 310,600 mi · Diesel" */
   summary: string;
   gallons: string;
   onGallons: (v: string) => void;
+  pump: string;
+  onPump: (v: string) => void;
   busy: boolean;
   error: string | null;
   onFinished: () => void;
@@ -30,6 +32,11 @@ export function QuikQReturnSheet({ open, summary, gallons, onGallons, busy, erro
         <label style={{ display: "block", marginBottom: 14 }}>
           <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Diesel gallons (optional)</div>
           <input inputMode="decimal" value={gallons} onChange={(e) => onGallons(e.target.value)} placeholder="From the pump, if you have it"
+            style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 18, borderRadius: 0 }} />
+        </label>
+        <label style={{ display: "block", marginBottom: 14 }}>
+          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: muted, marginBottom: 6 }}>Pump # (optional)</div>
+          <input inputMode="numeric" value={pump} onChange={(e) => onPump(e.target.value)} placeholder="The pump you used"
             style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 18, borderRadius: 0 }} />
         </label>
         {error && <div style={{ color: "#f87171", fontSize: 13, marginBottom: 10 }}>{error}</div>}

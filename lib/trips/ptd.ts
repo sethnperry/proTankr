@@ -53,8 +53,10 @@ export type PtdInput = {
   fuelStops?: FuelStopInput[];
 };
 
-export type FuelStopInput = { started_at: string; finished_at: string | null; completed_at: string | null; status: string; store_name: string | null; store_number: string | null; city: string | null; state: string | null; diesel_gallons: number | string | null; odometer: number | string | null; pay_kind: string | null };
-export type FuelStopRecord = { at: string; endedAt: string | null; place: string; gallons: number | null; odometer: number | null; open: boolean };
+export type FuelStopInput = { started_at: string; finished_at: string | null; completed_at: string | null; status: string; store_name: string | null; store_number: string | null; city: string | null; state: string | null; diesel_gallons: number | string | null; odometer: number | string | null; pay_kind: string | null;
+  /** The payment method's own name (QuikQ, a company account), resolved by the caller. */ method_name?: string | null; pump_number?: string | null; products?: string | null; attempts?: unknown[] | null };
+export type FuelStopRecord = { at: string; endedAt: string | null; place: string; gallons: number | null; odometer: number | null; open: boolean; method: string | null; pump: string | null; def: boolean; failedTries: number };
+const PAY_LABEL: Record<string, string> = { rfid: "RFID", company_account: "Company account", fuel_card: "Company card", personal_card: "Personal card", cash: "Cash" };
 
 export type PtdStop = {
   name: string;
@@ -342,6 +344,10 @@ export function fuelStopsFor(rows: FuelStopInput[], startedAt: string | null, co
         gallons: n(r.diesel_gallons),
         odometer: n(r.odometer),
         open: r.status !== "complete",
+        method: (r.method_name ?? "").trim() || (r.pay_kind ? PAY_LABEL[r.pay_kind] ?? null : null),
+        pump: (r.pump_number ?? "").trim() || null,
+        def: r.products === "diesel_def",
+        failedTries: Array.isArray(r.attempts) ? r.attempts.length : 0,
       };
     })
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
