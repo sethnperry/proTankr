@@ -76,24 +76,33 @@ export function TerminalStatusSheet({
   const [rApi, setRApi] = useState("");
   const [rTemp, setRTemp] = useState("");
   const [rErr, setRErr] = useState<string | null>(null);
+  const [rOut, setROut] = useState(false);
   const openReading = (p: TerminalProductStatus) => {
-    setReading(p); setRErr(null);
+    setReading(p); setRErr(null); setROut(p.isOut);
     setRApi(p.lastApi != null ? String(p.lastApi) : "");
     setRTemp(p.lastTempF != null ? String(Math.round(p.lastTempF * 10) / 10) : "");
   };
   const submitReading = async () => {
-    if (!reading || !rackId || !terminalId) { setRErr("This terminal has no rack set up yet."); return; }
+    if (!reading || !terminalId) return;
     const api = rApi.trim() ? Number(rApi) : null;
     const tempF = rTemp.trim() ? Number(rTemp) : null;
     if ((api != null && !Number.isFinite(api)) || (tempF != null && !Number.isFinite(tempF))) { setRErr("Enter numbers only."); return; }
-    const t = (terminalCatalog ?? []).find((x: any) => String(x.terminal_id) === String(terminalId)) as any;
-    const r = await saveProductReading({
-      rackId, terminalId, productId: reading.productId, api, tempF, userId,
-      city: t?.city ?? "", state: t?.state ?? "", catalog: catalog as any, rackProductIds: products.map((x) => x.productId),
-    });
-    if (r.error) { setRErr(r.error); return; }
+    const changedReading = (api != null || tempF != null) && (api !== reading.lastApi || tempF !== (reading.lastTempF != null ? Math.round(reading.lastTempF * 10) / 10 : null));
+    const changedStatus = rOut !== reading.isOut;
+    if (!changedReading && !changedStatus) { setReading(null); return; }
+    if (changedReading) {
+      if (!rackId) { setRErr("This terminal has no rack set up yet."); return; }
+      const t = (terminalCatalog ?? []).find((x: any) => String(x.terminal_id) === String(terminalId)) as any;
+      const r = await saveProductReading({
+        rackId, terminalId, productId: reading.productId, api, tempF, userId,
+        city: t?.city ?? "", state: t?.state ?? "", catalog: catalog as any, rackProductIds: products.map((x) => x.productId),
+      });
+      if (r.error) { setRErr(r.error); return; }
+    }
+    const p = reading;
     setReading(null);
-    onChanged();
+    if (changedStatus) await setProductOut(p, rOut);
+    else onChanged();
   };
 
   async function run(key: string, fn: () => Promise<{ error: string | null }>) {
@@ -189,14 +198,14 @@ export function TerminalStatusSheet({
             <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: p.isOut ? "line-through" : undefined, color: p.isOut ? muted : "#fff" }}>
               {p.name}
             </span>
-            <button type="button" disabled={!ready || !rackId} onClick={() => openReading(p)} style={pill(false)}>
-              {p.lastApi != null ? `${p.lastApi.toFixed(1)}${p.lastTempF != null ? ` · ${p.lastTempF.toFixed(0)}°` : ""}` : "Reading"}
-            </button>
-            <button type="button" disabled={!!busy || !ready || !p.isOut} onClick={() => void setProductOut(p, false)} style={pill(!p.isOut)}>
-              Available
-            </button>
-            <button type="button" disabled={!!busy || !ready || p.isOut} onClick={() => void setProductOut(p, true)} style={pill(p.isOut, true)}>
-              {busy === `p:${p.productId}` ? "…" : "Out"}
+            {p.lastApi != null && (
+              <span style={{ fontSize: 12, color: muted, whiteSpace: "nowrap" }}>
+                {p.lastApi.toFixed(1)}{p.lastTempF != null ? ` · ${p.lastTempF.toFixed(0)}°` : ""}
+              </span>
+            )}
+            {p.isOut && <span style={{ fontSize: 11, fontWeight: 800, color: red, letterSpacing: 0.4 }}>OUT</span>}
+            <button type="button" disabled={!!busy || !ready} onClick={() => openReading(p)} style={pill(false)}>
+              {busy === `p:${p.productId}` ? "…" : "STUD"}
             </button>
           </div>
         ))}
@@ -235,17 +244,24 @@ export function TerminalStatusSheet({
       </div>
       <ValueEntryOverlay
         open={!!reading}
-        title={reading ? `${reading.code || reading.name} reading` : "Reading"}
+        title={reading ? `STUD ${reading.code || reading.name}` : "STUD"}
         dotColor={reading?.hex ?? undefined}
         error={rErr}
         fields={[
           { key: "api", label: "API", value: rApi, onChange: setRApi, decimal: true, signed: true, suffix: "API" },
           { key: "temp", label: "Temp °F", value: rTemp, onChange: setRTemp, decimal: true, suffix: "°F" },
         ]}
+        footer={(
+          <button type="button" onClick={() => setROut((v) => !v)}
+            style={{ width: "100%", padding: "11px 12px", borderRadius: 2, fontSize: 14, fontWeight: 800, cursor: "pointer",
+              border: `1px solid ${rOut ? red : "rgba(255,255,255,0.2)"}`, background: rOut ? "rgba(248,113,113,0.15)" : "transparent", color: rOut ? red : "#fff" }}>
+            {rOut ? "Marked OUT at this rack · tap to mark available" : "Mark product OUT at this rack"}
+          </button>
+        )}
         hint={<span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Read it off the BOL or the rack. Shown to every driver at this rack. You don't have to load it.</span>}
         onCancel={() => setReading(null)}
         onSubmit={() => void submitReading()}
-        submitLabel="Save reading"
+        submitLabel="Save"
       />
     </FullscreenModal>
   );
