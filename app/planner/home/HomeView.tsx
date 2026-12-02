@@ -862,7 +862,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
       <SectionLabel desktopOnly first>Trip</SectionLabel>
 
-      {!openTrip && <DispatchedCard items={dispatchedItems.slice(0, 1)} />}
+      {!openTrip && <DispatchedCard items={dispatchedItems.slice(0, 1)} onOpen={openDispatchedEdit} />}
 
       {/* Handoff */}
       {handoff && (

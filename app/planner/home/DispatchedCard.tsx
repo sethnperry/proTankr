@@ -28,13 +28,13 @@ const when = (iso: string | null | undefined) => {
   return `${d.toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" })} ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 };
 
-export function DispatchedCard({ items, onSwap, onRun }: { items: DispatchedItem[]; onSwap?: (a: string, b: string) => void; onRun?: (tripId: string) => void }) {
+export function DispatchedCard({ items, onSwap, onRun, onOpen }: { items: DispatchedItem[]; onSwap?: (a: string, b: string) => void; onRun?: (tripId: string) => void; onOpen?: (tripId: string) => void }) {
   const L = useDashLook();
   if (items.length === 0) return null;
   return (
     <div style={{ marginBottom: 14 }}>
       {items.map((it, i) => (
-        <div key={it.trip.trip_id} style={{ ...L.primary, padding: "12px 14px", marginBottom: 8, borderColor: i === 0 ? "#93c5fd" : undefined, opacity: i === 0 ? 1 : 0.8 }}>
+        <div key={it.trip.trip_id} role={onOpen ? "button" : undefined} onClick={onOpen ? () => onOpen(it.trip.trip_id) : undefined} style={{ ...L.primary, cursor: onOpen ? "pointer" : undefined, padding: "12px 14px", marginBottom: 8, borderColor: i === 0 ? "#93c5fd" : undefined, opacity: i === 0 ? 1 : 0.8 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "#93c5fd" }}>
               Dispatched{items.length > 1 ? ` · load ${i + 1}` : ""}
@@ -45,7 +45,7 @@ export function DispatchedCard({ items, onSwap, onRun }: { items: DispatchedItem
                   const other = lab === "Run earlier" ? items[i - 1] : items[i + 1];
                   return (
                     <button key={lab} type="button" aria-label={lab} disabled={!other}
-                      onClick={() => other && onSwap(it.trip.trip_id, other.trip.trip_id)}
+                      onClick={(e) => { e.stopPropagation(); if (other) onSwap(it.trip.trip_id, other.trip.trip_id); }}
                       style={{ border: "none", background: "transparent", color: other ? "#fff" : "rgba(255,255,255,0.2)", cursor: other ? "pointer" : "default", fontSize: 14, padding: "0 6px" }}>
                       {lab === "Run earlier" ? "▲" : "▼"}
                     </button>
@@ -64,7 +64,7 @@ export function DispatchedCard({ items, onSwap, onRun }: { items: DispatchedItem
             {it.supplier && <span>Supplier {it.supplier}</span>}
           </div>
           {onRun && (
-            <button type="button" onClick={() => onRun(it.trip.trip_id)}
+            <button type="button" onClick={(e) => { e.stopPropagation(); onRun(it.trip.trip_id); }}
               style={{ marginTop: 10, width: "100%", border: i === 0 ? "none" : "1px solid rgba(255,255,255,0.3)", background: i === 0 ? "#fff" : "transparent", color: i === 0 ? "#000" : "#fff", padding: "10px 12px", fontSize: 13, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}>
               {i === 0 ? "Run this load" : "Run this load first"}
             </button>
