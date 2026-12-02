@@ -18,6 +18,7 @@ import { ConnectedDashHeader, ConnectedDashFooter, SharedToolsPanel } from "@/ap
 import { DashStyles } from "@/app/planner/home/dashLook";
 import SuperDeskModal from "./SuperDeskModal";
 import { useOpenSquawkListener } from "@/app/planner/components/squawk/SquawkBanner";
+import { StatsList, type StatKind } from "./StatsList";
 import SuperSquawkModal, { useSupportInbox } from "./SuperSquawkModal";
 import { SUPPORT_NAME } from "@/lib/squawk/squawk";
 import { supabase } from "@/lib/supabase/client";
@@ -54,6 +55,7 @@ export default function ProTankrDashPage() {
   const [busy, setBusy] = useState(false);
   const [deskOpen, setDeskOpen] = useState(false);
   const [squawkOpen, setSquawkOpen] = useState(false);
+  const [statKind, setStatKind] = useState<StatKind | null>(null);
   useOpenSquawkListener(() => setSquawkOpen(true));
   useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("squawk")) setSquawkOpen(true); }, []);
   const [adminId, setAdminId] = useState("");
@@ -327,17 +329,19 @@ export default function ProTankrDashPage() {
       {/* Stats */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
         {[
-          { k: "Companies", v: stats.companies },
-          { k: "Members", v: stats.members },
-          { k: "Solo", v: stats.solo },
-          { k: "Fleet", v: stats.fleet },
+          { k: "Companies", v: stats.companies, kind: "companies" as StatKind },
+          { k: "Members", v: stats.members, kind: "members" as StatKind },
+          { k: "Solo", v: stats.solo, kind: "solo" as StatKind },
+          { k: "Fleet", v: stats.fleet, kind: "fleet" as StatKind },
         ].map((s) => (
-          <div key={s.k} style={{ flex: "1 1 70px", minWidth: 70, borderRadius: 2, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)", padding: "12px 14px" }}>
+          <button key={s.k} type="button" className="dash-press" onClick={() => setStatKind(s.kind)} style={{ textAlign: "left", color: "#fff", cursor: "pointer", font: "inherit", flex: "1 1 70px", minWidth: 70, borderRadius: 2, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)", padding: "12px 14px" }}>
             <div style={{ fontSize: 22, fontWeight: 900 }}>{loading ? "—" : s.v}</div>
             <div style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", fontWeight: 700, letterSpacing: 0.3, textTransform: "uppercase" }}>{s.k}</div>
-          </div>
+          </button>
         ))}
       </div>
+      <StatsList kind={statKind} companies={companies} onClose={() => setStatKind(null)}
+        onPick={(id) => { setSelectedId(id); setStatKind(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
 
       {/* Company picker + manage */}
       <div style={card}>
