@@ -9,14 +9,14 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { supabase } from "@/lib/supabase/client";
 
 export type StatCompany = { company_id: string; company_name: string; is_solo: boolean; memberCount: number; ownerName: string | null; created_at: string };
-export type StatKind = "companies" | "members" | "solo" | "fleet";
+export type StatKind = "companies" | "members" | "solo" | "fleet" | "trials";
 type Member = { user_id: string; company_id: string; role: string; name: string };
 
-const TITLES: Record<StatKind, string> = { companies: "Companies", members: "Members", solo: "Solo companies", fleet: "Fleet companies" };
+const TITLES: Record<StatKind, string> = { companies: "Companies", members: "Members", solo: "Solo companies", fleet: "Fleet companies", trials: "Trials" };
 const muted = "rgba(255,255,255,0.5)";
 const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "12px 14px", marginBottom: 6, border: "1px solid rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.04)", color: "#fff", textAlign: "left", cursor: "pointer", borderRadius: 2 };
 
-export function StatsList({ kind, companies, onPick, onClose }: { kind: StatKind | null; companies: StatCompany[]; onPick: (companyId: string) => void; onClose: () => void }) {
+export function StatsList({ kind, companies, trialIds, onPick, onClose }: { kind: StatKind | null; companies: StatCompany[]; trialIds?: Set<string>; onPick: (companyId: string) => void; onClose: () => void }) {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -35,7 +35,7 @@ export function StatsList({ kind, companies, onPick, onClose }: { kind: StatKind
     })();
   }, [kind, members]);
   const co = (id: string) => companies.find((c) => c.company_id === id);
-  const list = kind === "solo" ? companies.filter((c) => c.is_solo) : kind === "fleet" ? companies.filter((c) => !c.is_solo) : companies;
+  const list = kind === "solo" ? companies.filter((c) => c.is_solo) : kind === "fleet" ? companies.filter((c) => !c.is_solo) : kind === "trials" ? companies.filter((c) => trialIds?.has(c.company_id)) : companies;
   return (
     <FullscreenModal open={!!kind} title={kind ? `${TITLES[kind]}${kind === "members" ? (members ? ` (${members.length})` : "") : ` (${list.length})`}` : ""} onClose={onClose} footer={null}>
       {err && <div style={{ color: "#f87171", fontSize: 13, marginBottom: 8 }}>{err}</div>}
