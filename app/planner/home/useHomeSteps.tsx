@@ -309,8 +309,9 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
       // What each tank number is at this site (tank, generator, boat...), for the delivery lines and the receipt.
       receptacleOf: (n) => {
         const t = locList.tanks.find((x) => x.location_id === finishDeliveryRow.location_id && x.tank_number === n);
-        return t ? { kind: t.kind ?? "tank", label: t.label ?? null, tankId: t.tank_id, unlisted: false } : { kind: "tank", label: null, tankId: null, unlisted: true };
+        return t ? { kind: t.kind ?? "tank", label: t.label ?? null, tankId: t.tank_id, unlisted: false } : { kind: v.units?.kinds[n] ?? "tank", label: null, tankId: null, unlisted: true };
       },
+      skippedUnits: (v.units?.skipped ?? []).map((u) => ({ ...u, tank_id: locList.tanks.find((x) => x.location_id === finishDeliveryRow.location_id && x.tank_number === u.tank_number)?.tank_id ?? null })),
     });
     clearDeliveryDraft(finishDeliveryRow.delivery_id);
     // The customer's copy of the Delivery Receipt, if the driver asked for one. The server reads the finished delivery, so sync first.
@@ -351,10 +352,16 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     if (finishDeliveryRow.location_id) {
       // Every tank used, with or without a reading (the first tank of a split is saved here).
       const seen = [
-        ...v.delivered.flatMap((c) => (c.tank_number ? [{ tank_number: c.tank_number, product_id: c.product_id }] : [])),
-        ...v.tanks.map((t) => ({ tank_number: t.tank_number, product_id: t.product_id })),
+        ...v.delivered.flatMap((c) => (c.tank_number ? [{ tank_number: c.tank_number, product_id: c.product_id, kind: v.units?.kinds[c.tank_number] ?? null }] : [])),
+        ...v.tanks.map((t) => ({ tank_number: t.tank_number, product_id: t.product_id, kind: v.units?.kinds[t.tank_number] ?? null })),
       ];
       await rememberTanks(finishDeliveryRow.location_id, seen, locList.tanks);
+      // A flagged unit that was fueled, or skipped and taken off the list, is no longer asking for fuel. Skipped ones stay flagged.
+      const done = [...(v.units?.fueled ?? []), ...(v.units?.skipped ?? []).filter((u) => u.clear).map((u) => u.tank_number)];
+      if (done.length) {
+        const r = await supabase.from("delivery_location_tanks").update({ needs_fuel: false, request_note: null, requested_qty_gallons: null, client_updated_at: new Date().toISOString() }).eq("location_id", finishDeliveryRow.location_id).in("tank_number", done);
+        if (r.error) console.warn("[trips] clearing the fuel request failed:", r.error.message);
+      }
       void locList.reload();
     }
   };

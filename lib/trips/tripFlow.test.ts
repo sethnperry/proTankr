@@ -549,3 +549,29 @@ test("stops can be delivered out of order: swap one to the front, and an arrived
   assert.equal(step.kind, "finish_delivery");
   assert.equal((step as { delivery: { one_off_name: string } }).delivery.one_off_name, "Store B");
 });
+
+test("finishing a delivery records the gallons per unit, and flagged equipment that was skipped", () => {
+  const { s, newId, trip, snap } = setup();
+  arrivePickup(s, { userId: ME, pickup: snap().pickups[0], now: NOW, newId });
+  linkLoadToOpenTrip(s, { userId: ME, loadId: "L1", pickup: { terminalId: "term-1", rackId: null }, now: NOW, newId });
+  s.put("trip_pickups", { pickup_id: snap().pickups[0].pickup_id, begin_at: NOW.toISOString() });
+  recordLoadCompleted(s, { userId: ME, loadId: "L1", readings: [reading(1, 4000)], now: NOW, newId });
+  const pickup = snap().pickups[0];
+  confirmLoaded(s, { userId: ME, companyId: "co", trailerId: "trailer-1", pickup, times: defaultStepTimes(NOW, 10, pickup.arrived_at), delayReasonId: null, delayNote: null, odometer: null, compartments: snap().compLoads.map((x) => ({ ...x, bol_number: "B1", supplier: "Sup" })), signed: true, now: NOW, newId });
+  const c1 = snap().compLoads[0];
+  const d = snap().deliveries[0];
+  arriveDelivery(s, { userId: ME, delivery: d, now: NOW, newId });
+  finishDelivery(s, {
+    userId: ME, companyId: "co", trailerId: "trailer-1", delivery: snap().deliveries[0], times: defaultStepTimes(NOW, 0, null),
+    delayReasonId: null, delayNote: null,
+    delivered: [{ compartment_load_id: c1.compartment_load_id, comp_number: 1, product_id: "d2", tank_number: "Boat Lucky" }],
+    tanks: [], consigneeName: null, consigneeSignature: null, signed: false, endMiles: 1100, now: NOW, newId,
+    receptacleOf: (n) => (n === "Boat Lucky" ? { kind: "boat", label: "Lucky", tankId: null, unlisted: true } : null),
+    skippedUnits: [{ tank_number: "Generator 2", kind: "generator", label: null }],
+  });
+  const lines = s.list("trip_delivery_lines").filter((l) => l.trip_id === trip.trip_id);
+  const fueled = lines.find((l) => l.status === "fueled")!;
+  assert.deepEqual([fueled.tank_number, fueled.kind, fueled.unlisted, fueled.gallons], ["Boat Lucky", "boat", true, 4000]);
+  const skipped = lines.find((l) => l.status === "skipped")!;
+  assert.deepEqual([skipped.tank_number, skipped.kind, skipped.gallons], ["Generator 2", "generator", null]);
+});

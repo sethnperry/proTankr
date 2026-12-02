@@ -23,6 +23,7 @@ import { TrackerCheck } from "@/app/planner/components/TrackerCheck";
 import { EXTRA_KEY } from "./TripPackageSheet";
 import { useEmailTripPackage } from "@/lib/trips/useTripPackagePrefs";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
+import { NeedsFuelCard, type CompChoice, type UnitRow } from "./NeedsFuelCard";
 import { SiteNotes } from "@/app/planner/components/site/SiteNotes";
 import { logHere } from "@/lib/errors/client";
 import { useSiteNote } from "@/lib/sites/useSites";
@@ -78,7 +79,7 @@ import {
   type ReadingUnit,
 } from "@/lib/trips/tankReadings";
 import type { DeliveryLocation, LocationTank } from "@/lib/trips/deliveryLocations";
-import type { TripCompartmentLoadRow, TripDeliveryRow, TripDeliveryTankRow } from "@/lib/trips/types";
+import type { ReceptacleKind, TripCompartmentLoadRow, TripDeliveryRow, TripDeliveryTankRow } from "@/lib/trips/types";
 import { saveTankOrder, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
 import { TankPickList } from "./TankPickList";
 import { LocationEditor } from "./LocationEditor";
@@ -115,6 +116,8 @@ export type FinishDeliverySubmit = {
   endMiles: number | null;
   /** Optional copy of the Delivery Receipt to the customer. Off unless the driver turns it on. */
   drCopy?: { on: boolean; to: string };
+  /** Equipment, boats and generators at this stop: the kind of any added, which were skipped (and taken off the list), which were fueled. */
+  units?: { kinds: Record<string, ReceptacleKind>; skipped: { tank_number: string; kind: ReceptacleKind; label: string | null; clear: boolean }[]; fueled: string[] };
   bioBlends: { compartment_load_id: string; bio_blend: string | null; bio_gallons?: number | null }[];
   details: DeliveryDetails;
 };
@@ -160,6 +163,8 @@ type Draft = {
   signedMine?: boolean;
   splits?: Record<string, { tank: string; gallons: number }[]>;
   partials?: Record<string, PartialState>;
+  unitSkips?: Record<string, { clear: boolean }>;
+  unitKinds?: Record<string, ReceptacleKind>;
 };
 
 const draftKey = (deliveryId: string) => `proTankr:delivery:${deliveryId}`;
@@ -351,6 +356,9 @@ export function DeliveryDashboard({
   const [pickFor, setPickFor] = useState<string | null>(null); // compartment_load_id
   // Part of a compartment dropped here, the rest kept aboard (wet hose or a partial drop).
   const [partials, setPartials] = useState<Record<string, PartialState>>({});
+  // Equipment and boats at this stop: the ones skipped (and whether to take them off the list), and the kind of any the driver added.
+  const [unitSkips, setUnitSkips] = useState<Record<string, { clear: boolean }>>({});
+  const [unitKinds, setUnitKinds] = useState<Record<string, ReceptacleKind>>({});
   const [partialMode, setPartialMode] = useState(false);
   const [partialFor, setPartialFor] = useState<string | null>(null);
   const [pGal, setPGal] = useState("");
@@ -465,6 +473,8 @@ export function DeliveryDashboard({
     setIssueNote(d?.issueNote ?? "");
     setSignedMine(!!d?.signedMine);
     setSplits(d?.splits ?? {});
+    setUnitSkips(d?.unitSkips ?? {});
+    setUnitKinds(d?.unitKinds ?? {});
     setArmedId(null);
     setSplitId(null);
     const ch: Record<string, string> = {};
@@ -506,10 +516,10 @@ export function DeliveryDashboard({
     if (!open || !hydrated) return;
     writeDraft(delivery.delivery_id, {
       choice, unit, extraTanks, water, waterTanks, consigneeName, consigneeSig,
-      odometer, bio, additives, additiveNote, issues, issueNote, signedMine, splits, partials,
+      odometer, bio, additives, additiveNote, issues, issueNote, signedMine, splits, partials, unitSkips, unitKinds,
     });
   }, [open, hydrated, delivery.delivery_id, choice, unit, extraTanks, water, waterTanks, consigneeName, consigneeSig,
-    odometer, bio, additives, additiveNote, issues, issueNote, signedMine, splits, partials]);
+    odometer, bio, additives, additiveNote, issues, issueNote, signedMine, splits, partials, unitSkips, unitKinds]);
 
   const rows = useMemo(() => [...compartments].sort((a, b) => a.comp_number - b.comp_number), [compartments]);
   const gross = (c: TripCompartmentLoadRow) => Number(c.gross_gallons ?? c.net_gallons ?? 0);
@@ -705,6 +715,53 @@ export function DeliveryDashboard({
     setChoice((m) => ({ ...m, [id]: left[0]?.tank ?? "" }));
     onSaveProgress({ compTanks: [{ compartment_load_id: id, tank_number: left[0]?.tank ?? null }] });
   };
+  // ── Equipment and boats ("Also at this stop") ──────────────────────────────
+  const unitRows: UnitRow[] = (() => {
+    const out: UnitRow[] = [];
+    const seen = new Set<string>();
+    for (const t of locationTanks) {
+      const n = t.tank_number.trim();
+      if (t.location_id !== delivery.location_id || t.is_active === false || !t.needs_fuel || !n || seen.has(n)) continue;
+      seen.add(n);
+      out.push({ tank: n, label: t.label ?? null, kind: (t.kind as ReceptacleKind | null) ?? "tank", productId: t.product_id, note: t.request_note ?? null, requestedGallons: t.requested_qty_gallons ?? null, added: false });
+    }
+    for (const [n, k] of Object.entries(unitKinds)) if (!seen.has(n)) { seen.add(n); out.push({ tank: n, label: null, kind: k, productId: extraTanks.find((x) => x.tank_number === n)?.product_id ?? null, note: null, requestedGallons: null, added: true }); }
+    return out;
+  })();
+  const unitGallons = (tank: string) => rows.reduce((t, c) => t + targetsFor(c).filter((x) => x.tank === tank).reduce((a, x) => a + x.gallons, 0), 0);
+  const fuelUnit = (compId: string, tank: string, g: number): string | null => {
+    const row = rows.find((c) => c.compartment_load_id === compId);
+    if (!row) return "Pick the compartment it comes from.";
+    if (!(g > 0)) return "Enter the gallons.";
+    const total = gross(row);
+    if (g > total + 0.5) return `C${row.comp_number} only has ${Math.round(total).toLocaleString("en-US")} gal aboard.`;
+    const cur = targetsFor(row);
+    if (cur.some((x) => x.tank === tank)) return "That compartment already goes into this unit.";
+    const unitPid = unitRows.find((u) => u.tank === tank)?.productId ?? null;
+    if (unitPid && row.product_id && unitPid !== row.product_id && !acceptsProduct(row.product_id, unitPid)) return `${tank} takes ${productInfo(unitPid).name}. C${row.comp_number} is ${productInfo(row.product_id).name}.`;
+    setErr(null);
+    if (cur.length === 0) {
+      // Nothing else takes this compartment yet: the unit gets its gallons and the rest stays aboard for the next stop.
+      setChoice((m) => ({ ...m, [compId]: tank }));
+      if (g < total - 0.5) setPartials((m) => ({ ...m, [compId]: { gallons: Math.round(g * 10) / 10, estimated: true, meterStart: null, meterEnd: null } }));
+      onSaveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: tank }] });
+      return null;
+    }
+    // Another tank already takes it: the unit's gallons come out of that share (largest first).
+    const next = cur.map((x) => ({ ...x }));
+    let take = g;
+    for (const t of [...next].sort((a, b) => b.gallons - a.gallons)) { const d = Math.min(t.gallons, take); t.gallons -= d; take -= d; }
+    setSplits((m) => ({ ...m, [compId]: [...next.filter((x) => x.gallons > 0.5), { tank, gallons: Math.round(g) }] }));
+    onSaveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: next[0].tank }] });
+    return null;
+  };
+  const undoUnit = (tank: string) => { for (const c of rows) if (targetsFor(c).some((x) => x.tank === tank)) unlinkComp(c.compartment_load_id, tank); };
+  const addUnit = (name: string, kind: ReceptacleKind) => {
+    setUnitKinds((m) => ({ ...m, [name]: kind }));
+    setExtraTanks((xs) => (xs.some((x) => x.tank_number === name) ? xs : [...xs, { tank_number: name, product_id: null }]));
+  };
+  const unitCompChoices: CompChoice[] = rows.map((c) => ({ id: c.compartment_load_id, n: c.comp_number, code: productInfo(c.product_id).code, gross: gross(c), ok: true }));
+
   const addNewTank = () => {
     const n = newTankText.trim();
     const row = newTankFor ? rows.find((c) => c.compartment_load_id === newTankFor) : null;
@@ -964,6 +1021,7 @@ export function DeliveryDashboard({
       consigneeSignature: consigneeSig,
       signed: !!signature || signedMine,
       endMiles: miles,
+      units: { kinds: unitKinds, skipped: unitRows.filter((u) => unitSkips[u.tank]).map((u) => ({ tank_number: u.tank, kind: u.kind, label: u.label, clear: !!unitSkips[u.tank]?.clear && !u.added })), fueled: unitRows.filter((u) => unitGallons(u.tank) > 0 && !u.added).map((u) => u.tank) },
       drCopy: { on: drOn && /^\S+@\S+\.\S+$/.test(drTo.trim()), to: drTo.trim() },
       bioBlends: delivered.filter((c) => bio[c.compartment_load_id] != null)
         .map((c) => ({ compartment_load_id: c.compartment_load_id, bio_blend: null, bio_gallons: parseBio(bio[c.compartment_load_id]) })),
@@ -1220,6 +1278,12 @@ export function DeliveryDashboard({
               {knowCard}
             </Section>
           </div>
+          {(unitRows.length > 0 || rows.length > 0) && (
+            <NeedsFuelCard units={unitRows} comps={unitCompChoices} fueled={unitGallons} skipped={unitSkips}
+              onFuel={fuelUnit} onUndo={undoUnit} onAdd={addUnit}
+              onSkip={(t) => setUnitSkips((m) => ({ ...m, [t]: { clear: false } }))} onUnskip={(t) => setUnitSkips((m) => { const { [t]: _d, ...rest } = m; return rest; })}
+              onToggleClear={(t) => setUnitSkips((m) => ({ ...m, [t]: { clear: !m[t]?.clear } }))} />
+          )}
           <div style={{ ...sectionCard, padding: "14px 10px" }}>
             {rows.length === 0
               ? <div style={{ fontSize: 14, color: muted }}>Nothing aboard for this delivery.</div>

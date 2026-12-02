@@ -638,6 +638,8 @@ export function finishDelivery(
     receptacleOf?: LineSource["kindOf"];
     /** The driver's choice to email the customer a Delivery Receipt (default off). */
     drCopy?: { on: boolean; to: string };
+    /** Flagged equipment the driver chose to skip at this stop: recorded as skipped lines, so dispatch can see what was passed over. */
+    skippedUnits?: { tank_number: string; kind: string | null; label: string | null; tank_id?: string | null }[];
   } & Clock,
 ): { tripComplete: boolean; leftAboard: number[] } {
   const d = args.delivery;
@@ -703,6 +705,13 @@ export function finishDelivery(
     const oldLines = store.list("trip_delivery_lines", (l) => l.delivery_id === d.delivery_id);
     for (const { id, line } of matchLineIds(oldLines, buildDeliveryLines(sources), args.newId)) {
       store.put("trip_delivery_lines", { line_id: id, delivery_id: d.delivery_id, trip_id: d.trip_id, ...line });
+    }
+    for (const u of args.skippedUnits ?? []) {
+      const have = oldLines.find((l) => l.status === "skipped" && l.tank_number === u.tank_number);
+      store.put("trip_delivery_lines", {
+        line_id: have?.line_id ?? args.newId(), delivery_id: d.delivery_id, trip_id: d.trip_id, order_id: null, compartment_load_id: null, product_id: null,
+        gallons: null, tank_id: u.tank_id ?? null, tank_number: u.tank_number, kind: (u.kind as never) ?? null, label: u.label, unlisted: false, status: "skipped", note: null,
+      });
     }
   }
 
