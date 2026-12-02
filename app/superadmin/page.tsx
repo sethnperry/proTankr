@@ -53,6 +53,7 @@ export default function ProTankrDashPage() {
   const [busy, setBusy] = useState(false);
   const [deskOpen, setDeskOpen] = useState(false);
   const [squawkOpen, setSquawkOpen] = useState(false);
+  useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("squawk")) setSquawkOpen(true); }, []);
   const [adminId, setAdminId] = useState("");
   useEffect(() => { void supabase.auth.getUser().then((r) => setAdminId(r.data.user?.id ?? "")); }, []);
   const inbox = useSupportInbox(authorized);
