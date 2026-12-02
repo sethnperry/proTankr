@@ -159,6 +159,15 @@ export function useSoloCoupling(props: Props, s: ReturnType<typeof useSoloState>
       }
     }
     setSelectedTruckId(next);
+    // A straight truck carries its own body: pair them with no trailer step.
+    if (next && trucks.find((t) => t.truck_id === next)?.is_straight_truck) {
+      void (async () => {
+        const { data } = await supabase.from("trailers").select("trailer_id").eq("chassis_truck_id", next).eq("is_integral_body", true).maybeSingle();
+        const body = (data as { trailer_id?: string } | null)?.trailer_id ?? null;
+        if (body) { setSelectedTrailerId(body); await resolvePair(next, body); } else await resolvePair(next, trailerSel);
+      })();
+      return;
+    }
     void resolvePair(next, trailerSel);
   }
   function toggleTrailer(id: string, truckOverride?: string | null, force = false) {

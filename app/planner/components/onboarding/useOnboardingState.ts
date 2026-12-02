@@ -62,7 +62,7 @@ export function useOnboardingState(props: SoloOnboardingProps) {
         const [{ data: prof }, { data: truckRows }, { data: trailerRows }, { data: comboRows }] = await Promise.all([
           supabase.from("profiles").select("display_name").eq("user_id", userId).maybeSingle(),
           supabase.from("trucks").select("truck_id, truck_name").eq("company_id", companyId).eq("active", true).order("truck_name"),
-          supabase.from("trailers").select("trailer_id, trailer_name").eq("company_id", companyId).eq("active", true).order("trailer_name"),
+          supabase.from("trailers").select("trailer_id, trailer_name").eq("company_id", companyId).eq("active", true).eq("is_integral_body", false).eq("unit_kind", "trailer").order("trailer_name"),
           supabase.from("equipment_combos").select("combo_id, tare_lbs, truck_id, trailer_id").eq("company_id", companyId).eq("active", true),
         ]);
         if (cancelled) return;

@@ -30,7 +30,7 @@ export function PlanEquipmentSheet({ open, companyId, truckId, trailerId, onPick
     void (async () => {
       const [a, b, c] = await Promise.all([
         supabase.from("trucks").select("truck_id, truck_name, active").eq("company_id", companyId).order("truck_name"),
-        supabase.from("trailers").select("trailer_id, trailer_name, active").eq("company_id", companyId).order("trailer_name"),
+        supabase.from("trailers").select("trailer_id, trailer_name, active").eq("company_id", companyId).eq("is_integral_body", false).eq("unit_kind", "trailer").order("trailer_name"),
         supabase.from("equipment_combos").select("truck_id, trailer_id").eq("company_id", companyId).eq("active", true),
       ]);
       if (!live) return;

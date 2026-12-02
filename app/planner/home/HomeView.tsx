@@ -3,6 +3,7 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { SetBuilderSheet } from "../components/equipment/SetBuilderSheet";
 import { ReceiveTransferSheet } from "../components/trip/ReceiveTransferSheet";
 import { EmptyOrderCard } from "../components/trip/EmptyOrderCard";
 import { isDieselLike } from "@/lib/trips/deliveryDetails";
@@ -527,6 +528,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     tankCheckOpen,
     receiveOpen,
     setReceiveOpen,
+    setBuilderOpen,
+    setSetBuilderOpen,
     tankChecks,
     tapFuel,
     termWork,
@@ -798,6 +801,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             { icon: "route", label: "Trips & PTDs", sub: openTrip ? "Trip in progress" : "History & PTDs", onClick: () => nav.go("trips", "/planner/trips"), busy: nav.is("trips") },
             A.emptyMove, A.freight,
             { icon: "truck" as const, label: "Receive transfer", sub: "Pumped trailer to trailer", onClick: () => setReceiveOpen(true) },
+            { icon: "truck" as const, label: "Set builder", sub: "Double or pup from preloads", onClick: () => setSetBuilderOpen(true) },
           ] },
           { icon: "chart", label: "Reports", sub: fleetWorkSub, subColor: openSafety ? "#fbbf24" : lanternfly.missing.length ? "#fbbf24" : undefined, group: [
             { icon: "chart", label: "Reports & history", sub: "Loads, history, fuel", onClick: () => nav.go("reports", "/planner/reports"), busy: nav.is("reports") },
@@ -1507,6 +1511,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         coupledTrailer={equipment.currentTrailerId ? { id: equipment.currentTrailerId, name: equipment.currentTrailerName ?? "Trailer" } : null}
         liveOdometer={truckReading?.odometerMi ?? null} loads={freight.loads} stopsOf={freight.stopsOf}
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
+      <SetBuilderSheet open={setBuilderOpen} onClose={() => setSetBuilderOpen(false)} companyId={companyId} userId={userId ?? ""} onDone={(text) => setNotice({ text, tripId: null })} />
       <ReceiveTransferSheet open={receiveOpen} onClose={() => setReceiveOpen(false)} store={store} tripId={openTrip?.trip_id ?? null} userId={userId ?? ""} companyId={companyId} emptyComps={addCheck.emptyComps} productName={(id) => productInfo(id).name} myName={shell.authEmail || null} onDone={(text) => setNotice({ text, tripId: null })} />
       <TankCheckSheet open={tankCheckOpen} onClose={() => setTankCheckOpen(false)} locations={locations} tanks={locList.tanks} productName={(id) => productInfo(id).name} origin={origin} companyId={companyId} userId={userId} onLocationAdded={() => void locList.reload()}
         onSave={(a) => tankChecks.saveCheck({ locationId: a.locationId, locationName: a.locationName, truckId: equipment.currentTruckId ?? null, entries: a.entries, productOf: a.productOf, paths: a.paths, note: a.note })} />
