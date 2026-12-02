@@ -154,6 +154,8 @@ import FuelSheet from "../components/fuel/FuelSheetHost";
 import { ExpiryFixSheet } from "../components/expiry/ExpiryFixSheet";
 import { DispatchedCard } from "./DispatchedCard";
 import { useOpenSquawkListener } from "../components/squawk/SquawkBanner";
+import { openReportProblem } from "../components/issues/ReportProblemSheet";
+import { setIssueTripContext } from "@/lib/issues/tripContext";
 import SuperSquawkModal from "@/app/superadmin/SuperSquawkModal";
 
 // Sheets that only open on a tap load after the page is up, not before it can draw.
@@ -166,6 +168,7 @@ import { SquawkSheet, DropSiteSheet, StartLoadSheet, LoadedSheet, LocationPicker
 
 export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
   const [supportInbox, setSupportInbox] = React.useState(false);
+  React.useEffect(() => { setIssueTripContext(h.openTrip ? { trip_id: h.openTrip.trip_id, status: h.openTrip.status, step: h.step?.kind ?? null } : null); }, [h.openTrip?.trip_id, h.openTrip?.status, h.step?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useOpenSquawkListener((t) => { if (t === "support" && h.shell.isSuperAdmin) { setSupportInbox(true); return; } h.setSquawkType(t); h.setSquawkOpen(true); });
   const {
     L,
@@ -788,6 +791,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           ] },
         ];
         tools.push({ icon: "radio", label: "Squawk", sub: squawkNew ? `${squawkNew} new` : null, subColor: squawkNew ? "#60a5fa" : undefined, onClick: () => { if (squawkTop?.type === "support" && shell.isSuperAdmin) { setSupportInbox(true); return; } setSquawkType(null); setSquawkOpen(true); } });
+        tools.push({ icon: "alert", label: "Report a problem", sub: "App or field", onClick: () => openReportProblem() });
         // Track is its own tile, for admin and dispatch only (not on a driver's board).
         if (shell.role === "admin" || shell.role === "dispatch" || shell.isSuperAdmin) {
           tools.push({ icon: "locate", label: "Track", sub: "Equipment & drivers", onClick: () => setFindTruckOpen(true) });

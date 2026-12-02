@@ -9,6 +9,8 @@
 
 import React, { useEffect, useState } from "react";
 import { logCrash } from "@/lib/errors/client";
+import { captureContext, submitTicket } from "@/lib/issues/client";
+import { supabase } from "@/lib/supabase/client";
 
 const STALE = /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
 
@@ -16,6 +18,17 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
   const text = [error?.message, error?.digest ? `digest ${error.digest}` : null, (error?.stack ?? "").split("\n").slice(0, 4).join("\n")].filter(Boolean).join("\n");
   const stale = STALE.test(`${error?.name} ${error?.message}`);
   const [copied, setCopied] = useState(false);
+  const [reported, setReported] = useState(false);
+  const report = async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user?.id;
+      if (!uid) { setReported(true); return; }
+      const { data: co } = await supabase.rpc("get_active_company_id");
+      await submitTicket({ reporterId: uid, companyId: typeof co === "string" ? co : null, role: null, type: "app", category: "Screen crashed or froze", severity: "problem", body: `Crash: ${(error?.message ?? "unknown").slice(0, 300)}`, context: { ...captureContext(), errors: [text.slice(0, 280)] } });
+    } catch { /* the screen already logged it */ }
+    setReported(true);
+  };
 
   useEffect(() => {
     console.error("[app error]", error);
@@ -39,6 +52,7 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
       <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap", justifyContent: "center" }}>
         {reset && <button type="button" style={btn} onClick={reset}>Try again</button>}
         <button type="button" style={{ ...btn, background: "#fff", color: "#000", border: "none" }} onClick={() => window.location.reload()}>Reload</button>
+        {!stale && <button type="button" style={btn} disabled={reported} onClick={() => void report()}>{reported ? "Report sent" : "Send report"}</button>}
         {!stale && <button type="button" style={btn} onClick={() => { void navigator.clipboard?.writeText(text).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy details"}</button>}
       </div>
     </div>

@@ -172,7 +172,7 @@ export function TerminalAccessStrip({ place, summary, onOpenTerminal, onOpenStep
 
 // ── Tool tiles ──────────────────────────────────────────────────────────────
 
-export type ToolIcon = "truck" | "terminal" | "store" | "card" | "route" | "chart" | "fuel" | "people" | "locate" | "plan" | "lock" | "radio";
+export type ToolIcon = "truck" | "terminal" | "store" | "card" | "route" | "chart" | "fuel" | "people" | "locate" | "plan" | "lock" | "radio" | "alert";
 
 export const ToolGlyph = Icon;
 function Icon({ name, color, fluid }: { name: ToolIcon; color: string; fluid?: boolean }) {
@@ -190,6 +190,7 @@ function Icon({ name, color, fluid }: { name: ToolIcon; color: string; fluid?: b
       {name === "plan" && (<g {...p}><rect x="5" y="4" width="14" height="17" rx="1.5" /><path d="M9 4V3h6v1" /><path d="M8.5 10h7" /><path d="M8.5 14h7" /><path d="M8.5 18h4" /></g>)}
       {name === "lock" && (<g {...p}><rect x="5" y="11" width="14" height="10" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /><path d="M12 15v2" /></g>)}
       {name === "radio" && (<g {...p}><rect x="4" y="9" width="16" height="11" rx="2" /><path d="M8 9l8-5" /><circle cx="9" cy="14.5" r="2" /><path d="M14 13h3" /><path d="M14 16h3" /></g>)}
+      {name === "alert" && (<g {...p}><path d="M12 3 2.5 20h19L12 3z" /><path d="M12 10v5" /><path d="M12 18v.5" /></g>)}
       {name === "chart" && (<g {...p}><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M21 20H3" /></g>)}
     </svg>
   );

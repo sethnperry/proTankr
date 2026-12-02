@@ -19,6 +19,7 @@ import { DashboardShell } from "@/app/planner/components/dash/DashboardShell";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { ToolItem } from "@/app/planner/home/DashboardChrome";
 import { useQuery } from "@tanstack/react-query";
+import { IssuesModal, Row as IssueRow, useIssueCounts, useReporterNames } from "@/app/planner/components/issues/IssuesModal";
 import { DashStyles } from "@/app/planner/home/dashLook";
 import SuperDeskModal from "./SuperDeskModal";
 import { useOpenSquawkListener } from "@/app/planner/components/squawk/SquawkBanner";
@@ -62,6 +63,9 @@ export default function ProTankrDashPage() {
   const [statKind, setStatKind] = useState<StatKind | null>(null);
   const [sheet, setSheet] = useState<"company" | "solo" | "campaigns" | "hey" | "settings" | null>(null);
   const sharedTools = useSharedToolItems();
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const issues = useIssueCounts({ all: true, companyId: null, enabled: authorized });
+  const reporterNames = useReporterNames(issues.rows);
   const deskCount = useQuery({ queryKey: ["platform", "deskCount"], enabled: authorized, staleTime: 60_000, refetchInterval: 120_000, retry: 0,
     queryFn: async () => (await supabase.from("app_errors").select("error_id", { count: "exact", head: true }).is("resolved_at", null)).count ?? 0 });
   const trials = useQuery({ queryKey: ["platform", "trials"], enabled: authorized, staleTime: 5 * 60_000, retry: 0,
@@ -324,13 +328,14 @@ export default function ProTankrDashPage() {
 
   const openDesk = deskCount.data ?? 0;
   const supportThreads = inbox.threads.filter((t) => t.unread > 0);
-  const needs = openDesk + inbox.unread;
+  const needs = openDesk + inbox.unread + issues.open.length;
+  const companyNames = new Map(companies.map((c) => [c.company_id, c.company_name] as [string, string]));
   const trialIds = new Set(trials.data ?? []);
   const chipsA = [
-    { label: "Needs you", value: loading ? "—" : String(needs), color: needs ? "#fb923c" : undefined, onClick: () => (openDesk ? setDeskOpen(true) : setSquawkOpen(true)) },
+    { label: "Needs you", value: loading ? "—" : String(needs), color: needs ? "#fb923c" : undefined, onClick: () => (issues.open.length ? setIssuesOpen(true) : openDesk ? setDeskOpen(true) : setSquawkOpen(true)) },
+    { label: "Problems", value: String(issues.open.length), color: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
     { label: SUPPORT_NAME, value: String(inbox.unread), color: inbox.unread ? "#60a5fa" : undefined, onClick: () => setSquawkOpen(true) },
     { label: "Desk", value: String(openDesk), color: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
-    { label: "Trials", value: String(trialIds.size), color: trialIds.size ? "#fbbf24" : undefined, onClick: () => setStatKind("trials") },
   ];
   const chipsB = [
     { label: "Companies", value: loading ? "—" : String(stats.companies), onClick: () => setStatKind("companies") },
@@ -341,6 +346,8 @@ export default function ProTankrDashPage() {
   const tools: ToolItem[] = [
     { icon: "terminal", label: "Companies", sub: selected?.company_name ?? "Pick one", onClick: () => setSheet("company") },
     { icon: "people", label: "Invite driver", sub: "Solo, free or paid", onClick: () => setSheet("solo") },
+    { icon: "alert", label: "Problems", sub: issues.open.length ? `${issues.open.length} open` : null, subColor: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
+    { icon: "store", label: "Trials", sub: trialIds.size ? `${trialIds.size} now` : null, subColor: trialIds.size ? "#fbbf24" : undefined, onClick: () => setStatKind("trials") },
     { icon: "locate", label: "Desk", sub: openDesk ? `${openDesk} open` : null, subColor: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
     { icon: "radio", label: "Squawk", sub: inbox.unread ? `${inbox.unread} new` : SUPPORT_NAME, subColor: inbox.unread ? "#60a5fa" : undefined, onClick: () => setSquawkOpen(true) },
     { icon: "plan", label: "Campaigns", onClick: () => setSheet("campaigns") },
@@ -580,7 +587,9 @@ export default function ProTankrDashPage() {
         chipsA={chipsA} chipsB={chipsB} tools={tools} heroLabel="Needs you"
         hero={(
           <div>
-            {supportThreads.length === 0 && openDesk === 0 && <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Nothing is waiting on you.</div>}
+            {issues.open.slice(0, 5).map((t) => <IssueRow key={t.ticket_id} t={t} names={reporterNames} companies={companyNames} onClick={() => setIssuesOpen(true)} />)}
+            {issues.open.length > 5 && <button type="button" onClick={() => setIssuesOpen(true)} style={{ ...ghostBtn, width: "100%", marginBottom: 6 }}>All {issues.open.length} problems ›</button>}
+            {issues.open.length === 0 && supportThreads.length === 0 && openDesk === 0 && <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Nothing is waiting on you.</div>}
             {supportThreads.map((t) => (
               <button key={t.user_id} type="button" className="dash-press" onClick={() => setSquawkOpen(true)}
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "12px 14px", marginBottom: 6, border: "1px solid rgba(96,165,250,0.55)", background: "rgba(96,165,250,0.08)", color: "#fff", textAlign: "left", cursor: "pointer", borderRadius: 2 }}>
@@ -603,6 +612,7 @@ export default function ProTankrDashPage() {
         footer={<ConnectedDashFooter />}>
         <StatsList kind={statKind} companies={companies} trialIds={trialIds} onClose={() => setStatKind(null)}
           onPick={(id) => { setSelectedId(id); setStatKind(null); setSheet("company"); }} />
+        <IssuesModal open={issuesOpen} onClose={() => setIssuesOpen(false)} all companyId={null} rows={issues.rows} hours={issues.hours} refresh={() => void issues.refresh()} names={reporterNames} companies={companyNames} />
         <SuperDeskModal open={deskOpen} onClose={() => setDeskOpen(false)} />
         <SuperSquawkModal open={squawkOpen} onClose={() => setSquawkOpen(false)} adminId={adminId} companies={companies.map((c) => ({ company_id: c.company_id, company_name: c.company_name }))} />
         <FullscreenModal open={!!sheet} title={sheet ? sheetTitle[sheet] : ""} onClose={() => setSheet(null)} footer={null}>

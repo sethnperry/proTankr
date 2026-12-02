@@ -20,6 +20,7 @@ import type { TrackUnit } from "@/lib/equipment/trackList";
 import AnnouncementBanner from "@/app/planner/components/AnnouncementBanner";
 import { ConnectedDashHeader, ConnectedDashFooter, SharedToolsPanel } from "@/app/planner/components/dash/ConnectedDash";
 import { useSquawkTool } from "@/app/planner/components/squawk/useSquawkTool";
+import { IssuesModal, useIssueCounts, useReporterNames } from "@/app/planner/components/issues/IssuesModal";
 import { ModeSwitch, RegionButton } from "@/app/planner/components/dash/DashChrome";
 import { ToolPanel, type ToolItem } from "@/app/planner/home/DashboardChrome";
 import { OnShiftDays } from "./OnShiftDays";
@@ -1939,6 +1940,9 @@ export default function AdminPage() {
   // The Desk: the error inbox, stuck syncs and a driver's timeline. Admin: own company. Super admin: every company
   // (on the ProTankr Dashboard). Dispatch: their own region, read only.
   const identity = useDashIdentity();
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const issues = useIssueCounts({ all: false, companyId: companyId, enabled: myRole === "admin" || identity.isSuperAdmin });
+  const reporterNames = useReporterNames(issues.rows);
   const scope = useMemo(() => deskScope(myRole ?? null, identity.isSuperAdmin), [myRole, identity.isSuperAdmin]);
   const desk = useDesk({ companyId: companyId ?? null, allCompanies: false, enabled: dashEnabled && !!scope });
   const deskVisible = useMemo(() => (scope ? visibleErrors(desk.rows, scope, myRegion, (id) => desk.people.get(id)?.region) : []), [scope, desk.rows, myRegion, desk.people]);
@@ -2088,6 +2092,7 @@ export default function AdminPage() {
     (myRole === "admin" || myRole === "lead" || myRole === "dispatch") && { icon: "chart" as const, label: "Utilization", onClick: () => setFleetUtilOpen(true) },
     (myRole === "admin" || myRole === "lead" || myRole === "dispatch") && { icon: "route" as const, label: "Delays", onClick: () => setDelaysOpen(true) },
     (myRole === "admin" || myRole === "dispatch" || identity.isSuperAdmin) && { icon: "chart" as const, label: "Weekly Recap", onClick: () => setRecapOpen(true) },
+    (myRole === "admin" || identity.isSuperAdmin) && { icon: "alert" as const, label: "Problems", sub: issues.open.length ? `${issues.open.length} open` : null, subColor: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
     recordTiles.length > 0 && { icon: "plan" as const, label: "Records", onClick: () => setRecordsMenuOpen(true) },
     setupTiles.length > 0 && { icon: "lock" as const, label: "Setup", onClick: () => setSetupMenuOpen(true) },
   ].filter(Boolean) as ToolItem[];
@@ -2226,6 +2231,7 @@ export default function AdminPage() {
         />
       )}
 
+      <IssuesModal open={issuesOpen} onClose={() => setIssuesOpen(false)} all={false} companyId={companyId} rows={issues.rows} hours={issues.hours} refresh={() => void issues.refresh()} names={reporterNames} />
       <FullscreenModal open={recordsMenuOpen} title="Records" onClose={() => setRecordsMenuOpen(false)} footer={null}>
         {recordTiles.map((r) => (
           <button key={r.label} type="button" className="admin-header-tile" style={{ width: "100%", aspectRatio: "auto", textAlign: "left", padding: "14px", marginBottom: 8, display: "block" }}
