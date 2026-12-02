@@ -230,6 +230,8 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
       timeLabel: d.delivery_type === "pump_off" ? "Pump Time" : "Delivery",
       status: d.status,
       driverId: d.delivering_driver_id,
+      // The pickups this stop's product was loaded at, so the signatures can name that pickup's loading driver.
+      loadingPickupIds: [...new Set(input.compLoads.filter((l) => l.delivery_id === d.delivery_id && l.pickup_id).map((l) => String(l.pickup_id)))],
       driver: d.delivering_driver_id ? names.driver(d.delivering_driver_id) : null,
       driverSignedAt: d.driver_signed_at,
       consigneeName: d.consignee_name,

@@ -25,6 +25,9 @@ export type BeginLoadPayload = {
     planned_gross_lbs: number | null;
   };
 
+  /** Product already on the trailer when this load began (lbs), and what it was. Older servers ignore both. */
+  aboard_lbs?: number;
+  aboard_snapshot?: unknown;
   planned_snapshot?: unknown;
   lines: BeginLoadLine[];
 };

@@ -63,7 +63,8 @@ export function useTripEquipment(storeHook: StoreHook, userId: string | null) {
       const p = id ? products.find((x) => x.product_id === id) : null;
       return p?.alpha_per_f != null ? Number(p.alpha_per_f) : null;
     };
-    return productLbsOnBoard(snap.compLoads, alpha);
+    const api60 = (id: string | null) => { const p = id ? products.find((x) => x.product_id === id) : null; return p?.api_60 != null ? Number(p.api_60) : null; };
+    return productLbsOnBoard(snap.compLoads, alpha, api60);
   }, [snap, products]);
   const currentCombo = equipment.selectedCombo;
   const currentTarget = currentCombo?.target_weight != null ? Number(currentCombo.target_weight) : null;

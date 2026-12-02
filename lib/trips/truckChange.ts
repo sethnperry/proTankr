@@ -20,22 +20,37 @@ const num = (x: unknown): number | null => {
 };
 
 // Product weight still on the trailer: each loaded compartment's gross
-// gallons at its logged API and temp. `missing` counts compartments that
-// couldn't be weighed (no gallons, API, temp, or product expansion).
+// gallons at its logged API and temp.
+//
+// A row with no API or no temp is NOT skipped: skipping leaves its weight out, which overstates what the truck can still
+// take. It is weighed on a safe estimate instead (the product's own API at 60 F, which is the denser reading), and counted in
+// `estimated` so the screen can say so. Only a row with no way to estimate (no product reference at all) is left out, and
+// counted in `missing`.
+export type AboardItem = { comp_number: number | null; product_id: string | null; gallons: number; api: number | null; temp_f: number | null; lbs: number; estimated: boolean };
 export function productLbsOnBoard(
   compLoads: TripCompartmentLoadRow[],
   alphaByProduct: (productId: string | null) => number | null,
-): { lbs: number; gallons: number; missing: number } {
-  let lbs = 0, gallons = 0, missing = 0;
+  api60ByProduct?: (productId: string | null) => number | null,
+): { lbs: number; gallons: number; missing: number; estimated: number; items: AboardItem[] } {
+  let lbs = 0, gallons = 0, missing = 0, estimated = 0;
+  const items: AboardItem[] = [];
   for (const c of compLoads) {
     if (c.disposition !== "loaded") continue;
-    const g = num(c.gross_gallons), api = num(c.api), t = num(c.temp_f), a = alphaByProduct(c.product_id);
+    const g = num(c.gross_gallons);
     if (g == null || g <= 0) continue;
     gallons += g;
-    if (api == null || t == null || a == null) { missing++; continue; }
-    lbs += computeActualLbsForLine(g, api, t, a);
+    let api = num(c.api), t = num(c.temp_f);
+    const a = alphaByProduct(c.product_id) ?? 0;
+    const est = api == null || t == null;
+    if (api == null) api = num(api60ByProduct?.(c.product_id) ?? null);
+    if (api == null) { missing++; continue; }
+    if (t == null) t = 60;
+    if (est) estimated++;
+    const l = computeActualLbsForLine(g, api, t, a);
+    lbs += l;
+    items.push({ comp_number: num((c as { comp_number?: unknown }).comp_number), product_id: c.product_id ?? null, gallons: g, api, temp_f: t, lbs: l, estimated: est });
   }
-  return { lbs, gallons, missing };
+  return { lbs, gallons, missing, estimated, items };
 }
 
 export function grossWithTare(tareLbs: number | null | undefined, productLbs: number): number | null {

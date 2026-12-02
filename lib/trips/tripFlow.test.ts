@@ -213,10 +213,14 @@ test("split, reroute, and a partial delivery keeps the trip going; leftovers are
     delivered: [{ compartment_load_id: c2.compartment_load_id, comp_number: 2, product_id: "d2", tank_number: null }],
     tanks: [], consigneeName: null, consigneeSignature: null, signed: false, endMiles: 1200, now: NOW, newId,
   });
-  assert.equal(r2.tripComplete, true);
-  assert.equal(snap().compLoads.find((c) => c.compartment_load_id === c3.compartment_load_id)!.disposition, "retained");
+  // Compartment 3 still holds product and nobody retained it on purpose: the trip must not close, and the product is not
+  // quietly written off. It stays loaded so the driver is asked to deliver, park or retain it.
+  assert.equal(r2.tripComplete, false);
+  assert.deepEqual(r2.leftAboard, [3]);
+  assert.equal(getTrip().status, "in_transit");
+  assert.equal(snap().compLoads.find((c) => c.compartment_load_id === c3.compartment_load_id)!.disposition, "loaded");
   const readiness = new Map(s.list("compartment_readiness").map((r) => [r.comp_number, r.status]));
-  assert.equal(readiness.get(3), "retained");
+  assert.notEqual(readiness.get(3), "retained");
   assert.equal(readiness.get(1), "residue");
 });
 

@@ -33,6 +33,9 @@ export type Props = {
   selectedCity: string;
   selectedCityId: string | null;
   tare: number;
+  /** Product already on the trailer from an earlier pickup (lbs), counted in `tare` above; sent so the server's gross check includes it. */
+  aboardLbs?: number;
+  aboardSnapshot?: unknown[];
   cgBias: number;
   ambientTempF: number | null;
   tempF: number;

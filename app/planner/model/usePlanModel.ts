@@ -155,7 +155,7 @@ export function usePlanModel(v: UsePlannerViewModel) {
     });
   }, [compartments, planRestoreAttempted]);
 
-  const { apiBasisForProduct, capOverridesForReview, capacityResult, cgBias, effectiveMaxGallonsForComp, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, livePreviewDiffLbs, livePreviewGrossLbs, persistedCapForComp, planRows, planUsesReferenceApi, plannedGallonsByComp, plannedProductIds, setLoadingGallonsOverride, tare, targetWeight, tripStoreHook, unstableLoad } = usePlanMath({ active, apiSafetyOverride, catalogProducts, cgSlider, compPlan, compartments, effectiveUserId, equipment, productTempF, selectedTrailerId, setCompPlan, setProductTempF, tempF, terminalProducts, tunedApiTempByProduct });
+  const { aboardLbs, aboardSnapshot, apiBasisForProduct, capOverridesForReview, capacityResult, cgBias, effectiveMaxGallonsForComp, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, livePreviewDiffLbs, livePreviewGrossLbs, persistedCapForComp, planRows, planUsesReferenceApi, plannedGallonsByComp, plannedProductIds, setLoadingGallonsOverride, tare, targetWeight, tripStoreHook, unstableLoad } = usePlanMath({ active, apiSafetyOverride, catalogProducts, cgSlider, compPlan, compartments, effectiveUserId, equipment, productTempF, selectedTrailerId, setCompPlan, setProductTempF, tempF, terminalProducts, tunedApiTempByProduct });
 
   // ── Plan slots ─────────────────────────────────────────────────────────────
   // Must be declared BEFORE loadWorkflow so planSlots.refreshLastLoad is defined
@@ -257,7 +257,7 @@ export function usePlanModel(v: UsePlannerViewModel) {
     plannedGallonsByComp,
     plannedProductIds,
     setLoadingGallonsOverride,
-    tare,
+    tare, aboardLbs, aboardSnapshot,
     targetWeight,
     tripStoreHook,
     unstableLoad,

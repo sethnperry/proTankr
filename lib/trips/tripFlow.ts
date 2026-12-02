@@ -617,7 +617,7 @@ export function finishDelivery(
     // Part of a compartment dropped here; the rest stays aboard (they are also in `retained`).
     partials?: PartialDrop[];
   } & Clock,
-): { tripComplete: boolean } {
+): { tripComplete: boolean; leftAboard: number[] } {
   const d = args.delivery;
   const at = args.now.toISOString();
   store.put("trip_deliveries", {
@@ -694,20 +694,15 @@ export function finishDelivery(
       delivery_id: d.delivery_id, payload: partialPayload(p),
     });
   }
-  const tripComplete = remaining.length === 0 && retained.length === 0;
+  // With no stop left and nothing retained on purpose, the trip is finished only if nothing is still aboard. Product left
+  // in a compartment is never quietly written off as "retained": the trip stays open, the product stays on the books, and the
+  // caller tells the driver to deliver it, park it, or retain it deliberately.
+  const deliveredIds = new Set(args.delivered.map((c) => c.compartment_load_id));
+  const leftAboard = remaining.length === 0 && retained.length === 0
+    ? store.list("trip_compartment_loads", (c) => c.trip_id === d.trip_id && c.disposition === "loaded" && !deliveredIds.has(c.compartment_load_id))
+    : [];
+  const tripComplete = remaining.length === 0 && retained.length === 0 && leftAboard.length === 0;
   if (tripComplete) {
-    const deliveredIds = new Set(args.delivered.map((c) => c.compartment_load_id));
-    const leftAboard = store.list(
-      "trip_compartment_loads",
-      (c) => c.trip_id === d.trip_id && c.disposition === "loaded" && !deliveredIds.has(c.compartment_load_id),
-    );
-    for (const c of leftAboard) {
-      store.put("trip_compartment_loads", { compartment_load_id: c.compartment_load_id, disposition: "retained" });
-      setReadiness(store, args, c.comp_number, "retained", {
-        last_product_id: c.product_id,
-        compartment_load_id: c.compartment_load_id,
-      });
-    }
     store.put("trips", { trip_id: d.trip_id, status: "complete", completed_at: at, end_miles: args.endMiles });
   } else {
     store.put("trips", { trip_id: d.trip_id, status: "in_transit" });
@@ -719,6 +714,7 @@ export function finishDelivery(
     payload: {
       compartments: args.delivered.map((c) => c.comp_number),
       retained: retained.map((c) => c.comp_number),
+      left_aboard: leftAboard.map((c) => c.comp_number),
       trip_complete: tripComplete,
     },
   });
@@ -734,7 +730,7 @@ export function finishDelivery(
       delivery_id: d.delivery_id, payload: { role: "delivering_driver" },
     });
   }
-  return { tripComplete };
+  return { tripComplete, leftAboard: leftAboard.map((c) => c.comp_number) };
 }
 
 // Delivery progress saved as the driver goes (Drop / Pump Off, tank readings),

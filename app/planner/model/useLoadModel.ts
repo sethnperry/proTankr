@@ -25,7 +25,7 @@ type UsePlanModelModel = ReturnType<typeof usePlanModel>;
 
 export function useLoadModel(v: UsePlannerViewModel, p: UsePlanModelModel) {
   const { shell, effectiveUserId, equipment, location, terminals, router, active, leaveTo } = v;
-  const { setTempDialOpen, setCancelLoadConfirmOpen, setApiSafetyOverride, tunedApiTempByProduct, setTunedApiTempByProduct, staleApiPrompt, setStaleApiPrompt, beginAfterOverride, setBeginAfterOverride, activeSlotLetter, setActiveSlotLetter, altEquipmentPrompt, setAltEquipmentPrompt, preLoadCardedOnRef, selectedTruckId, fetchTerminalProducts, terminalProducts, tempF, setTempF, tempFRef, productTempF, setProductTempF, setSingleProductTempF, compPlan, setCaptureBaselineNext, productInputs, setProductInputs, setProductApi, setProductTemp, predictedFuelTempF, fuelTempConfidence, fuelTempLoading, fuelTempUnbiasedF, refreshFuelTemp, userAdjustedTempRef, apiBasisForProduct, capacityResult, cgBias, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, planRows, plannedProductIds, setLoadingGallonsOverride, tare, tripStoreHook, planSlots, productNameById, unavailableComps } = p;
+  const { setTempDialOpen, setCancelLoadConfirmOpen, setApiSafetyOverride, tunedApiTempByProduct, setTunedApiTempByProduct, staleApiPrompt, setStaleApiPrompt, beginAfterOverride, setBeginAfterOverride, activeSlotLetter, setActiveSlotLetter, altEquipmentPrompt, setAltEquipmentPrompt, preLoadCardedOnRef, selectedTruckId, fetchTerminalProducts, terminalProducts, tempF, setTempF, tempFRef, productTempF, setProductTempF, setSingleProductTempF, compPlan, setCaptureBaselineNext, productInputs, setProductInputs, setProductApi, setProductTemp, predictedFuelTempF, fuelTempConfidence, fuelTempLoading, fuelTempUnbiasedF, refreshFuelTemp, userAdjustedTempRef, apiBasisForProduct, capacityResult, cgBias, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, planRows, plannedProductIds, setLoadingGallonsOverride, tare, aboardLbs, aboardSnapshot, tripStoreHook, planSlots, productNameById, unavailableComps } = p;
   const supplierPicks = useSupplierPicks(effectiveUserId || null, location.selectedTerminalId ? String(location.selectedTerminalId) : null);
   const supplierPicksRef = useRef(supplierPicks);
   supplierPicksRef.current = supplierPicks;
@@ -40,7 +40,7 @@ export function useLoadModel(v: UsePlannerViewModel, p: UsePlanModelModel) {
     selectedState: location.selectedState,
     selectedCity: location.selectedCity,
     selectedCityId: location.selectedCityId,
-    tare, cgBias,
+    tare, aboardLbs, aboardSnapshot, cgBias,
     ambientTempF: location.ambientTempF,
     tempF, planRows: effectivePlanRows, plannedGallonsTotal: effectivePlannedGallonsTotal, plannedWeightLbs: effectivePlannedWeightLbs,
     terminalProducts, productNameById,

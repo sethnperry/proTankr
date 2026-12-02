@@ -122,6 +122,8 @@ export function useLoadStart(props: Props, k: ReturnType<typeof useLoadWorkflowS
         ambient_temp_f: ambientTempF ?? null,
         product_temp_f: tempF ?? null,
         planned_totals: { planned_total_gal, planned_total_lbs, planned_gross_lbs },
+        aboard_lbs: props.aboardLbs && props.aboardLbs > 0 ? Math.round(props.aboardLbs) : 0,
+        aboard_snapshot: props.aboardSnapshot && props.aboardSnapshot.length ? props.aboardSnapshot : null,
         planned_snapshot: {
           v: PLAN_SNAPSHOT_VERSION,
           created_at: new Date().toISOString(),

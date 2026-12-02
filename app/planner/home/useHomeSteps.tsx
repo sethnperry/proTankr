@@ -303,7 +303,7 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     const more = <T extends { compartment_load_id: string }>(list: T[]): T[] => list.flatMap((c) => [c, ...(hid[c.compartment_load_id] ?? []).map((id) => ({ ...c, compartment_load_id: id }))]);
     const v: FinishDeliverySubmit = { ...v0, delivered: more(v0.delivered), retained: more(v0.retained), bioBlends: v0.bioBlends ? more(v0.bioBlends) : v0.bioBlends };
     const tripId = openTrip.trip_id;
-    const { tripComplete } = finishDelivery(store, {
+    const { tripComplete, leftAboard } = finishDelivery(store, {
       userId, companyId, trailerId, delivery: finishDeliveryRow, ...v, ...clock(),
     });
     clearDeliveryDraft(finishDeliveryRow.delivery_id);
@@ -332,6 +332,8 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     }
     setNotice(tripComplete
       ? { text: orderNo ? `Order ${orderNo} · Trip complete.` : "Trip complete.", tripId }
+      : leftAboard.length
+        ? { text: `Delivery finished, but product is still aboard in ${leftAboard.map((n) => `C${n}`).join(", ")}. Add another delivery, or Park preloaded. The trip stays open until it's delivered or kept on purpose.`, tripId: null }
       : v.retained.length
         ? { text: "Delivery finished. Pick where the rest is going, or Park preloaded for another driver.", tripId: null }
         : { text: "Delivery finished.", tripId: null });

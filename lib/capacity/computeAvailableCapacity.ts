@@ -38,7 +38,8 @@ import { bestLbsPerGallon, planForGallons, solveMaxGallons } from "../../app/pla
  * the same inputs. Stored on every result row; a bump affects new loads only.
  * Historical rows are never recomputed in place -- see the plan's section 7.
  */
-export const CALC_VERSION = 1;
+// 2: the server's safety gate counts product already aboard (load_log.aboard_lbs) in the actual gross.
+export const CALC_VERSION = 2;
 
 /** Federal interstate gross limit. Per-state and permitted limits above this
  *  are a real future need -- which is why every load stores its own

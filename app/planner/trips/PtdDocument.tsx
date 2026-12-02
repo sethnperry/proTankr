@@ -115,7 +115,14 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
     ? [ptd.truckChanges[0].fromName, ...ptd.truckChanges.map((c, i) => (i === ptd.truckChanges.length - 1 ? (truckName ?? c.toName) : c.toName))].map((n) => n ?? "?").join(" → ")
     : truckName;
   const timeline = buildTimeline(ptd);
-  const loader = ptd.loadingSigs[0] ?? null;
+  // The loading driver(s) for a stop: whoever signed at the pickup(s) its product came from. Older trips with no pickup on
+  // their signatures, or a stop with no matching one, fall back to the first signature, as before.
+  const loadersFor = (d: Ptd["deliveries"][number] | null) => {
+    const ids = new Set(d?.loadingPickupIds ?? []);
+    const hit = ptd.loadingSigs.filter((x) => x.pickupId && ids.has(x.pickupId));
+    const picked = hit.length ? hit : ptd.loadingSigs.slice(0, 1);
+    return picked.filter((x, i) => picked.findIndex((y) => y.driverId === x.driverId) === i);
+  };
   const multiDelivery = ptd.deliveries.length > 1;
 
   // One row: loading driver, consignee, delivering driver.
@@ -124,9 +131,13 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
       {multiDelivery && d && <div style={{ gridColumn: "1 / -1", fontWeight: 800 }}>{d.name}</div>}
       <div>
         <div style={sigLabel}>Loading driver</div>
-        <div style={{ minHeight: 38 }}>{sig(loader?.driverId ?? null)}</div>
-        <div style={{ borderTop: line, fontWeight: 700 }}>{loader?.name ?? ""}</div>
-        {loader && <div style={{ fontSize: 9, color: faint }}>Signed electronically</div>}
+        {(loadersFor(d).length ? loadersFor(d) : [null]).map((loader, i) => (
+          <div key={i}>
+            <div style={{ minHeight: 38 }}>{sig(loader?.driverId ?? null)}</div>
+            <div style={{ borderTop: line, fontWeight: 700 }}>{loader?.name ?? ""}</div>
+            {loader && <div style={{ fontSize: 9, color: faint }}>Signed electronically</div>}
+          </div>
+        ))}
       </div>
       <div>
         <div style={sigLabel}>Consignee</div>

@@ -115,3 +115,24 @@ test("a partial drop is printed at its stop and the BOL gross/net include what w
   assert.match(String(first.drops[0].partial), /metered 100 to 2,100/);
   assert.match(String(first.drops[0].partial), /2,000 gal left aboard/);
 });
+
+test("each stop names the pickups its product was loaded at, so the right loading driver signs", () => {
+  const ptd = buildPtd(
+    {
+      trip,
+      orders: [],
+      pickups: [
+        { pickup_id: "p1", trip_id: trip.trip_id, seq: 1, pickup_type: "terminal", terminal_id: null, rack_id: null, name: "A", city: null, state: null, odometer: null, arrived_at: "2026-10-10T10:00:00Z", begin_at: null, left_at: "2026-10-10T11:00:00Z", delay_reason_id: null, delay_note: null, load_id: null },
+        { pickup_id: "p2", trip_id: trip.trip_id, seq: 2, pickup_type: "terminal", terminal_id: null, rack_id: null, name: "B", city: null, state: null, odometer: null, arrived_at: "2026-10-10T12:00:00Z", begin_at: null, left_at: "2026-10-10T13:00:00Z", delay_reason_id: null, delay_note: null, load_id: null },
+      ],
+      deliveries: [
+        { delivery_id: "d1", trip_id: trip.trip_id, seq: 1, location_id: null, one_off_name: "S1", one_off_address: null, delivery_type: "drop", status: "complete", arrived_at: null, begin_at: null, left_at: null, delay_reason_id: null, delay_note: null, delivering_driver_id: "u1", driver_signed_at: null, consignee_name: null, consignee_signature: null },
+        { delivery_id: "d2", trip_id: trip.trip_id, seq: 2, location_id: null, one_off_name: "S2", one_off_address: null, delivery_type: "drop", status: "complete", arrived_at: null, begin_at: null, left_at: null, delay_reason_id: null, delay_note: null, delivering_driver_id: "u2", driver_signed_at: null, consignee_name: null, consignee_signature: null },
+      ],
+      compLoads: [cl({ comp_number: 1, pickup_id: "p1", delivery_id: "d1" }), cl({ comp_number: 2, pickup_id: "p2", delivery_id: "d2" })],
+      tanks: [], events: [],
+    },
+    { product: () => "Diesel", delivery: (d) => d.one_off_name ?? "", driver: (id) => id ?? "", delayReason: () => null, validated: new Set() },
+  );
+  assert.deepEqual(ptd.deliveries.map((d) => d.loadingPickupIds), [["p1"], ["p2"]]);
+});

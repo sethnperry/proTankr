@@ -179,22 +179,34 @@ export default function TripPtdPage() {
   }, [truckId, trailerId]);
 
   // The driver's "still working while the ELD is off duty" answers, told in the timeline.
-  const tripDriverId = data?.trip.driver_id ?? null;
+  // Every driver who touched the trip, not just the one who holds it now: after a handoff the first driver's answers and fuel
+  // stops belong on the document too. (Shift answers still follow row access: what the viewer can't read isn't shown.)
+  const tripDriverKey = useMemo(() => {
+    if (!data) return "";
+    const ids = new Set<string>();
+    if (data.trip.driver_id) ids.add(data.trip.driver_id);
+    for (const d of data.deliveries) if (d.delivering_driver_id) ids.add(d.delivering_driver_id);
+    for (const c of data.compLoads) if (c.loading_driver_id) ids.add(c.loading_driver_id);
+    for (const e of data.events) if (e.actor_id && (e.event_type === "handoff" || e.event_type === "resumed" || e.event_type === "parked")) ids.add(e.actor_id);
+    return [...ids].sort().join(",");
+  }, [data]);
+  const tripDriverIds = useMemo(() => (tripDriverKey ? tripDriverKey.split(",") : []), [tripDriverKey]);
+  const tripDriverId = tripDriverIds.length ? tripDriverKey : null;
   const tripStart = data?.trip.started_at ?? null;
   useEffect(() => {
     if (!tripDriverId || !tripStart) return;
     let off = false;
-    void supabase.from("shift_events").select("event_type,occurred_at,payload").eq("user_id", tripDriverId).eq("event_type", "shift_idle_response").gte("occurred_at", tripStart)
+    void supabase.from("shift_events").select("event_type,occurred_at,payload").in("user_id", tripDriverIds).eq("event_type", "shift_idle_response").gte("occurred_at", tripStart)
       .then(({ data: rows, error }) => { if (!off && !error) setShiftEvents((rows ?? []) as typeof shiftEvents); });
     return () => { off = true; };
-  }, [tripDriverId, tripStart]);
+  }, [tripDriverId, tripDriverIds, tripStart]);
 
   // Fuel stops the driver made during the trip, told in the timeline.
   const tripEnd = data?.trip.completed_at ?? null;
   useEffect(() => {
     if (!tripDriverId || !tripStart) return;
     let off = false;
-    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind,method_id,pump_number,products,attempts,def_gallons").eq("driver_id", tripDriverId).gte("started_at", tripStart);
+    let q = supabase.from("fuel_purchases").select("started_at,finished_at,completed_at,status,store_name,store_number,city,state,diesel_gallons,odometer,pay_kind,method_id,pump_number,products,attempts,def_gallons").in("driver_id", tripDriverIds).gte("started_at", tripStart);
     if (tripEnd) q = q.lte("started_at", tripEnd);
     void q.then(async ({ data: rows, error }) => {
       if (off || error) return;
@@ -208,7 +220,7 @@ export default function TripPtdPage() {
       if (!off) setFuelStops((rows ?? []).map((r: any) => ({ ...r, method_name: r.method_id ? names[r.method_id] ?? null : null })) as typeof fuelStops);
     });
     return () => { off = true; };
-  }, [tripDriverId, tripStart, tripEnd]);
+  }, [tripDriverId, tripDriverIds, tripStart, tripEnd]);
 
   const ptd = useMemo(() => {
     if (!data) return null;

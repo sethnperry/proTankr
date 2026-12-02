@@ -17,7 +17,7 @@ import { useTripStore } from "@/lib/trips/useTripStore";
 import type { TripCompartmentLoadRow, TripPickupRow, TripRow } from "@/lib/trips/types";
 import { openTripForDriver } from "@/lib/trips/tripLogic";
 import { readPlannedComps } from "@/lib/trips/addPickupCheck";
-import { productLbsOnBoard } from "@/lib/trips/truckChange";
+import { productLbsOnBoard, type AboardItem } from "@/lib/trips/truckChange";
 import type { ActiveComp, CompPlanInput } from "../types";
 
 import type { Dispatch, SetStateAction } from "react";
@@ -195,14 +195,15 @@ export function usePlanMath(i: Inputs) {
       .filter((c) => c.trip_id === trip.trip_id && c.pickup_id !== pk.pickup_id && c.disposition === "loaded");
     return { pickup: pk, planned, aboard };
   }, [effectiveUserId, tripStoreHook.state]);
-  const onBoardLbs = useMemo(() => {
-    if (!tripPartial) return 0;
-    const alpha = (id: string | null) => {
-      const p = id ? catalogProducts.find((x) => x.product_id === id) : null;
-      return p?.alpha_per_f != null ? Number(p.alpha_per_f) : null;
-    };
-    return Math.round(productLbsOnBoard(tripPartial.aboard, alpha).lbs);
+  const onBoard = useMemo(() => {
+    if (!tripPartial) return { lbs: 0, estimated: 0, missing: 0, items: [] as AboardItem[] };
+    const prod = (id: string | null) => (id ? catalogProducts.find((x) => x.product_id === id) : null);
+    const alpha = (id: string | null) => { const p = prod(id); return p?.alpha_per_f != null ? Number(p.alpha_per_f) : null; };
+    const api60 = (id: string | null) => { const p = prod(id); return p?.api_60 != null ? Number(p.api_60) : null; };
+    const r = productLbsOnBoard(tripPartial.aboard, alpha, api60);
+    return { lbs: Math.round(r.lbs), estimated: r.estimated, missing: r.missing, items: r.items };
   }, [tripPartial, catalogProducts]);
+  const onBoardLbs = onBoard.lbs;
 
   // Keep the plan to the picked compartments: those get a product (the one
   // picked on the dashboard unless the driver changes it), every other
@@ -367,5 +368,5 @@ export function usePlanMath(i: Inputs) {
   const livePreviewGrossLbs = Number.isFinite(tare) ? tare + effectivePlannedWeightLbs : null;
   const livePreviewDiffLbs = livePreviewGrossLbs != null && targetWeight > 0 ? livePreviewGrossLbs - targetWeight : null;
 
-  return { apiBasisForProduct, capOverridesForReview, capacityResult, cgBias, effectiveMaxGallonsForComp, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, livePreviewDiffLbs, livePreviewGrossLbs, persistedCapForComp, planRows, planUsesReferenceApi, plannedGallonsByComp, plannedProductIds, setLoadingGallonsOverride, tare, targetWeight, tripStoreHook, unstableLoad };
+  return { aboardLbs: onBoardLbs, aboardSnapshot: onBoard.items, apiBasisForProduct, capOverridesForReview, capacityResult, cgBias, effectiveMaxGallonsForComp, effectivePlanRows, effectivePlannedGallonsTotal, effectivePlannedWeightLbs, lbsPerGalForProductId, livePreviewDiffLbs, livePreviewGrossLbs, persistedCapForComp, planRows, planUsesReferenceApi, plannedGallonsByComp, plannedProductIds, setLoadingGallonsOverride, tare, targetWeight, tripStoreHook, unstableLoad };
 }

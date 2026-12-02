@@ -17,6 +17,16 @@ test("product on board counts only loaded compartments", () => {
   assert.ok(r.lbs > 7000 && r.lbs < 7600, `diesel ~7.1 lb/gal, got ${r.lbs}`);
 });
 
+test("a row with no API or temp is weighed on a safe estimate, not skipped", () => {
+  const api60 = () => 36;
+  const r = productLbsOnBoard([comp({ api: null, temp_f: null })], () => 0.0004, api60);
+  assert.equal(r.missing, 0);
+  assert.equal(r.estimated, 1);
+  assert.ok(r.lbs > 7000, `weighed at 60 F, got ${r.lbs}`);
+  assert.equal(r.items[0].estimated, true);
+  assert.equal(productLbsOnBoard([comp({ api: null })], () => 0.0004, () => null).missing, 1, "no reference at all is still counted missing");
+});
+
 test("gross is tare plus product, null without tare", () => {
   assert.equal(grossWithTare(30000, 49500.4), 79500);
   assert.equal(grossWithTare(null, 49500), null);
