@@ -39,7 +39,7 @@ export function StartLoadSheet({
   initial,
   pickupLabel,
   pickupTerminalId,
-  onChangePickup, usedExtra,
+  onChangePickup, usedExtra, onRunNow,
   suppliers,
   onAddSupplier,
   presets,
@@ -83,6 +83,7 @@ export function StartLoadSheet({
   pickupTerminalId: string | null;
   onChangePickup: () => void;
   usedExtra?: Set<string>; // split load: saved extra pickups already used, which can't be removed
+  onRunNow?: () => void; // a dispatched load being edited: start it now
   suppliers: SupplierRow[];
   onAddSupplier: (name: string) => SupplierRow | null;
   presets: PresetSummary[];
@@ -259,18 +260,11 @@ export function StartLoadSheet({
         <div style={{ padding: "12px 16px" }}>
           {error && <div style={{ color: "#f87171", fontSize: 13, marginBottom: 8 }}>{error}</div>}
           {missing.length > 0 && <div style={{ color: "#fbbf24", fontSize: 12, marginBottom: 8, textAlign: "center" }}>Still needed: {missing.join(", ")}</div>}
-          <button
-            type="button"
-            disabled={busy || missing.length > 0}
-            onClick={() => onSubmit(v)}
-            style={{
-              width: "100%", padding: "16px 0", borderRadius: 2, border: "none",
-              background: "#fff", color: "#000", fontSize: 17, fontWeight: 800,
-              opacity: busy || missing.length > 0 ? 0.5 : 1, cursor: busy ? "default" : "pointer",
-            }}
-          >
+          <button type="button" disabled={busy || missing.length > 0} onClick={() => onSubmit(v)}
+            style={{ width: "100%", padding: "16px 0", borderRadius: 2, border: "none", background: "#fff", color: "#000", fontSize: 17, fontWeight: 800, opacity: busy || missing.length > 0 ? 0.5 : 1, cursor: busy ? "default" : "pointer" }}>
             {editing ? "Save" : "Add load"}
           </button>
+          {onRunNow && <button type="button" disabled={busy} onClick={onRunNow} style={{ width: "100%", marginTop: 8, padding: "14px 0", borderRadius: 2, border: "1px solid rgba(255,255,255,0.3)", background: "transparent", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>Run this load</button>}
         </div>
       }
     >

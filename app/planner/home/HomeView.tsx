@@ -3,6 +3,7 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { RunTripSheet } from "../components/trip/RunTripSheet";
 import { SetBuilderSheet } from "../components/equipment/SetBuilderSheet";
 import { ReceiveTransferSheet } from "../components/trip/ReceiveTransferSheet";
 import { EmptyOrderCard } from "../components/trip/EmptyOrderCard";
@@ -528,6 +529,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     tankCheckOpen,
     receiveOpen,
     setReceiveOpen,
+    runOpen,
+    setRunOpen,
+    runTrip,
     setBuilderOpen,
     setSetBuilderOpen,
     tankChecks,
@@ -684,8 +688,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         {openingPlanner ? busyText(true, "Opening Planner…") : parkRequested ? "Park it" : parked && step.kind === "start"
           ? ((parked.parked_by === userId || (!parked.parked_by && parked.driver_id === userId)) ? "Resume Trip" : "Begin Trip")
           : step.kind === "start" && emptyMoves.current && !openTrip ? "Arrive"
-          : step.kind === "start" && dispatchedList.length && trailerId ? "Begin Trip"
-          : step.kind === "start" ? "Empty Move"
+          : step.kind === "start" ? (!shift.current ? "Start Shift" : !truckId ? "Select Equipment" : "Run a Trip")
           : step.label}
       </button>}
       {step.kind === "start" && emptyMoves.current && !openTrip && !openingPlanner && (
@@ -741,12 +744,6 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             {backBusy ? "…" : "Back in service"}
           </button>
         </div>
-      )}
-      {!openingPlanner && (
-        <button type="button" className="dash-press" onClick={() => { setError(null); setAddingLoad(true); setSheetOpen(true); }}
-          style={{ width: "100%", marginTop: 8, padding: "10px 0", fontSize: 14, fontWeight: 700, cursor: "pointer", background: "transparent", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 2 }}>
-          + Add load
-        </button>
       )}
       {(delayLeg || canCancelNow || (!!emptyMoves.current && !openTrip)) && !openingPlanner && (
         <DelayButton leg={delayLeg ? runningDelay?.leg ?? delayLeg : null} running={runningDelay} onStart={startDelay} onEnd={() => endDelay()}
@@ -1051,7 +1048,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             <div style={{ fontSize: 12, fontWeight: 700, color: muted, textTransform: "uppercase", letterSpacing: 0.5 }}>No trip in progress</div>
             {trailerLabel}
           </div>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 6 }}>Start a load when you have an order.</div>
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 6 }}>Tap the big button below to start your shift and run a trip.</div>
         </div>
       )}
 
@@ -1511,6 +1508,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         coupledTrailer={equipment.currentTrailerId ? { id: equipment.currentTrailerId, name: equipment.currentTrailerName ?? "Trailer" } : null}
         liveOdometer={truckReading?.odometerMi ?? null} loads={freight.loads} stopsOf={freight.stopsOf}
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
+      <RunTripSheet open={runOpen} onClose={() => setRunOpen(false)}
+        dispatched={dispatchedItems.map((d) => ({ tripId: d.trip.trip_id, title: [d.terminal, d.place].filter(Boolean).join(" · ") || "Dispatched load", sub: [d.delivery ? `to ${d.delivery}` : null, d.order ? `Order ${d.order}` : null].filter(Boolean).join(" · "), when: d.trip.planned_start_at ? new Date(d.trip.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null }))}
+        onDispatched={(id) => runTrip("dispatched", id)} onNewLoad={() => runTrip("new")} onAddToDay={() => runTrip("add")} onEmptyMove={() => runTrip("empty")} />
       <SetBuilderSheet open={setBuilderOpen} onClose={() => setSetBuilderOpen(false)} companyId={companyId} userId={userId ?? ""} onDone={(text) => setNotice({ text, tripId: null })} />
       <ReceiveTransferSheet open={receiveOpen} onClose={() => setReceiveOpen(false)} store={store} tripId={openTrip?.trip_id ?? null} userId={userId ?? ""} companyId={companyId} emptyComps={addCheck.emptyComps} productName={(id) => productInfo(id).name} myName={shell.authEmail || null} onDone={(text) => setNotice({ text, tripId: null })} />
       <TankCheckSheet open={tankCheckOpen} onClose={() => setTankCheckOpen(false)} locations={locations} tanks={locList.tanks} productName={(id) => productInfo(id).name} origin={origin} companyId={companyId} userId={userId} onLocationAdded={() => void locList.reload()}
@@ -1596,6 +1596,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         pickupLabel={dispatchedPickup ? [dispatchedPickup.name, [dispatchedPickup.city, dispatchedPickup.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : editing && children?.pickup?.load_id ? children.pickup.name ?? pickupLabel : pickupLabel}
         pickupTerminalId={dispatchedPickup ? String(dispatchedPickup.terminal_id) : editing && children?.pickup?.load_id ? (children.pickup.terminal_id ? String(children.pickup.terminal_id) : null) : (location.selectedTerminalId ? String(location.selectedTerminalId) : null)}
         usedExtra={new Set([...(children?.pickups ?? []), ...(dChildren?.pickups ?? [])].filter((x) => x.load_id || x.arrived_at || x.left_at || x.outcome).map((x) => x.pickup_id))}
+        onRunNow={editDispatchedId ? () => { const id = editDispatchedId; setSheetOpen(false); setEditDispatchedId(null); setPlanEquip(null); runTrip("dispatched", id); } : undefined}
         onChangePickup={() => { startPickupChange(); if (location.selectedCity) shell.setTermOpen(true); else shell.setLocOpen(true); }}
         suppliers={suppliers}
         onAddSupplier={addSupplier}

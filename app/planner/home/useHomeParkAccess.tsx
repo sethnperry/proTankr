@@ -111,7 +111,7 @@ import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 import type { useHomeRacks } from "./useHomeRacks";
 
 export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
-  const { openPlanPickup, trailerIdLive, router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
+  const { setRunOpen, setAddingLoad, openPlanPickup, trailerIdLive, router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
 
   // Arrival is never stamped automatically: a truck inside a stop's fence may be fueling or waiting on a delay.
   // The driver is asked (the card below, or the duty-log stop card) and answers.
@@ -247,6 +247,28 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     runGates(() => void askEquipment(() => setStampAsk({ kind: "move_begin" }), { needTrailer: false }));
   };
 
+  // What the "Run a trip" window starts. Each keeps the checks a trip always had: one open trip on a trailer, no second
+  // load on a trailer holding product, the shift, the equipment.
+  const runTrip = (mode: "dispatched" | "new" | "add" | "empty", tripId?: string) => {
+    if (!store || !userId) return;
+    if (mode === "empty") { startEmptyMove(); return; }
+    if (mode === "add") { setError(null); setAddingLoad(true); setSheetOpen(true); return; }
+    const go = () => runGates(() => void askEquipment(() => askFuelFirst(() => {
+      if (mode === "dispatched") { beginDispatchedLoad(tripId); return; }
+      setError(null); setSheetOpen(true);
+    })));
+    if (handoff) { setNotice({ text: `${handoffName ?? "Another driver"} has an open trip on this trailer. Take it over, or have it closed, before starting a new one.`, tripId: null }); return; }
+    if (!trailerId) { go(); return; }
+    void (async () => {
+      const { data: ot } = await supabase.from("trips").select("trip_id, trailer_id, status, driver_id").eq("trailer_id", trailerId).in("status", ["draft", "loading", "in_transit", "delivering", "parked"]);
+      const ids = ((ot ?? []) as { trip_id: string }[]).map((x) => x.trip_id);
+      const { data: oc } = ids.length ? await supabase.from("trip_compartment_loads").select("trip_id, disposition").in("trip_id", ids).eq("disposition", "loaded") : { data: [] as { trip_id: string; disposition: string }[] };
+      const blocking = otherTripsAboard((ot ?? []) as any, (oc ?? []) as any, trailerId, null);
+      if (blocking.length) { setNotice({ text: `This trailer already has product aboard on ${blocking[0].driver_id === userId ? "your other" : `${handoffName ?? "another driver"}'s`} trip. Take that trip over (or resume it), or have it closed, before loading again.`, tripId: null }); return; }
+      go();
+    })();
+  };
+
   const onBigButton = () => {
     setNotice(null);
     if (!store || !userId) return;
@@ -256,7 +278,13 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     switch (step.kind) {
       case "start":
         {
-          if (!parked && (!dispatchedList.length || !trailerId)) { startEmptyMove(); break; }
+          // No trip yet: the button leads through the day. Shift, then a truck, then how to run.
+          if (!parked) {
+            const choose = () => setRunOpen(true);
+            const needTruck = () => { if (truckIdLive.current ?? truckId) choose(); else void askEquipment(choose, { needTrailer: false }); };
+            if (!shift.current) runGates(needTruck); else needTruck();
+            break;
+          }
           // One trailer, one trip: another driver's open trip on it has to be taken over or closed first.
           if (handoff && !parked) { setNotice({ text: `${handoffName ?? "Another driver"} has an open trip on this trailer. Take it over, or have it closed, before starting a new one.`, tripId: null } as any); break; }
           // One trailer, one load: a trailer that already holds product on another live trip can't take a second load.
@@ -656,5 +684,5 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     const pk = activePickup(snap.pickups) ?? [...snap.pickups].sort((a, b) => a.seq - b.seq).find((p) => !p.left_at && p.outcome !== "no_load");
     return pk?.terminal_id ? { kind: "terminal" as const, id: String(pk.terminal_id), title: pk.name ?? "Terminal", word: "Terminal notes" } : null;
   })();
-  return { ...p, startEmptyMove, confirmDetectedArrival, confirmDutyArrival, onBigButton, truckAlerts, trailerAlerts, dropCount, countColor, loadLine, onBoardLines, showPark, parkRequested, handoffAlert, dismissHandoff, doPark, doTakeOver, expGroups, fixTarget, setFixTarget, fixTick, setFixTick, expTotal, expWorst, L, card, stepsByTerminal, readiness, readinessLabel, openTerminalList, pickups, liveDeliveries, anyDelivered, planLine, chipFor, baseByComp, splashPlanProp, splashPickup, baseStop, splashComps, saveSplash, swapSplashOrder, blendWarnings, keepBlendAsLoaded, lastLoadId, notesSite } as const;
+  return { ...p, runTrip, startEmptyMove, confirmDetectedArrival, confirmDutyArrival, onBigButton, truckAlerts, trailerAlerts, dropCount, countColor, loadLine, onBoardLines, showPark, parkRequested, handoffAlert, dismissHandoff, doPark, doTakeOver, expGroups, fixTarget, setFixTarget, fixTick, setFixTick, expTotal, expWorst, L, card, stepsByTerminal, readiness, readinessLabel, openTerminalList, pickups, liveDeliveries, anyDelivered, planLine, chipFor, baseByComp, splashPlanProp, splashPickup, baseStop, splashComps, saveSplash, swapSplashOrder, blendWarnings, keepBlendAsLoaded, lastLoadId, notesSite } as const;
 }
