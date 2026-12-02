@@ -136,3 +136,15 @@ test("each stop names the pickups its product was loaded at, so the right loadin
   );
   assert.deepEqual(ptd.deliveries.map((d) => d.loadingPickupIds), [["p1"], ["p2"]]);
 });
+
+import { driverStints } from "./ptd.ts";
+test("driver stints: oldest first, miles only where both ends are known", () => {
+  const st = (id: string, d: string, at: string, end: string | null, o: object = {}) => ({ stint_id: id, trip_id: "t", driver_id: d, truck_id: null, trailer_id: null, started_at: at, ended_at: end, start_reason: null, end_reason: null, start_odometer: null, end_odometer: null, ...o });
+  const lines = driverStints([st("2", "u2", "2026-10-11T08:00:00Z", "2026-10-11T12:00:00Z"), st("1", "u1", "2026-10-10T08:00:00Z", "2026-10-10T18:00:00Z", { end_odometer: 1200 })],
+    { begin_miles: 1000, end_miles: 1500, status: "complete" }, (id) => id ?? "");
+  assert.deepEqual(lines.map((l) => l.name), ["u1", "u2"]);
+  assert.equal(lines[0].miles, 200, "first stint starts at the trip's begin miles");
+  assert.equal(lines[1].miles, null, "second stint has no starting odometer recorded");
+  assert.equal(lines[1].endOdometer, 1500, "the last stint ends at the trip's end miles");
+  assert.deepEqual(driverStints([], { begin_miles: 1, end_miles: 2, status: "complete" }, () => ""), []);
+});

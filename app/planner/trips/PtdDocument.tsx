@@ -359,6 +359,20 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
         );
       })}
 
+      {ptd.drivers.length > 1 && (
+        <>
+          <div style={h2}>Drivers</div>
+          <div style={box}>
+            {ptd.drivers.map((x, i) => (
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0" }}>
+                <span style={{ fontWeight: 700 }}>{x.name}</span>
+                <span style={{ color: faint }}>{fmtDateTime(x.startedAt)} to {x.endedAt ? fmtDateTime(x.endedAt) : "now"}{x.miles != null ? ` · ${x.miles.toLocaleString("en-US")} mi` : ""}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <div style={h2}>Signatures</div>
       {ptd.deliveries.length === 0 ? sigRow(null, "none") : ptd.deliveries.map((d, i) => sigRow(d, `s${i}`))}
 

@@ -178,6 +178,23 @@ export type TripCompartmentLoadRow = Synced & {
   loading_driver_id: string | null;
 };
 
+export type StintReason = "begin" | "handoff" | "resume" | "dispatch_assign" | "truck_change";
+export type StintEnd = "park" | "handoff" | "complete" | "truck_change" | "cancel";
+// One continuous period a driver holds a trip. At most one is open per trip (the server enforces it).
+export type TripDriverStintRow = Synced & {
+  stint_id: string;
+  trip_id: string;
+  driver_id: string;
+  truck_id: string | null;
+  trailer_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  start_reason: StintReason | null;
+  end_reason: StintEnd | null;
+  start_odometer: number | null;
+  end_odometer: number | null;
+};
+
 // Append-only on the server: never updated, only inserted once.
 export type TripEventRow = {
   event_id: string;
@@ -354,6 +371,7 @@ export type TripTableRows = {
   suppliers: SupplierRow;
   trips: TripRow;
   trip_orders: TripOrderRow;
+  trip_driver_stints: TripDriverStintRow;
   trip_pickups: TripPickupRow;
   trip_deliveries: TripDeliveryRow;
   trip_delivery_tanks: TripDeliveryTankRow;
@@ -381,6 +399,7 @@ export const TABLE_KEYS: { [T in TripTable]: readonly (keyof TripTableRows[T] & 
   suppliers: ["supplier_id"],
   trips: ["trip_id"],
   trip_orders: ["order_id"],
+  trip_driver_stints: ["stint_id"],
   trip_pickups: ["pickup_id"],
   trip_deliveries: ["delivery_id"],
   trip_delivery_tanks: ["delivery_tank_id"],
@@ -407,6 +426,7 @@ export const SYNC_ORDER: readonly TripTable[] = [
   "suppliers",
   "trips",
   "trip_orders",
+  "trip_driver_stints",
   "trip_pickups",
   "trip_deliveries",
   "trip_delivery_tanks",

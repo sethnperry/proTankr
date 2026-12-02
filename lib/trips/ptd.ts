@@ -25,6 +25,7 @@ import type {
   TripCompartmentLoadRow,
   TripDeliveryRow,
   TripDeliveryTankRow,
+  TripDriverStintRow,
   TripEventRow,
   TripOrderRow,
   TripPickupRow,
@@ -47,6 +48,8 @@ export type PtdInput = {
   compLoads: TripCompartmentLoadRow[];
   tanks: TripDeliveryTankRow[];
   events: TripEventRow[];
+  /** Who held the trip and when (trip_driver_stints). Absent on trips from before stints existed. */
+  stints?: TripDriverStintRow[];
   /** Shift answers "still working" while the ELD showed off duty, from the driver's shift events. */
   shiftEvents?: { event_type: string; occurred_at: string; payload: Record<string, unknown> }[];
   /** The driver's fuel stops during the trip (company-wide readable), for the timeline. */
@@ -288,6 +291,7 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
     billing: [...billing.values()],
     totals: { gross: sum(compartments.map((c) => c.gross)), net: sum(compartments.map((c) => c.net)) },
     loadingSigs,
+    drivers: driverStints(input.stints ?? [], trip, names.driver),
     time,
   };
 }
@@ -354,4 +358,22 @@ export function fuelStopsFor(rows: FuelStopInput[], startedAt: string | null, co
       };
     })
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+export type DriverStintLine = { driverId: string; name: string; startedAt: string; endedAt: string | null; startReason: string | null; endReason: string | null; startOdometer: number | null; endOdometer: number | null; miles: number | null };
+/**
+ * Who held the trip, oldest first. The first stint starts at the trip's beginning miles and the last one ends at its ending
+ * miles when the trip finished; the stops in between have an odometer only where one was recorded. Miles show only when both
+ * ends are known. A trip with no stints (from before they existed) gives an empty list.
+ */
+export function driverStints(stints: TripDriverStintRow[], trip: Pick<TripRow, "begin_miles" | "end_miles" | "status">, nameOf: (id: string | null) => string): DriverStintLine[] {
+  const sorted = [...stints].sort((a, b) => a.started_at.localeCompare(b.started_at));
+  return sorted.map((x, i) => {
+    const start = num(x.start_odometer) ?? (i === 0 ? num(trip.begin_miles) : null);
+    const end = num(x.end_odometer) ?? (i === sorted.length - 1 && trip.status === "complete" ? num(trip.end_miles) : null);
+    return {
+      driverId: x.driver_id, name: nameOf(x.driver_id), startedAt: x.started_at, endedAt: x.ended_at, startReason: x.start_reason, endReason: x.end_reason,
+      startOdometer: start, endOdometer: end, miles: start != null && end != null && end >= start ? Math.round((end - start) * 10) / 10 : null,
+    };
+  });
 }

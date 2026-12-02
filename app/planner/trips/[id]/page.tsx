@@ -21,6 +21,7 @@ import type {
   TripDeliveryRow,
   TripDeliveryTankRow,
   TripEventRow,
+  TripDriverStintRow,
   TripOrderRow,
   TripPickupRow,
   TripRow,
@@ -67,13 +68,14 @@ export default function TripPtdPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [t, o, p, d, c, e] = await Promise.all([
+        const [t, o, p, d, c, e, st] = await Promise.all([
           supabase.from("trips").select("*").eq("trip_id", tripId),
           supabase.from("trip_orders").select("*").eq("trip_id", tripId),
           supabase.from("trip_pickups").select("*").eq("trip_id", tripId),
           supabase.from("trip_deliveries").select("*").eq("trip_id", tripId),
           supabase.from("trip_compartment_loads").select("*").eq("trip_id", tripId),
           supabase.from("trip_events").select("*").eq("trip_id", tripId),
+          supabase.from("trip_driver_stints").select("*").eq("trip_id", tripId),
         ]);
         if (cancelled) return;
         store.hydrate("trips", (t.data ?? []) as TripRow[]);
@@ -83,6 +85,7 @@ export default function TripPtdPage() {
         store.hydrate("trip_deliveries", deliveries);
         store.hydrate("trip_compartment_loads", (c.data ?? []) as TripCompartmentLoadRow[]);
         store.hydrate("trip_events", (e.data ?? []) as TripEventRow[]);
+        if (!st.error) store.hydrate("trip_driver_stints", (st.data ?? []) as TripDriverStintRow[]);
         const ids = deliveries.map((x) => x.delivery_id);
         if (ids.length) {
           const tk = await supabase.from("trip_delivery_tanks").select("*").in("delivery_id", ids);
@@ -113,6 +116,7 @@ export default function TripPtdPage() {
       compLoads: store.list("trip_compartment_loads", (c) => c.trip_id === tripId),
       tanks: store.list("trip_delivery_tanks", (t) => deliveryIds.has(t.delivery_id)),
       events: store.list("trip_events", (e) => e.trip_id === tripId),
+      stints: store.list("trip_driver_stints", (x) => x.trip_id === tripId),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, tripId, state]);
@@ -123,6 +127,7 @@ export default function TripPtdPage() {
     const s = new Set<string>([data.trip.driver_id]);
     data.deliveries.forEach((d) => d.delivering_driver_id && s.add(d.delivering_driver_id));
     data.events.forEach((e) => e.actor_id && s.add(e.actor_id));
+    data.stints.forEach((x) => s.add(x.driver_id));
     return [...s].sort();
   }, [data]);
   const driverKey = driverIds.join(",");
@@ -187,6 +192,7 @@ export default function TripPtdPage() {
     if (data.trip.driver_id) ids.add(data.trip.driver_id);
     for (const d of data.deliveries) if (d.delivering_driver_id) ids.add(d.delivering_driver_id);
     for (const c of data.compLoads) if (c.loading_driver_id) ids.add(c.loading_driver_id);
+    for (const x of data.stints) ids.add(x.driver_id);
     for (const e of data.events) if (e.actor_id && (e.event_type === "handoff" || e.event_type === "resumed" || e.event_type === "parked")) ids.add(e.actor_id);
     return [...ids].sort().join(",");
   }, [data]);

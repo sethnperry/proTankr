@@ -76,6 +76,7 @@ export function drawPtd(d: PdfDoc, ptd: Ptd, o: { truckName?: string | null; tra
   }
 
   if (ptd.loadingSigs.length) { d.heading("Loading drivers"); for (const s of ptd.loadingSigs) d.para(`${s.name}  signed electronically ${when(s.at, tz)}`); }
+  if (ptd.drivers.length > 1) { d.heading("Drivers"); for (const x of ptd.drivers) d.para(`${x.name}: ${when(x.startedAt, tz)} to ${x.endedAt ? when(x.endedAt, tz) : "now"}${x.miles != null ? `, ${x.miles.toLocaleString("en-US")} mi` : ""}`); }
   if (ptd.parks.length) { d.heading("Parked loads"); for (const p of ptd.parks) d.para(`Parked ${when(p.parkedAt, tz)}${p.where ? ` at ${p.where}` : ""}${p.resumedAt ? `, resumed ${when(p.resumedAt, tz)}` : ""}${p.note ? `. ${p.note}` : ""}`); }
 
   const t = ptd.time;

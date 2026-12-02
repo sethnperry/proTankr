@@ -18,6 +18,7 @@ import type {
   TripCompartmentLoadRow,
   TripDeliveryRow,
   TripDeliveryTankRow,
+  TripDriverStintRow,
   TripOrderRow,
   TripPickupRow,
   TripRow,
@@ -64,12 +65,14 @@ export function useTripHydration(
 
       const openIds = [...trips.values()].filter((t) => OPEN_STATUSES.has(t.status) || t.status === "parked" || t.status === "dispatched").map((t) => t.trip_id);
       if (openIds.length) {
-        const [o, p, d, c] = await Promise.all([
+        const [o, p, d, c, st] = await Promise.all([
           supabase.from("trip_orders").select("*").in("trip_id", openIds),
           supabase.from("trip_pickups").select("*").in("trip_id", openIds),
           supabase.from("trip_deliveries").select("*").in("trip_id", openIds),
           supabase.from("trip_compartment_loads").select("*").in("trip_id", openIds),
+          supabase.from("trip_driver_stints").select("*").in("trip_id", openIds),
         ]);
+        if (!st.error) store.hydrate("trip_driver_stints", (st.data ?? []) as TripDriverStintRow[]);
         store.hydrate("trip_orders", (o.data ?? []) as TripOrderRow[]);
         const serverPickups = (p.data ?? []) as TripPickupRow[];
         store.hydrate("trip_pickups", serverPickups);
