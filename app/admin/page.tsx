@@ -19,6 +19,7 @@ import { TrackDetail } from "@/app/planner/components/track/TrackDetail";
 import type { TrackUnit } from "@/lib/equipment/trackList";
 import AnnouncementBanner from "@/app/planner/components/AnnouncementBanner";
 import { ConnectedDashHeader, ConnectedDashFooter, SharedToolsPanel } from "@/app/planner/components/dash/ConnectedDash";
+import { useSquawkTool } from "@/app/planner/components/squawk/useSquawkTool";
 import { ModeSwitch, RegionButton } from "@/app/planner/components/dash/DashChrome";
 import { ToolPanel, type ToolItem } from "@/app/planner/home/DashboardChrome";
 import { OnShiftDays } from "./OnShiftDays";
@@ -1247,6 +1248,7 @@ type AttentionItem = {
 // ─────────────────────────────────────────────────────────────
 
 export default function AdminPage() {
+  const squawk = useSquawkTool();
   const [companyId,     setCompanyId]     = useState<string | null>(null);
   useTelematicsSwitch(companyId);
   const queryClient = useQueryClient();
@@ -2241,7 +2243,7 @@ export default function AdminPage() {
         ))}
       </FullscreenModal>
 
-      <div style={{ marginBottom: 20 }}><SharedToolsPanel /></div>
+      <div style={{ marginBottom: 20 }}><SharedToolsPanel extra={[squawk.item]} />{squawk.node}</div>
 
       <FullscreenModal open={terminalsMenuOpen} title="Terminals" onClose={() => setTerminalsMenuOpen(false)} footer={null}>
         {([

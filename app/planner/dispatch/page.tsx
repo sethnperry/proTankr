@@ -119,6 +119,7 @@ import CalloutsModal from "@/app/admin/CalloutsModal";
 import { useActiveCallouts } from "../hooks/useActiveCallouts";
 import { blockText, calloutBlock } from "@/lib/callouts/callout";
 import { ConnectedDashHeader, ConnectedDashFooter, useSharedToolItems } from "../components/dash/ConnectedDash";
+import { useSquawkTool } from "../components/squawk/useSquawkTool";
 // Expiration colors use the app-wide rule (lib/expiry.ts). Permits, badges
 // and credentials stay red however long ago they expired; terminal cards
 // time out to "no access" 30 days after expiring.
@@ -211,6 +212,7 @@ export default function DispatchPage() {
   const router = useRouter();
   const nav = usePending();
   const sharedTools = useSharedToolItems();
+  const squawk = useSquawkTool();
   const { selectedDriverId, setSelectedDriverId, companyId, effectiveUserId, authUserId } = shell;
   const canUseAppAs = shell.role === "admin" || shell.isSuperAdmin;
 
@@ -853,6 +855,7 @@ export default function DispatchPage() {
       { icon: "terminal" as const, label: "Suppliers", onClick: () => setSuppliersOpen("manage") },
       { icon: "people" as const, label: "On Call", onClick: () => setStandbyOpen(true) },
       { icon: "people" as const, label: "Call-outs", sub: activeCallouts.rows.length ? `${activeCallouts.rows.length} active` : null, subColor: activeCallouts.rows.length ? "#fbbf24" : undefined, onClick: () => setCalloutsOpen(true) },
+      squawk.item,
       ...sharedTools,
     ];
     const driverListEl = (
@@ -864,6 +867,7 @@ export default function DispatchPage() {
     );
     return (
       <>
+      {squawk.node}
       <DispatchDashboardView
         mode={mode} onMode={setMode} companyName={companyName}
         error={fleet.error ?? fleetReports.error ?? (mode === "plan" ? plan.error : null)}
