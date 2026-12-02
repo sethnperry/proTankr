@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
   if (done) { patch.resolved_at = now; patch.resolved_by = uid; } else { patch.resolved_at = null; patch.resolved_by = null; }
   const { error } = await admin.from("support_tickets").update(patch).eq("ticket_id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await admin.from("audit_log").insert({ actor_id: uid, action: "ticket.status", target_type: "support_ticket", target_id: id, detail: { status, version: patch.resolved_in_version ?? null } }).then(() => null, () => null);
   if (status === "resolved" && row.reporter_id !== uid) {
     const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", row.reporter_id);
     const ver = typeof b.version === "string" && b.version.trim() ? ` in version ${b.version.trim()}` : "";

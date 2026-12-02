@@ -19,6 +19,12 @@ import { DashboardShell } from "@/app/planner/components/dash/DashboardShell";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { ToolItem } from "@/app/planner/home/DashboardChrome";
 import { useQuery } from "@tanstack/react-query";
+import { buildNeeds, isDue, money, trafficSummary, weightedCents, type Need } from "@/lib/platform/crm";
+import { useCrm, useHealth, useMrr, useTraffic } from "@/lib/platform/usePlatform";
+import { PipelineModal } from "./PipelineModal";
+import { TasksModal } from "./TasksModal";
+import { TrafficModal } from "./TrafficModal";
+import { HealthModal } from "./HealthModal";
 import { IssuesModal, Row as IssueRow, useIssueCounts, useReporterNames } from "@/app/planner/components/issues/IssuesModal";
 import { DashStyles } from "@/app/planner/home/dashLook";
 import SuperDeskModal from "./SuperDeskModal";
@@ -64,6 +70,12 @@ export default function ProTankrDashPage() {
   const [sheet, setSheet] = useState<"company" | "solo" | "campaigns" | "hey" | "settings" | null>(null);
   const sharedTools = useSharedToolItems();
   const [issuesOpen, setIssuesOpen] = useState(false);
+  const [pipelineOpen, setPipelineOpen] = useState(false), [tasksOpen, setTasksOpen] = useState(false), [trafficOpen, setTrafficOpen] = useState(false), [healthOpen, setHealthOpen] = useState(false);
+  const [focusAcct, setFocusAcct] = useState<string | null>(null);
+  const crm = useCrm(authorized);
+  const traffic7 = useTraffic(7, authorized);
+  const health = useHealth(authorized);
+  const mrr = useMrr(authorized);
   const issues = useIssueCounts({ all: true, companyId: null, enabled: authorized });
   const reporterNames = useReporterNames(issues.rows);
   const deskCount = useQuery({ queryKey: ["platform", "deskCount"], enabled: authorized, staleTime: 60_000, refetchInterval: 120_000, retry: 0,
@@ -328,36 +340,62 @@ export default function ProTankrDashPage() {
 
   const openDesk = deskCount.data ?? 0;
   const supportThreads = inbox.threads.filter((t) => t.unread > 0);
-  const needs = openDesk + inbox.unread + issues.open.length;
   const companyNames = new Map(companies.map((c) => [c.company_id, c.company_name] as [string, string]));
   const trialIds = new Set(trials.data ?? []);
+  const needList = buildNeeds({
+    nowMs: Date.now(), deskOpen: openDesk, accounts: crm.accounts, tasks: crm.tasks,
+    tickets: issues.open.map((t) => ({ id: t.ticket_id, severity: t.severity, category: t.category, who: `${reporterNames.get(t.reporter_id) ?? "Driver"}${t.company_id && companyNames.get(t.company_id) ? ` · ${companyNames.get(t.company_id)}` : ""}`, at: t.created_at })),
+    support: supportThreads.map((t) => ({ id: t.user_id, name: t.user_name, last: t.last_body, unread: t.unread, at: t.last_at })),
+  });
+  const needHandlers = (n: Need) => {
+    if (n.key.startsWith("t:")) setIssuesOpen(true);
+    else if (n.key.startsWith("s:")) setSquawkOpen(true);
+    else if (n.key.startsWith("l:") || n.key.startsWith("a:")) { setFocusAcct(n.key.slice(2)); setPipelineOpen(true); }
+    else if (n.key.startsWith("k:")) setTasksOpen(true);
+    else setDeskOpen(true);
+  };
+  const weekly = trafficSummary(traffic7);
+  const errors24 = Object.values(health?.errors_24h ?? {}).reduce((x, y) => x + Number(y), 0);
   const chipsA = [
-    { label: "Needs you", value: loading ? "—" : String(needs), color: needs ? "#fb923c" : undefined, onClick: () => (issues.open.length ? setIssuesOpen(true) : openDesk ? setDeskOpen(true) : setSquawkOpen(true)) },
+    { label: "Needs you", value: loading ? "—" : String(needList.length), color: needList.some((n) => n.kind === "blocking") ? "#f87171" : needList.length ? "#fb923c" : undefined, onClick: () => document.getElementById("platform-needs")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
     { label: "Problems", value: String(issues.open.length), color: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
     { label: SUPPORT_NAME, value: String(inbox.unread), color: inbox.unread ? "#60a5fa" : undefined, onClick: () => setSquawkOpen(true) },
-    { label: "Desk", value: String(openDesk), color: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
+    { label: "Active 24h", value: health ? String(health.active_24h) : "—", onClick: () => setHealthOpen(true) },
   ];
   const chipsB = [
-    { label: "Companies", value: loading ? "—" : String(stats.companies), onClick: () => setStatKind("companies") },
-    { label: "Members", value: loading ? "—" : String(stats.members), onClick: () => setStatKind("members") },
-    { label: "Solo", value: loading ? "—" : String(stats.solo), onClick: () => setStatKind("solo") },
-    { label: "Fleet", value: loading ? "—" : String(stats.fleet), onClick: () => setStatKind("fleet") },
+    { label: "Visitors 7d", value: String(weekly.visitors), onClick: () => setTrafficOpen(true) },
+    { label: "Pipeline", value: money(weightedCents(crm.accounts)), onClick: () => { setFocusAcct(null); setPipelineOpen(true); } },
+    { label: "MRR", value: money(mrr), onClick: () => setSheet("company") },
+    { label: "Errors 24h", value: health ? String(errors24) : "—", color: errors24 ? "#fb923c" : undefined, onClick: () => setHealthOpen(true) },
   ];
+  const openTasks = crm.tasks.filter((t) => isDue(t, Date.now())).length;
   const tools: ToolItem[] = [
-    { icon: "terminal", label: "Companies", sub: selected?.company_name ?? "Pick one", onClick: () => setSheet("company") },
-    { icon: "people", label: "Invite driver", sub: "Solo, free or paid", onClick: () => setSheet("solo") },
+    { icon: "terminal", label: "Companies", sub: `${stats.companies} · ${stats.members} people`, onClick: () => setSheet("company") },
     { icon: "alert", label: "Problems", sub: issues.open.length ? `${issues.open.length} open` : null, subColor: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
-    { icon: "store", label: "Trials", sub: trialIds.size ? `${trialIds.size} now` : null, subColor: trialIds.size ? "#fbbf24" : undefined, onClick: () => setStatKind("trials") },
-    { icon: "locate", label: "Desk", sub: openDesk ? `${openDesk} open` : null, subColor: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
+    { icon: "route", label: "Pipeline", sub: money(weightedCents(crm.accounts)), onClick: () => { setFocusAcct(null); setPipelineOpen(true); } },
+    { icon: "plan", label: "Tasks", sub: openTasks ? `${openTasks} due` : null, subColor: openTasks ? "#fbbf24" : undefined, onClick: () => setTasksOpen(true) },
+    { icon: "chart", label: "Traffic", sub: `${weekly.visitors} this week`, onClick: () => setTrafficOpen(true) },
+    { icon: "lock", label: "Health", sub: "Builds, jobs, audit", onClick: () => setHealthOpen(true) },
     { icon: "radio", label: "Squawk", sub: inbox.unread ? `${inbox.unread} new` : SUPPORT_NAME, subColor: inbox.unread ? "#60a5fa" : undefined, onClick: () => setSquawkOpen(true) },
-    { icon: "plan", label: "Campaigns", onClick: () => setSheet("campaigns") },
+    { icon: "locate", label: "Desk", sub: openDesk ? `${openDesk} open` : null, subColor: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
+    { icon: "people", label: "Invite driver", sub: "Solo, free or paid", onClick: () => setSheet("solo") },
+    { icon: "store", label: "Trials", sub: trialIds.size ? `${trialIds.size} now` : null, subColor: trialIds.size ? "#fbbf24" : undefined, onClick: () => setStatKind("trials") },
     { icon: "route", label: "Hey ProTankr", sub: "Announcements", onClick: () => setSheet("hey") },
+    { icon: "plan", label: "Campaigns", onClick: () => setSheet("campaigns") },
     { icon: "lock", label: "Settings", sub: "Expiry, QuikQ, safety", onClick: () => setSheet("settings") },
     ...sharedTools,
   ];
   const sheetTitle: Record<string, string> = { company: "Companies", solo: "Invite a solo driver", campaigns: "Campaigns", hey: "Hey ProTankr", settings: "Settings" };
   const sheetBody = (k: typeof sheet) => {
     if (k === "company") return <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
+        {([["Companies", stats.companies, "companies"], ["Members", stats.members, "members"], ["Solo", stats.solo, "solo"], ["Fleet", stats.fleet, "fleet"]] as const).map(([l, n, k2]) => (
+          <button key={l} type="button" className="dash-press" onClick={() => setStatKind(k2 as StatKind)} style={{ border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)", color: "#fff", padding: "10px 6px", cursor: "pointer", borderRadius: 2 }}>
+            <div style={{ fontSize: 20, fontWeight: 900 }}>{n}</div><div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase" }}>{l}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ ...card, padding: "10px 14px" }}><span style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>Subscription revenue (active, not comped) </span><b style={{ fontSize: 18 }}>{money(mrr)}</b><span style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}> / month</span></div>
       {/* Company picker + manage */}
       <div style={card}>
         <div style={cardTitle}>Company</div>
@@ -586,33 +624,32 @@ export default function ProTankrDashPage() {
         notice={error ? <div style={{ ...card, background: "rgba(180,40,40,0.16)", borderColor: "rgba(180,40,40,0.32)", fontSize: 13 }}>{error}</div> : undefined}
         chipsA={chipsA} chipsB={chipsB} tools={tools} heroLabel="Needs you"
         hero={(
-          <div>
-            {issues.open.slice(0, 5).map((t) => <IssueRow key={t.ticket_id} t={t} names={reporterNames} companies={companyNames} onClick={() => setIssuesOpen(true)} />)}
-            {issues.open.length > 5 && <button type="button" onClick={() => setIssuesOpen(true)} style={{ ...ghostBtn, width: "100%", marginBottom: 6 }}>All {issues.open.length} problems ›</button>}
-            {issues.open.length === 0 && supportThreads.length === 0 && openDesk === 0 && <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Nothing is waiting on you.</div>}
-            {supportThreads.map((t) => (
-              <button key={t.user_id} type="button" className="dash-press" onClick={() => setSquawkOpen(true)}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "12px 14px", marginBottom: 6, border: "1px solid rgba(96,165,250,0.55)", background: "rgba(96,165,250,0.08)", color: "#fff", textAlign: "left", cursor: "pointer", borderRadius: 2 }}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontWeight: 800, fontSize: 14 }}>{t.user_name}{t.company_name ? ` · ${t.company_name}` : ""}</span>
-                  <span style={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.55)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.last_body}</span>
-                </span>
-                <span style={{ fontSize: 12, color: "#60a5fa", fontWeight: 800 }}>{t.unread} new</span>
-              </button>
-            ))}
-            {openDesk > 0 && (
-              <button type="button" className="dash-press" onClick={() => setDeskOpen(true)}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "12px 14px", marginBottom: 6, border: "1px solid rgba(251,146,60,0.55)", background: "rgba(251,146,60,0.08)", color: "#fff", textAlign: "left", cursor: "pointer", borderRadius: 2 }}>
-                <span style={{ flex: 1, fontWeight: 800, fontSize: 14 }}>Desk · {openDesk} open {openDesk === 1 ? "problem" : "problems"}</span>
-                <span style={{ color: "rgba(255,255,255,0.5)" }}>›</span>
-              </button>
-            )}
+          <div id="platform-needs">
+            {needList.length === 0 && <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Nothing is waiting on you.</div>}
+            {needList.slice(0, 12).map((n) => {
+              const col = n.kind === "blocking" ? "248,113,113" : n.kind === "support" ? "96,165,250" : n.kind === "desk" || n.kind === "stale" ? "251,146,60" : "255,255,255";
+              return (
+                <button key={n.key} type="button" className="dash-press" onClick={() => needHandlers(n)}
+                  style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "12px 14px", marginBottom: 6, border: `1px solid rgba(${col},${col === "255,255,255" ? 0.14 : 0.55})`, background: `rgba(${col},${col === "255,255,255" ? 0.04 : 0.08})`, color: "#fff", textAlign: "left", cursor: "pointer", borderRadius: 2 }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontWeight: 800, fontSize: 14 }}>{n.title}</span>
+                    <span style={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.55)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.sub}</span>
+                  </span>
+                  <span style={{ color: "rgba(255,255,255,0.5)" }}>›</span>
+                </button>
+              );
+            })}
+            {needList.length > 12 && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>and {needList.length - 12} more, in their tools.</div>}
           </div>
         )}
         footer={<ConnectedDashFooter />}>
         <StatsList kind={statKind} companies={companies} trialIds={trialIds} onClose={() => setStatKind(null)}
           onPick={(id) => { setSelectedId(id); setStatKind(null); setSheet("company"); }} />
         <IssuesModal open={issuesOpen} onClose={() => setIssuesOpen(false)} all companyId={null} rows={issues.rows} hours={issues.hours} refresh={() => void issues.refresh()} names={reporterNames} companies={companyNames} />
+        <PipelineModal open={pipelineOpen} onClose={() => { setPipelineOpen(false); setFocusAcct(null); }} crm={crm} focusId={focusAcct} />
+        <TasksModal open={tasksOpen} onClose={() => setTasksOpen(false)} crm={crm} />
+        <TrafficModal open={trafficOpen} onClose={() => setTrafficOpen(false)} />
+        <HealthModal open={healthOpen} onClose={() => setHealthOpen(false)} />
         <SuperDeskModal open={deskOpen} onClose={() => setDeskOpen(false)} />
         <SuperSquawkModal open={squawkOpen} onClose={() => setSquawkOpen(false)} adminId={adminId} companies={companies.map((c) => ({ company_id: c.company_id, company_name: c.company_name }))} />
         <FullscreenModal open={!!sheet} title={sheet ? sheetTitle[sheet] : ""} onClose={() => setSheet(null)} footer={null}>

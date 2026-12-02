@@ -6,7 +6,8 @@
 // page once pricing is finalized, so the URL is intentionally kept stable
 // rather than living at a throwaway "/early-access" path.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { track } from "@/lib/track/track";
 import Link from "next/link";
 import SiteHeader from "../marketing/SiteHeader";
 
@@ -19,6 +20,7 @@ export default function GetTheAppPage() {
   const [fleetSize, setFleetSize] = useState("");
   const [message, setMessage] = useState("");
 
+  const startedRef = useRef(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export default function GetTheAppPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error ?? "Something went wrong. Please try again.");
       setSent(true);
+      track("signup_completed");
     } catch (err: any) {
       setError(err?.message ?? "Something went wrong. Please try again.");
     } finally {
@@ -77,7 +80,7 @@ export default function GetTheAppPage() {
             </p>
           </div>
         ) : (
-          <form className="form-card" onSubmit={onSubmit}>
+          <form className="form-card" onSubmit={onSubmit} onFocusCapture={() => { if (!startedRef.current) { startedRef.current = true; track("signup_started"); } }}>
             {error && <div className="form-error">{error}</div>}
 
             <label className="field">

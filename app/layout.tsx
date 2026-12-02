@@ -4,6 +4,8 @@ import "./globals.css";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 import QueryProvider from "@/app/providers/QueryProvider";
 import StyledJsxRegistry from "./providers/StyledJsxRegistry";
+import { Analytics } from "@vercel/analytics/next";
+import SiteTracker from "@/app/components/SiteTracker";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -91,6 +93,8 @@ export default function RootLayout({
         style={{ background: "#111111", colorScheme: "dark" }}
       >
         <ServiceWorkerRegistration />
+        <SiteTracker />
+        <Analytics />
         <StyledJsxRegistry>
           <QueryProvider>{children}</QueryProvider>
         </StyledJsxRegistry>

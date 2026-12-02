@@ -10,6 +10,7 @@
 //   INVITE_FROM_EMAIL   (verified sender, e.g. noreply@protankr.com)
 
 import { NextRequest, NextResponse } from "next/server";
+import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 
 export const runtime = "nodejs";
 
@@ -63,6 +64,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
 
+    // The request becomes a lead in the CRM (best effort: the email below is the part that must not fail).
+    try {
+      const admin = getServiceSupabase();
+      const { data: acc } = await admin.from("crm_accounts").insert({ name: company || name, stage: "requested", source: "early_access", seats: Number.parseInt(fleetSize, 10) || 0, notes: [fleetSize && `Fleet size: ${fleetSize}`, message].filter(Boolean).join("\n").slice(0, 1000) }).select("account_id").single();
+      if (acc?.account_id) await admin.from("crm_contacts").insert({ account_id: acc.account_id, name, email });
+    } catch { /* the lead is a bonus */ }
     await sendEarlyAccessEmail({ name, email, company, fleetSize, message });
 
     return NextResponse.json({ ok: true });
