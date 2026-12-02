@@ -30,6 +30,8 @@ export type PackageInput = {
   items: PackageItem[];
   /** Admin copies of every Delivery Receipt on the order; each is drawn on its own page after the PTD. */
   drs?: Dr[];
+  /** Trips joined to this one by a pumped transfer: their PTD and receipts follow, so the order reads as one story. */
+  linked?: { ptd: ReturnType<typeof buildPtd>; driverName: string | null; truckName: string | null; trailerName: string | null; drs?: Dr[] }[];
   tz?: string;
   generatedAt: Date;
 };
@@ -64,7 +66,8 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
   drawPtd(d, inp.ptd, { truckName: inp.truckName, trailerName: inp.trailerName, driverName: inp.driverName, tz });
 
   // 2b. The Delivery Receipts (admin copies: each line says which BOL it came from).
-  for (const dr of inp.drs ?? []) {
+  const drawDrs = (list: Dr[]) => {
+    for (const dr of list) {
     d.newPage();
     d.title("Delivery Receipt", `Order ${dr.orderNumber ?? "-"} · ${dr.site}`);
     const t = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: tz, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "-");
@@ -83,6 +86,17 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
     if (dr.unaccountedMin) d.para(`Unaccounted time: ${dr.unaccountedMin} min`, 9, d.reg, AMBER);
     d.para("Gallons are gross gallons (meter), not temperature corrected.", 8.5, d.ital, MUTE);
     if (dr.consigneeName) d.kv("Received by:", `${dr.consigneeName}${dr.consigneeSigned ? " (signed)" : ""}`);
+  }
+  };
+  drawDrs(inp.drs ?? []);
+  // 2c. Trips linked by a pumped transfer.
+  for (const l of inp.linked ?? []) {
+    d.newPage();
+    d.title("Linked trip (pumped transfer)", `Order ${l.ptd.orderNumbers.join(", ") || "-"}`);
+    d.para("This trip is joined to the one above by a pumped transfer.", 9, d.ital, MUTE);
+    d.newPage();
+    drawPtd(d, l.ptd, { truckName: l.truckName, trailerName: l.trailerName, driverName: l.driverName, tz });
+    drawDrs(l.drs ?? []);
   }
 
   // 3. Documents (BOLs) one to a page; receipts and tickets as tiles, up to four to a page.

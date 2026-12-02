@@ -68,7 +68,19 @@ export async function POST(req: NextRequest) {
     const items = await loadPackageItems(admin, trip, bundle.bols);
     const drBundle = await loadDrBundle(admin, tripId);
     const drs = drBundle ? buildDrs(drBundle.input, drBundle.names, drBundle.carrier, "admin") : [];
-    const pdf = await renderTripPackage({ drs, ptd: bundle.ptd, driverName: bundle.driverName, truckName: bundle.truckName, trailerName: bundle.trailerName, items, generatedAt: new Date() });
+    // Trips joined by a pumped transfer (same company only) ride along.
+    const linked: NonNullable<Parameters<typeof renderTripPackage>[0]["linked"]> = [];
+    const group = (trip as { transfer_group_id?: string | null }).transfer_group_id;
+    if (group) {
+      const { data: sibs } = await admin.from("trips").select("trip_id").eq("transfer_group_id", group).eq("company_id", trip.company_id).neq("trip_id", tripId).limit(3);
+      for (const sb of (sibs ?? []) as { trip_id: string }[]) {
+        const lb = await loadPtdBundle(admin, sb.trip_id);
+        if (!lb) continue;
+        const ld = await loadDrBundle(admin, sb.trip_id);
+        linked.push({ ptd: lb.ptd, driverName: lb.driverName, truckName: lb.truckName, trailerName: lb.trailerName, drs: ld ? buildDrs(ld.input, ld.names, ld.carrier, "admin") : [] });
+      }
+    }
+    const pdf = await renderTripPackage({ linked, drs, ptd: bundle.ptd, driverName: bundle.driverName, truckName: bundle.truckName, trailerName: bundle.trailerName, items, generatedAt: new Date() });
     const size = pdf.byteLength;
     if (size > 30 * 1024 * 1024) return NextResponse.json({ error: "That package is too large to email." }, { status: 413 });
 
