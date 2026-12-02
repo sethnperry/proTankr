@@ -33,6 +33,8 @@ import {
   timesProblem,
   tripSnapshot,
   resequenceDelivery,
+  emptyWithStopsLeft,
+  closeEmptyOrder,
 } from "./tripFlow.ts";
 import type { TripPickupRow, TripRow } from "./types.ts";
 
@@ -574,4 +576,25 @@ test("finishing a delivery records the gallons per unit, and flagged equipment t
   assert.deepEqual([fueled.tank_number, fueled.kind, fueled.unlisted, fueled.gallons], ["Boat Lucky", "boat", true, 4000]);
   const skipped = lines.find((l) => l.status === "skipped")!;
   assert.deepEqual([skipped.tank_number, skipped.kind, skipped.gallons], ["Generator 2", "generator", null]);
+});
+
+test("truck empty with a stop still planned: ask to close, closing cancels the stop and completes the trip", () => {
+  const { s, newId, trip, snap, getTrip } = setup();
+  linkLoadToOpenTrip(s, { userId: ME, loadId: "L1", pickup: { terminalId: "term-1", rackId: null }, now: NOW, newId });
+  recordLoadCompleted(s, { userId: ME, loadId: "L1", readings: [reading(1, 4000), reading(2, 3000)], now: NOW, newId });
+  const [c1, c2] = snap().compLoads;
+  assert.equal(emptyWithStopsLeft(snap(), getTrip()), null, "product still aboard");
+  splitToNewDelivery(s, { userId: ME, tripId: trip.trip_id, compartmentLoadIds: [c2.compartment_load_id], to: { locationId: null, oneOffName: "Store 40", deliveryType: "drop" }, fromDeliveryId: snap().deliveries[0].delivery_id, now: NOW, newId });
+  // Everything was taken at the first stop (the second compartment too), so the second stop is moot.
+  finishDelivery(s, {
+    userId: ME, companyId: "co", trailerId: "trailer-1", delivery: snap().deliveries[0], times: defaultStepTimes(NOW, 0, null), delayReasonId: null, delayNote: null,
+    delivered: [{ compartment_load_id: c1.compartment_load_id, comp_number: 1, product_id: "d2", tank_number: null }, { compartment_load_id: c2.compartment_load_id, comp_number: 2, product_id: "d2", tank_number: null }],
+    tanks: [], consigneeName: null, consigneeSignature: null, signed: false, endMiles: null, now: NOW, newId,
+  });
+  const left = emptyWithStopsLeft(snap(), getTrip());
+  assert.equal(left?.length, 1);
+  closeEmptyOrder(s, { trip: getTrip(), userId: ME, endMiles: 1100, at: NOW.toISOString(), now: NOW, newId });
+  assert.equal(getTrip().status, "complete");
+  assert.equal(snap().deliveries.filter((d) => d.status === "cancelled").length, 1);
+  assert.equal(emptyWithStopsLeft(snap(), getTrip()), null);
 });

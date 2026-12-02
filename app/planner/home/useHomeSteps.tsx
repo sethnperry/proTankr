@@ -20,7 +20,7 @@
 // Arrived → Finish Delivery. The load itself is begun in the Planner, which
 // attaches it to this trip (useLoadWorkflow -> linkLoadToOpenTrip).
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { TripPickupRow } from "@/lib/trips/types";
 
@@ -42,7 +42,7 @@ import { airMiles, kindsOf, locationTitle, type LatLon } from "@/lib/trips/deliv
 
 import { sendDeliveryReceipt } from "@/lib/trips/sendDr";
 import { applyStartLoad, buildStartLoad, lastShipperCustomer, openTripForDriver, dispatchedForDriver, beginDispatched, truckBeginMiles, tripChildren, type StartLoadDelivery } from "@/lib/trips/tripLogic";
-import { undoBeginDelivery, activePickup, addPickup, arrivePickup, compartmentsForDelivery, closePickupNoLoad, cancelLoad, confirmLoaded, finishDelivery, onBoard, plannedDeliveries, rerouteDelivery, saveDeliveryProgress, splitToNewDelivery, type DeliveryDestination } from "@/lib/trips/tripFlow";
+import { emptyWithStopsLeft, closeEmptyOrder, undoBeginDelivery, activePickup, addPickup, arrivePickup, compartmentsForDelivery, closePickupNoLoad, cancelLoad, confirmLoaded, finishDelivery, onBoard, plannedDeliveries, rerouteDelivery, saveDeliveryProgress, splitToNewDelivery, type DeliveryDestination } from "@/lib/trips/tripFlow";
 import type { TripCompartmentLoadRow, TripDeliveryRow, TripRow } from "@/lib/trips/types";
 
 import { type CancelTripSubmit } from "../components/trip/CancelTripSheet";
@@ -366,6 +366,17 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     }
   };
 
+  // Truck empty with stops still planned: offer to close the order (dismissed per trip until the phone reloads).
+  const [emptyDismissed, setEmptyDismissed] = useState<string | null>(null);
+  const emptyStops = snap && openTrip && emptyDismissed !== openTrip.trip_id ? emptyWithStopsLeft(snap, openTrip) : null;
+  const closeEmptyNow = async () => {
+    if (!store || !userId || !openTrip) return;
+    const tripId = openTrip.trip_id;
+    closeEmptyOrder(store, { trip: openTrip, userId, endMiles: null, at: new Date().toISOString(), ...clock() });
+    endDelay();
+    setNotice({ text: children?.primaryOrder?.order_number ? `Order ${children.primaryOrder.order_number} · Closed, truck empty.` : "Order closed, truck empty.", tripId });
+    void syncNow();
+  };
   const onDeliveryProgress = (p: DeliveryProgress) => {
     if (!store || !finishDeliveryRow) return;
     saveDeliveryProgress(store, { delivery: finishDeliveryRow, ...p, newId });
@@ -493,5 +504,5 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     });
     return () => { alive = false; };
   }, [tripTrailerId]);
-  return { ...p, undoBeginDeliveryNow, askFuelFirst, onCancelSubmit, fuel, fuelOn, truckReading, truckReadingFailed, hookup, hookupKey, myHos, hosVsTrip, breakCountsRed, breakNote, fuelSetup, clock, loadedPickup, finishDeliveryRow, openDelivery, beginDelivery, finishFromDropSite, onLoadedSubmit, mergedHere, onFinishSubmit, onDeliveryProgress, productInfo, dropProducts, onPick, addAnotherPickup, tripTrailerId } as const;
+  return { ...p, undoBeginDeliveryNow, askFuelFirst, onCancelSubmit, fuel, fuelOn, truckReading, truckReadingFailed, hookup, hookupKey, myHos, hosVsTrip, breakCountsRed, breakNote, fuelSetup, clock, loadedPickup, finishDeliveryRow, openDelivery, beginDelivery, finishFromDropSite, onLoadedSubmit, mergedHere, onFinishSubmit, emptyStops, closeEmptyNow, setEmptyDismissed, onDeliveryProgress, productInfo, dropProducts, onPick, addAnotherPickup, tripTrailerId } as const;
 }

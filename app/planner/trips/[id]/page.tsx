@@ -32,6 +32,8 @@ import { DeadheadLayer } from "../DeadheadLayer";
 import { tripSegments, type Flags } from "@/lib/trips/deadhead";
 import { DispatchedPreview } from "./DispatchedPreview";
 import { DrSheet } from "@/app/planner/components/trip/DrSheet";
+import { PlannedVsActualCard } from "@/app/planner/components/trip/PlannedVsActualCard";
+import { plannedVsActual } from "@/lib/trips/plannedVsActual";
 import { TripPackageSheet } from "@/app/planner/components/trip/TripPackageSheet";
 import { useEmailTripPackage } from "@/lib/trips/useTripPackagePrefs";
 
@@ -300,6 +302,7 @@ export default function TripPtdPage() {
       )}
       {ptd && (
         <>
+          {data && <PlannedVsActualCard diffs={plannedVsActual(data.pickups, data.compLoads, (id) => (id ? (products.find((x) => x.product_id === id)?.display_name || products.find((x) => x.product_id === id)?.product_name || "Product") : "Product") as string)} />}
           <div style={{ overflowX: "auto" }}>
             <PtdDocument ptd={ptd} truckName={equip.truck} trailerName={equip.trailer} viewerId={userId} viewerSignature={signature.svg} />
           </div>

@@ -3,6 +3,7 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { EmptyOrderCard } from "../components/trip/EmptyOrderCard";
 import { isDieselLike } from "@/lib/trips/deliveryDetails";
 import { ConfirmDay } from "../components/shift/ConfirmDay";
 import { requestHosRefresh } from "@/lib/telematics/useMyHos";
@@ -342,6 +343,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     onCancelSubmit,
     onDeliveryProgress,
     onFinishSubmit,
+    emptyStops,
+    closeEmptyNow,
+    setEmptyDismissed,
     onLoadedSubmit,
     onNoLoadSubmit,
     onPick,
@@ -1041,6 +1045,10 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           </div>
           <div style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 6 }}>Start a load when you have an order.</div>
         </div>
+      )}
+
+      {emptyStops && openTrip && (
+        <EmptyOrderCard stops={emptyStops.map((d) => deliveryName(d))} onClose={closeEmptyNow} onKeep={() => setEmptyDismissed(openTrip.trip_id)} />
       )}
 
       {notice && (

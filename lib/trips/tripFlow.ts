@@ -1070,6 +1070,27 @@ export function cancelLoad(
   });
 }
 
+/** Nothing is aboard any more but stops are still planned: the order is probably done (a split delivery that was
+ * covered, a customer who took it all). Gives back the stops left to close, or null when the prompt doesn't apply. */
+export function emptyWithStopsLeft(snap: TripSnapshot, trip: TripRow | null): TripDeliveryRow[] | null {
+  if (!trip || !OPEN_STATUSES.has(trip.status)) return null;
+  const aboard = snap.compLoads.some((c) => c.disposition === "loaded");
+  const delivered = snap.compLoads.some((c) => c.disposition === "delivered");
+  if (aboard || !delivered) return null;
+  if (snap.deliveries.some((d) => d.arrived_at && !d.left_at && d.status === "planned")) return null; // mid-stop
+  const left = snap.deliveries.filter((d) => d.status === "planned");
+  return left.length ? left : null;
+}
+
+/** Close an order whose truck is empty: the unused stops are cancelled (kept on the record) and the trip completes. */
+export function closeEmptyOrder(store: TripStoreLike, args: { trip: TripRow; userId: string; endMiles: number | null; at: string } & Clock) {
+  for (const d of store.list("trip_deliveries", (x) => x.trip_id === args.trip.trip_id && x.status === "planned")) {
+    store.put("trip_deliveries", { delivery_id: d.delivery_id, status: "cancelled" });
+  }
+  store.put("trips", { trip_id: args.trip.trip_id, status: "complete", completed_at: args.at, end_miles: args.endMiles ?? args.trip.end_miles });
+  logEvent(store, args.newId, { trip_id: args.trip.trip_id, event_type: "order_closed_empty", occurred_at: args.at, actor_id: args.userId, payload: { reason: "truck_empty" } });
+}
+
 // Hide (or show again) a cancelled trip in the driver's own Trips list.
 // Managers still see it.
 export function setTripHidden(store: TripStoreLike, tripId: string, hidden: boolean) {
