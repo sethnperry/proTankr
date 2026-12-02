@@ -111,7 +111,7 @@ import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 import type { useHomeRacks } from "./useHomeRacks";
 
 export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
-  const { router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
+  const { trailerIdLive, router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
 
   // Arrival is never stamped automatically: a truck inside a stop's fence may be fueling or waiting on a delay.
   // The driver is asked (the card below, or the duty-log stop card) and answers.
@@ -224,6 +224,7 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
     if (!shift.current) void releaseEquipment(truckId, trailerId).then(() => { void equipment.fetchCombos?.(); void equipment.loadCurrentEquipment?.(); equipment.clearSelectedEquipment?.(); });
   };
   truckIdLive.current = truckId ?? null;
+  trailerIdLive.current = trailerId ?? null;
   const doResume = () => {
     if (!store || !userId || !parked) return;
     resumeTrip(store, { trip: parked, userId, truckId: truckIdLive.current, ...clock() });

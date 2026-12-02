@@ -104,7 +104,7 @@ import { type DispatchedItem } from "./DispatchedCard";
 import type { useHomeDelays } from "./useHomeDelays";
 
 export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
-  const { shift, askShiftStart, addingLoad, planEquip, setPlanEquip, setAddingLoad, children, compSizes, companyId, deliveryName, editing, emptyMoves, equipAsk, equipSawOpen, equipSwitching, equipment, location, locations, openTrip, parkStampRef, plannedNames, resumeAfterMove, resumeDraft, router, setBusy, setEquipAsk, setEquipSwitching, setError, setNotice, setPlannedNames, setSheetOpen, setVerifyActive, setVerifyTripId, sheetPresets, shell, snap, state, store, storedLocId, suppliers, syncNow, terminalName, trailerId, trips, truckId, userId, verifyActive, verifyBaseTerminal, verifyTripId } = p;
+  const { truckIdLive, trailerIdLive, shift, askShiftStart, addingLoad, planEquip, setPlanEquip, setAddingLoad, children, compSizes, companyId, deliveryName, editing, emptyMoves, equipAsk, equipSawOpen, equipSwitching, equipment, location, locations, openTrip, parkStampRef, plannedNames, resumeAfterMove, resumeDraft, router, setBusy, setEquipAsk, setEquipSwitching, setError, setNotice, setPlannedNames, setSheetOpen, setVerifyActive, setVerifyTripId, sheetPresets, shell, snap, state, store, storedLocId, suppliers, syncNow, terminalName, trailerId, trips, truckId, userId, verifyActive, verifyBaseTerminal, verifyTripId } = p;
 
   // ── Loads dispatch planned for this driver ───────────────────────────────
   const dispatchedList = useMemo(() => (userId ? dispatchedForDriver(trips, userId) : []), [trips, userId]);
@@ -235,6 +235,14 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     setVerifyActive(false);
     void syncNow();
   };
+  // A trip that began with no truck or trailer on it (the equipment was picked at the same moment) takes the equipment the
+  // driver holds, so the trip, its PTD and the trips list say what was actually pulled.
+  useEffect(() => {
+    if (!store || !openTrip || openTrip.truck_id || openTrip.trailer_id || !truckId) return;
+    store.put("trips", { trip_id: openTrip.trip_id, truck_id: truckId, trailer_id: trailerId ?? null });
+    void syncNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTrip?.trip_id, openTrip?.truck_id, openTrip?.trailer_id, truckId, trailerId]);
   // Every way of beginning a dispatched load starts the shift first when one isn't running (the big button already does,
   // through runGates): the Run button in the Trips chip and a tap from the Trips list used to skip it.
   const beginDispatchedGated = (tripId?: string) => {
@@ -246,7 +254,10 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     const trip = tripId ? dispatchedList.find((t) => t.trip_id === tripId) : dispatchedList[0];
     if (!store || !userId || !trip || openTrip) return;
     const miles = truckBeginMiles(trips, truckId);
-    beginDispatched(store, { trip, userId, truckId: truckId ?? null, trailerId: trailerId ?? null, beginMiles: miles, now: new Date(), newId });
+    // The equipment picker can open first and finish after this function was made: read the equipment held right now.
+    const liveTruck = truckIdLive.current ?? truckId ?? null;
+    const liveTrailer = trailerIdLive.current ?? trailerId ?? null;
+    beginDispatched(store, { trip, userId, truckId: liveTruck, trailerId: liveTrailer, beginMiles: truckBeginMiles(trips, liveTruck) ?? miles, now: new Date(), newId });
     // The supplier dispatch picked: kept on the trip and preset at the rack.
     const pk = tripChildren(store, trip.trip_id).pickup;
     const sup = pk?.supplier_id ? suppliers.find((x) => x.supplier_id === pk.supplier_id) : null;
