@@ -19,14 +19,15 @@ import { supabase } from "@/lib/supabase/client";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { PLACE_KINDS, kindsOf, placeKindLabel, locationPlace, locationTitle, type DeliveryLocation, type LocationTank, type PlaceKind } from "@/lib/trips/deliveryLocations";
 import { sameStore, similarLocations } from "@/lib/trips/refs";
-import type { DeliveryType } from "@/lib/trips/types";
+import type { DeliveryType, ReceptacleKind } from "@/lib/trips/types";
 import { linkBtn, numOrNull } from "./tripUi";
 import type { PinResult } from "./PinMap";
 
 const PinMap = dynamic(() => import("./PinMap"), { ssr: false });
 import { CAPS, Chip, FIELD, FIELD_SM, Field, HAIR, Label, MUTE, PANEL, Segmented, primary } from "./deliveryUi";
 
-type TankDraft = { tank_id: string | null; tank_number: string; product_id: string; capacity: string; hose: string };
+type TankDraft = { tank_id: string | null; tank_number: string; product_id: string; capacity: string; hose: string; kind: ReceptacleKind; label: string; needsFuel: boolean; requestNote: string };
+const KIND_OPTIONS: { value: ReceptacleKind; label: string }[] = [{ value: "tank", label: "Tank" }, { value: "generator", label: "Generator" }, { value: "boat", label: "Boat" }, { value: "equipment", label: "Equipment" }, { value: "trailer", label: "Trailer" }, { value: "other", label: "Other" }];
 type Draft = {
   location_id: string | null;
   name: string;
@@ -60,7 +61,7 @@ function toDraft(l: DeliveryLocation | null, tanks: LocationTank[], seedName: st
     tanks: tanks
       .filter((t) => t.location_id === l.location_id)
       .sort((a, b) => a.tank_number.localeCompare(b.tank_number, undefined, { numeric: true }))
-      .map((t) => ({ tank_id: t.tank_id, tank_number: t.tank_number, product_id: t.product_id ?? "", capacity: t.capacity_gallons == null ? "" : String(t.capacity_gallons), hose: t.hose_length_ft == null ? "" : String(t.hose_length_ft) })),
+      .map((t) => ({ tank_id: t.tank_id, tank_number: t.tank_number, product_id: t.product_id ?? "", capacity: t.capacity_gallons == null ? "" : String(t.capacity_gallons), hose: t.hose_length_ft == null ? "" : String(t.hose_length_ft), kind: (t.kind as ReceptacleKind | null) ?? "tank", label: t.label ?? "", needsFuel: !!t.needs_fuel, requestNote: t.request_note ?? "" })),
     removedTankIds: [],
   };
 }
@@ -270,15 +271,21 @@ export function LocationEditor({
       // A new place's notes go to the shared site note, so other carriers see them too.
       if (!draft.location_id && draft.notes.trim()) { try { await supabase.rpc("set_site_note", { p_location_id: locationId, p_note: draft.notes.trim() }); } catch { /* the place saved; the note can be added again */ } }
 
+      // What each receptacle is, and a request to fuel it (who asked and when are kept only while it is asked for).
+      const receptacleCols = (t: TankDraft) => ({
+        kind: t.kind, has_gauge: t.kind === "tank", has_capacity: t.kind === "tank", label: t.label.trim() || null,
+        needs_fuel: t.needsFuel, request_note: t.needsFuel ? t.requestNote.trim() || null : null,
+        ...(t.needsFuel ? { requested_via: "driver", requested_at: now } : { requested_via: null, requested_at: null }),
+      });
       // Tanks: existing ones by id, new ones by number, removed ones retired.
       const keep = draft.tanks.filter((t) => t.tank_number.trim());
       const kept = keep.filter((t) => t.tank_id).map((t) => ({
         tank_id: t.tank_id, location_id: locationId, tank_number: t.tank_number.trim(), product_id: t.product_id || null,
-        capacity_gallons: numOrNull(t.capacity), hose_length_ft: numOrNull(t.hose), is_active: true, client_updated_at: now,
+        capacity_gallons: numOrNull(t.capacity), hose_length_ft: numOrNull(t.hose), is_active: true, client_updated_at: now, ...receptacleCols(t),
       }));
       const added = keep.filter((t) => !t.tank_id).map((t) => ({
         location_id: locationId, tank_number: t.tank_number.trim(), product_id: t.product_id || null,
-        capacity_gallons: numOrNull(t.capacity), hose_length_ft: numOrNull(t.hose), is_active: true, client_updated_at: now,
+        capacity_gallons: numOrNull(t.capacity), hose_length_ft: numOrNull(t.hose), is_active: true, client_updated_at: now, ...receptacleCols(t),
       }));
       // Before the 2026-10-19 migration tanks have no hose_length_ft column.
       const upsertTanks = async (rows: Record<string, unknown>[], onConflict: string) => {
@@ -402,7 +409,7 @@ export function LocationEditor({
             placeholder="Gate code, where the fills are, anything to know before you get out…" style={{ ...FIELD, resize: "vertical", fontFamily: "inherit" }} />, { marginTop: 14 })}
       </div>
 
-      <Label right={<span className="dash-num" style={{ fontSize: 12, color: MUTE }}>{draft.tanks.length}</span>}>Tanks</Label>
+      <Label right={<span className="dash-num" style={{ fontSize: 12, color: MUTE }}>{draft.tanks.length}</span>}>Receptacles</Label>
       <div style={{ ...PANEL }}>
         {draft.tanks.length === 0 && <div style={{ fontSize: 14, color: MUTE, padding: 14 }}>None yet. Tanks are also remembered as you deliver.</div>}
         {draft.tanks.map((t, i) => (
@@ -414,11 +421,20 @@ export function LocationEditor({
             <button type="button" aria-label="Remove tank"
               onClick={() => setDraft((d) => ({ ...d, tanks: d.tanks.filter((_, j) => j !== i), removedTankIds: t.tank_id ? [...d.removedTankIds, t.tank_id] : d.removedTankIds }))}
               style={{ border: "none", background: "transparent", color: MUTE, fontSize: 18, cursor: "pointer" }}>×</button>
+            <div style={{ gridColumn: "1 / -1", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ width: 116 }}><CustomSelect value={t.kind} onChange={(v) => patchTank(i, { kind: v as ReceptacleKind })} options={KIND_OPTIONS} buttonStyle={FIELD_SM} /></div>
+              {t.kind !== "tank" && <input value={t.label} onChange={(e) => patchTank(i, { label: e.target.value })} placeholder="Name (hull, unit #)" style={{ ...FIELD_SM, flex: 1, minWidth: 120 }} />}
+              <button type="button" aria-pressed={t.needsFuel} onClick={() => patchTank(i, { needsFuel: !t.needsFuel })}
+                style={{ border: `1px solid ${t.needsFuel ? "#fbbf24" : HAIR}`, background: "transparent", color: t.needsFuel ? "#fbbf24" : MUTE, padding: "7px 10px", fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer" }}>
+                {t.needsFuel ? "Needs fuel" : "Mark needs fuel"}
+              </button>
+              {t.needsFuel && <input value={t.requestNote} onChange={(e) => patchTank(i, { requestNote: e.target.value })} placeholder="Note for the driver" style={{ ...FIELD_SM, flex: 1, minWidth: 140 }} />}
+            </div>
           </div>
         ))}
-        <button type="button" onClick={() => setDraft((d) => ({ ...d, tanks: [...d.tanks, { tank_id: null, tank_number: "", product_id: "", capacity: "", hose: "" }] }))}
+        <button type="button" onClick={() => setDraft((d) => ({ ...d, tanks: [...d.tanks, { tank_id: null, tank_number: "", product_id: "", capacity: "", hose: "", kind: "tank", label: "", needsFuel: false, requestNote: "" }] }))}
           style={{ width: "100%", padding: "12px 0", border: "none", borderTop: `1px solid ${HAIR}`, background: "#050505", color: "#fff", ...CAPS, letterSpacing: "0.1em", cursor: "pointer" }}>
-          + Tank
+          + Receptacle
         </button>
       </div>
 

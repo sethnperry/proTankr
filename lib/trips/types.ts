@@ -125,7 +125,30 @@ export type TripDeliveryRow = Synced & {
   consignee_signature: string | null;
   // Minutes over the drop estimate the driver said had no reason (20261033000000).
   unaccounted_delay_min?: number | null;
+  // Optional copy of the Delivery Receipt to the customer (20261209000000).
+  dr_copy_enabled?: boolean;
+  dr_copy_to?: string | null;
+  dr_copy_sent_at?: string | null;
 };
+
+// Gallons of one product, from one compartment contribution, into one receptacle, for one order, at one delivery.
+export type TripDeliveryLineRow = Synced & {
+  line_id: string;
+  delivery_id: string;
+  trip_id: string;
+  order_id: string | null;
+  compartment_load_id: string | null;
+  product_id: string | null;
+  gallons: number | null;
+  tank_id: string | null;
+  tank_number: string | null;
+  kind: ReceptacleKind | null;
+  label: string | null;
+  unlisted: boolean;
+  status: "fueled" | "skipped";
+  note: string | null;
+};
+export type ReceptacleKind = "tank" | "generator" | "boat" | "equipment" | "trailer" | "other";
 
 export type TripDeliveryTankRow = Synced & {
   delivery_tank_id: string;
@@ -137,7 +160,8 @@ export type TripDeliveryTankRow = Synced & {
   water_reading: number | null; // always inches
   // Before/after are tank-monitor gallons, or inches when the tank was stuck.
   // Optional: rows written before 20261012000000 have no value locally.
-  reading_unit?: "gallons" | "inches";
+  reading_unit?: "gallons" | "inches" | "none";
+  tank_id?: string | null;
   receipt_photo_path: string | null;
 };
 
@@ -375,6 +399,7 @@ export type TripTableRows = {
   trip_pickups: TripPickupRow;
   trip_deliveries: TripDeliveryRow;
   trip_delivery_tanks: TripDeliveryTankRow;
+  trip_delivery_lines: TripDeliveryLineRow;
   trip_compartment_loads: TripCompartmentLoadRow;
   trip_events: TripEventRow;
   shift_events: ShiftEventRow;
@@ -403,6 +428,7 @@ export const TABLE_KEYS: { [T in TripTable]: readonly (keyof TripTableRows[T] & 
   trip_pickups: ["pickup_id"],
   trip_deliveries: ["delivery_id"],
   trip_delivery_tanks: ["delivery_tank_id"],
+  trip_delivery_lines: ["line_id"],
   trip_compartment_loads: ["compartment_load_id"],
   trip_events: ["event_id"],
   shift_events: ["event_id"],
@@ -430,6 +456,7 @@ export const SYNC_ORDER: readonly TripTable[] = [
   "trip_pickups",
   "trip_deliveries",
   "trip_delivery_tanks",
+  "trip_delivery_lines",
   "trip_compartment_loads",
   "trip_events",
   "shift_events",

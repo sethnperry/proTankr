@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { DEFAULT_TRIP_SETTINGS, deliveryOffset, loadingOffset, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
 import { TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
+import { CarrierCard } from "./CarrierCard";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
 
@@ -241,6 +242,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
         {isAdmin && <button aria-busy={!!(busy)} type="button" onClick={saveSettings} disabled={busy} style={{ ...btn, width: "100%", opacity: busy ? 0.6 : 1 }}>{busy ? "Saving…" : "Save settings"}</button>}
       </div>
       {msg && <div style={{ color: msg.ok ? "#4ade80" : "#f87171", fontSize: 14, marginBottom: 12 }}>{msg.text}</div>}
+      <CarrierCard companyId={companyId} isAdmin={isAdmin} />
       <div style={card}>
         <div style={title}>Terminal issues (built in)</div>
         <div style={{ fontSize: 13, color: muted }}>

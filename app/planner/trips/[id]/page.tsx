@@ -22,6 +22,7 @@ import type {
   TripDeliveryTankRow,
   TripEventRow,
   TripDriverStintRow,
+  TripDeliveryLineRow,
   TripOrderRow,
   TripPickupRow,
   TripRow,
@@ -30,6 +31,7 @@ import { PrintPortal, PtdDocument } from "../PtdDocument";
 import { DeadheadLayer } from "../DeadheadLayer";
 import { tripSegments, type Flags } from "@/lib/trips/deadhead";
 import { DispatchedPreview } from "./DispatchedPreview";
+import { DrSheet } from "@/app/planner/components/trip/DrSheet";
 import { TripPackageSheet } from "@/app/planner/components/trip/TripPackageSheet";
 import { useEmailTripPackage } from "@/lib/trips/useTripPackagePrefs";
 
@@ -51,6 +53,7 @@ export default function TripPtdPage() {
 
   const [loading, setLoading] = useState(true);
   const [pkgOpen, setPkgOpen] = useState(false);
+  const [drOpen, setDrOpen] = useState(false);
   const emailPkg = useEmailTripPackage(userId);
   const [names, setNames] = useState<Record<string, string>>({});
   const [locNames, setLocNames] = useState<Record<string, string>>({});
@@ -68,7 +71,7 @@ export default function TripPtdPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [t, o, p, d, c, e, st] = await Promise.all([
+        const [t, o, p, d, c, e, st, ln] = await Promise.all([
           supabase.from("trips").select("*").eq("trip_id", tripId),
           supabase.from("trip_orders").select("*").eq("trip_id", tripId),
           supabase.from("trip_pickups").select("*").eq("trip_id", tripId),
@@ -76,6 +79,7 @@ export default function TripPtdPage() {
           supabase.from("trip_compartment_loads").select("*").eq("trip_id", tripId),
           supabase.from("trip_events").select("*").eq("trip_id", tripId),
           supabase.from("trip_driver_stints").select("*").eq("trip_id", tripId),
+          supabase.from("trip_delivery_lines").select("*").eq("trip_id", tripId),
         ]);
         if (cancelled) return;
         store.hydrate("trips", (t.data ?? []) as TripRow[]);
@@ -85,6 +89,7 @@ export default function TripPtdPage() {
         store.hydrate("trip_deliveries", deliveries);
         store.hydrate("trip_compartment_loads", (c.data ?? []) as TripCompartmentLoadRow[]);
         store.hydrate("trip_events", (e.data ?? []) as TripEventRow[]);
+        if (!ln.error) store.hydrate("trip_delivery_lines", (ln.data ?? []) as TripDeliveryLineRow[]);
         if (!st.error) store.hydrate("trip_driver_stints", (st.data ?? []) as TripDriverStintRow[]);
         const ids = deliveries.map((x) => x.delivery_id);
         if (ids.length) {
@@ -117,6 +122,7 @@ export default function TripPtdPage() {
       tanks: store.list("trip_delivery_tanks", (t) => deliveryIds.has(t.delivery_id)),
       events: store.list("trip_events", (e) => e.trip_id === tripId),
       stints: store.list("trip_driver_stints", (x) => x.trip_id === tripId),
+      lines: store.list("trip_delivery_lines", (x) => x.trip_id === tripId),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, tripId, state]);
@@ -277,10 +283,14 @@ export default function TripPtdPage() {
         <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/planner/trips"))} style={back}>‹ Back</button>
         {ptd && (
           <div style={{ display: "flex", gap: 8 }}>
-            {data?.trip.status === "complete" && <button type="button" onClick={() => setPkgOpen(true)} style={{ ...btn, background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.3)" }}>Email package</button>}
+            {data?.trip.status === "complete" && <button type="button" onClick={() => setPkgOpen(true)} style={{ ...btn, background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.3)" }}>Email Order Packet</button>}
+            {data && data.deliveries.some((d) => d.status === "complete") && <button type="button" onClick={() => setDrOpen(true)} style={{ ...btn, background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.3)" }}>Delivery receipts</button>}
             <button type="button" onClick={() => window.print()} style={btn}>Print / Save PDF</button>
           </div>
         )}
+        {data && <DrSheet open={drOpen} onClose={() => setDrOpen(false)} tripId={tripId} companyId={data.trip.company_id} input={{ trip: data.trip, orders: data.orders, deliveries: data.deliveries, compLoads: data.compLoads, lines: data.lines, events: data.events }}
+          names={{ product: (id) => (id ? (products.find((x) => x.product_id === id)?.display_name || products.find((x) => x.product_id === id)?.product_name || "Product") : "Product") as string, delivery: (d) => (d.location_id && locNames[d.location_id]) || d.one_off_name || "Delivery", driver: (id) => (id && names[id]) || "Driver" }}
+          staff={isAdmin} />}
         <TripPackageSheet open={pkgOpen} tripId={pkgOpen ? tripId : null} orderNumber={ptd?.orderNumbers[0] ?? null} myEmail={shell.authEmail || null} autoOn={emailPkg.on} onClose={() => setPkgOpen(false)} />
       </div>
       {!ptd && (

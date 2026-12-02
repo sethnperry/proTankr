@@ -7,6 +7,7 @@
 // Pure, like tripLogic.ts: everything goes through a store-like object, so it
 // runs under node's test runner.
 
+import { buildDeliveryLines, matchLineIds, type LineSource } from "./deliveryLines.ts";
 import { calculateNetGallons, type NetMethod } from "./netGallons.ts";
 import { OPEN_STATUSES, type TripStoreLike } from "./tripLogic.ts";
 import type {
@@ -616,6 +617,10 @@ export function finishDelivery(
     details?: DeliveryDetails;
     // Part of a compartment dropped here; the rest stays aboard (they are also in `retained`).
     partials?: PartialDrop[];
+    /** What kind of receptacle a tank number is at this site (tank, generator, boat...), for the delivery lines. */
+    receptacleOf?: LineSource["kindOf"];
+    /** The driver's choice to email the customer a Delivery Receipt (default off). */
+    drCopy?: { on: boolean; to: string };
   } & Clock,
 ): { tripComplete: boolean; leftAboard: number[] } {
   const d = args.delivery;
@@ -630,6 +635,7 @@ export function finishDelivery(
     delay_note: args.delayNote,
     unaccounted_delay_min: args.unaccountedMin ?? null,
     delivering_driver_id: args.userId,
+    ...(args.drCopy ? { dr_copy_enabled: args.drCopy.on, dr_copy_to: args.drCopy.on ? args.drCopy.to : null } : {}),
     driver_signed_at: args.signed ? at : null,
     consignee_name: args.consigneeName,
     consignee_signature: args.consigneeSignature,
@@ -664,6 +670,23 @@ export function finishDelivery(
       last_product_id: c.product_id,
       compartment_load_id: c.compartment_load_id,
     });
+  }
+
+  // The gallons per receptacle, one line each, for the Delivery Receipt. Written alongside the existing rows (never instead).
+  {
+    const rowOf = (id: string) => store.list("trip_compartment_loads", (c) => c.compartment_load_id === id)[0];
+    const sources: LineSource[] = [];
+    for (const c of args.delivered) {
+      const row = rowOf(c.compartment_load_id);
+      if (!row) continue;
+      const sp = (args.details?.splits ?? []).filter((x) => x.comp === c.comp_number);
+      const part = (args.partials ?? []).find((x) => x.compartment_load_id === c.compartment_load_id);
+      sources.push({ compartment: row, splits: sp.length > 1 ? sp.map((x) => ({ tank: x.tank, gallons: x.gallons })) : undefined, partialGallons: part ? part.gallons : null, kindOf: args.receptacleOf });
+    }
+    const oldLines = store.list("trip_delivery_lines", (l) => l.delivery_id === d.delivery_id);
+    for (const { id, line } of matchLineIds(oldLines, buildDeliveryLines(sources), args.newId)) {
+      store.put("trip_delivery_lines", { line_id: id, delivery_id: d.delivery_id, trip_id: d.trip_id, ...line });
+    }
   }
 
   for (const b of args.bioBlends ?? []) {

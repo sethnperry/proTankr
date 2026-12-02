@@ -200,7 +200,8 @@ export function useDeliveryLocationList(companyId: string | null, userId: string
         const tq = (c: string) => supabase.from("delivery_location_tanks")
           .select(c).in("location_id", ids.slice(i, i + 200)).eq("is_active", true);
         const base = "tank_id,location_id,tank_number,product_id,capacity_gallons,is_active";
-        let t = await tq(`${base},hose_length_ft,sort_order`);
+        let t = await tq(`${base},hose_length_ft,sort_order,kind,has_gauge,has_capacity,label,needs_fuel,request_note,requested_qty_gallons`);
+        if (t.error) t = await tq(`${base},hose_length_ft,sort_order`);
         if (t.error) t = await tq(`${base},hose_length_ft`);
         if (t.error) t = await tq(base);
         tankRows = tankRows.concat(((t.data ?? []) as unknown as LocationTank[]).map((x) => ({

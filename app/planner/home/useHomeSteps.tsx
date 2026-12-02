@@ -40,6 +40,7 @@ import { newId } from "@/lib/trips/tripStore";
 import { rememberTanks } from "@/lib/trips/useTripData";
 import { airMiles, kindsOf, locationTitle, type LatLon } from "@/lib/trips/deliveryLocations";
 
+import { sendDeliveryReceipt } from "@/lib/trips/sendDr";
 import { applyStartLoad, buildStartLoad, lastShipperCustomer, openTripForDriver, dispatchedForDriver, beginDispatched, truckBeginMiles, tripChildren, type StartLoadDelivery } from "@/lib/trips/tripLogic";
 import { undoBeginDelivery, activePickup, addPickup, arrivePickup, compartmentsForDelivery, closePickupNoLoad, cancelLoad, confirmLoaded, finishDelivery, onBoard, plannedDeliveries, rerouteDelivery, saveDeliveryProgress, splitToNewDelivery, type DeliveryDestination } from "@/lib/trips/tripFlow";
 import type { TripCompartmentLoadRow, TripDeliveryRow, TripRow } from "@/lib/trips/types";
@@ -305,8 +306,16 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     const tripId = openTrip.trip_id;
     const { tripComplete, leftAboard } = finishDelivery(store, {
       userId, companyId, trailerId, delivery: finishDeliveryRow, ...v, ...clock(),
+      // What each tank number is at this site (tank, generator, boat...), for the delivery lines and the receipt.
+      receptacleOf: (n) => {
+        const t = locList.tanks.find((x) => x.location_id === finishDeliveryRow.location_id && x.tank_number === n);
+        return t ? { kind: t.kind ?? "tank", label: t.label ?? null, tankId: t.tank_id, unlisted: false } : { kind: "tank", label: null, tankId: null, unlisted: true };
+      },
     });
     clearDeliveryDraft(finishDeliveryRow.delivery_id);
+    // The customer's copy of the Delivery Receipt, if the driver asked for one. The server reads the finished delivery, so sync first.
+    const drTo = v.drCopy?.on ? v.drCopy.to : null;
+    const drDeliveryId = finishDeliveryRow.delivery_id;
     endDelay();
     setFinishOpen(false);
     // Product left aboard: a big alert on this trailer for whoever takes it. A finished trip clears any old one.
@@ -315,6 +324,7 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     } else if (trailerId && tripComplete) {
       void clearTrailerAlerts(trailerId, userId).then(() => reloadTrailerAlerts());
     }
+    if (drTo) void (async () => { try { await syncNow(); } catch { /* the send below says if it couldn't */ } const r = await sendDeliveryReceipt(tripId, drDeliveryId, drTo); if (!r.ok) setNotice({ text: `Delivery receipt not sent: ${r.error}`, tripId: null }); })();
     const orderNo = children?.primaryOrder?.order_number;
     // The email choices are made in Details; at the close the package goes out without another screen.
     if (tripComplete) {

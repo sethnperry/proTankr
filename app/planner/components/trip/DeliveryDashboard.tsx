@@ -112,6 +112,8 @@ export type FinishDeliverySubmit = {
   consigneeSignature: string | null;
   signed: boolean;
   endMiles: number | null;
+  /** Optional copy of the Delivery Receipt to the customer. Off unless the driver turns it on. */
+  drCopy?: { on: boolean; to: string };
   bioBlends: { compartment_load_id: string; bio_blend: string | null; bio_gallons?: number | null }[];
   details: DeliveryDetails;
 };
@@ -342,6 +344,8 @@ export function DeliveryDashboard({
   const [pkgExtra, setPkgExtra] = useState("");
   useEffect(() => { try { setPkgExtra(localStorage.getItem(EXTRA_KEY) ?? ""); } catch { /* storage blocked */ } }, []);
   const pkgExtraCount = pkgExtra.split(/[\s,;]+/).filter(Boolean).length;
+  const [drOn, setDrOn] = useState(!!delivery.dr_copy_enabled);
+  const [drTo, setDrTo] = useState(delivery.dr_copy_to ?? "");
   const siteNote = useSiteNote("location", delivery.location_id ?? null);
   const [pickFor, setPickFor] = useState<string | null>(null); // compartment_load_id
   // Part of a compartment dropped here, the rest kept aboard (wet hose or a partial drop).
@@ -440,7 +444,8 @@ export function DeliveryDashboard({
     setReadings(r);
     setWater(d?.water ?? w);
     setWaterTanks(d?.waterTanks ?? Object.keys(w));
-    setUnit(savedTanks.find((t) => t.reading_unit)?.reading_unit ?? d?.unit ?? "gallons");
+    const savedUnit = savedTanks.find((t) => t.reading_unit && t.reading_unit !== "none")?.reading_unit as ReadingUnit | undefined;
+    setUnit(savedUnit ?? d?.unit ?? "gallons");
     const extra = d?.extraTanks ?? [];
     for (const t of savedTanks) {
       if (!extra.some((x) => x.tank_number === t.tank_number)) extra.push({ tank_number: t.tank_number, product_id: t.product_id });
@@ -958,6 +963,7 @@ export function DeliveryDashboard({
       consigneeSignature: consigneeSig,
       signed: !!signature || signedMine,
       endMiles: miles,
+      drCopy: { on: drOn && /^\S+@\S+\.\S+$/.test(drTo.trim()), to: drTo.trim() },
       bioBlends: delivered.filter((c) => bio[c.compartment_load_id] != null)
         .map((c) => ({ compartment_load_id: c.compartment_load_id, bio_blend: null, bio_gallons: parseBio(bio[c.compartment_load_id]) })),
       details: {
@@ -1344,10 +1350,17 @@ export function DeliveryDashboard({
                 style={{ ...fieldInput, marginTop: 8, resize: "vertical", fontFamily: "inherit" }} />
             </Section>
 
+            <Section title="Delivery receipt copy" summary={drOn ? (drTo.trim() || "Add an address") : "Not sent unless you choose"} summaryColor={drOn && !/^\S+@\S+\.\S+$/.test(drTo.trim()) ? "#fbbf24" : undefined}
+              open={section === "dr"} onToggle={() => toggle("dr")}>
+              <div style={{ fontSize: 13, color: muted, marginBottom: 8 }}>Email the customer a receipt for this delivery: gallons into each tank or unit, times, and any delays at their site. It never shows load details like BOL numbers or suppliers.</div>
+              <button type="button" aria-pressed={drOn} onClick={() => setDrOn(!drOn)} style={{ ...pill(drOn), width: "100%", padding: "12px 0", fontSize: 14, marginBottom: 10 }}>{drOn ? "Send a copy to the customer ✓" : "Send a copy to the customer"}</button>
+              {drOn && <input value={drTo} onChange={(e) => setDrTo(e.target.value)} placeholder="customer@company.com" inputMode="email" autoCapitalize="none" style={fieldInput} />}
+            </Section>
+
             {isLast && (
-              <Section title="Email trip package" summary={[emailPkg.on ? "Copy to me" : null, pkgExtraCount ? `${pkgExtraCount} other${pkgExtraCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" + ") || "Not sent unless you choose"}
+              <Section title="Email Order Packet" summary={[emailPkg.on ? "Copy to me" : null, pkgExtraCount ? `${pkgExtraCount} other${pkgExtraCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" + ") || "Not sent unless you choose"}
                 open={section === "email"} onToggle={() => toggle("email")}>
-                <div style={{ fontSize: 13, color: muted, marginBottom: 8 }}>When the order closes you get one PDF: cover, PTD, BOLs, then receipts and tickets.</div>
+                <div style={{ fontSize: 13, color: muted, marginBottom: 8 }}>When the order closes you get one PDF: cover, PTD, every Delivery Receipt, BOLs, then receipts and tickets.</div>
                 <button type="button" onClick={() => void emailPkg.setOn(!emailPkg.on)} disabled={emailPkg.on == null}
                   style={{ ...pill(!!emailPkg.on), width: "100%", padding: "12px 0", fontSize: 14, marginBottom: 10 }}>
                   {emailPkg.on ? "Automatic copy to me is ON ✓" : "Send me an automatic copy"}
@@ -1356,7 +1369,7 @@ export function DeliveryDashboard({
                 <input value={pkgExtra} onChange={(e) => setPkgExtra(e.target.value)} placeholder="dispatch@company.com, billing@company.com" inputMode="email" autoCapitalize="none"
                   onBlur={() => { try { localStorage.setItem(EXTRA_KEY, pkgExtra.split(/[\s,;]+/).filter(Boolean).slice(0, 3).join(", ")); } catch { /* storage blocked */ } }}
                   style={fieldInput} />
-                <div style={{ fontSize: 12, color: muted, marginTop: 6 }}>These addresses get the package when the order closes.</div>
+                <div style={{ fontSize: 12, color: muted, marginTop: 6 }}>These addresses get the Order Packet when the order closes. Only your company's approved addresses are accepted.</div>
               </Section>
             )}
 

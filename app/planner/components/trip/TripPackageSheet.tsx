@@ -1,7 +1,7 @@
 "use client";
 // app/planner/components/trip/TripPackageSheet.tsx
 //
-// The last step when a trip closes: email the trip package (cover, PTD, BOLs, receipts). It says plainly whether the
+// The last step when a trip closes: email the Order Packet (cover, PTD, every Delivery Receipt, BOLs, receipts). It says plainly whether the
 // driver's automatic copy is on, so they don't send themselves a second email: with it on, their own copy is already
 // on its way and this sheet only sends to other people.
 
@@ -50,9 +50,9 @@ export function TripPackageSheet({ open, tripId, orderNumber, myEmail, autoOn, o
   };
 
   return (
-    <FullscreenModal open={open} title="Trip package" onClose={onClose} footer={null}>
+    <FullscreenModal open={open} title="Order Packet" onClose={onClose} footer={null}>
       <div style={{ fontSize: 16, fontWeight: 800 }}>{orderNumber ? `Order ${orderNumber} is done.` : "Trip done."}</div>
-      <div style={{ fontSize: 14, color: MUTE, marginTop: 6 }}>One PDF: cover with everything you collected, the PTD, BOLs, then receipts and tickets.</div>
+      <div style={{ fontSize: 14, color: MUTE, marginTop: 6 }}>One PDF: cover with everything you collected, the PTD, every Delivery Receipt, BOLs, then receipts and tickets.</div>
 
       <div style={{ marginTop: 16, padding: 12, border: `1px solid ${autoOn ? "rgba(74,222,128,0.5)" : HAIR}`, background: "#0f0f10" }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: autoOn ? "#4ade80" : "rgba(255,255,255,0.8)" }}>
@@ -74,7 +74,7 @@ export function TripPackageSheet({ open, tripId, orderNumber, myEmail, autoOn, o
         <button type="button" style={btn(true)} disabled={busy} aria-busy={busy} onClick={() => void send(true)}>{busy ? "Sending…" : `Email to me (${myEmail})`}</button>
       )}
 
-      <div style={{ marginTop: 18, fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: MUTE }}>{autoOn ? "Send to someone else" : "Also send to"} (up to 3)</div>
+      <div style={{ marginTop: 18, fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: MUTE }}>{autoOn ? "Send to someone else" : "Also send to"} (up to 3, your company's approved addresses only)</div>
       <input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="dispatch@company.com, billing@company.com" inputMode="email" autoCapitalize="none"
         style={{ width: "100%", boxSizing: "border-box", marginTop: 6, background: "#0a0a0b", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 16, padding: "12px", borderRadius: 0 }} />
       <button type="button" style={btn(false)} disabled={busy || typed.length === 0} aria-busy={busy} onClick={() => void send(false)}>{busy ? "Sending…" : autoOn ? "Send to them" : "Send to these"}</button>

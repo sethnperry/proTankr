@@ -188,7 +188,7 @@ export default function SettingsModal({ open, onClose, companyId, myRole, authUs
               <SettingsRow label="Keep screen on" sub={!awake.supported ? "This device or browser doesn't allow it" : awake.on ? (awake.held ? "On while the app is open. Pressing the power button still puts it to sleep." : "On, but your device is not allowing it right now (battery saver?)") : "Off: the screen sleeps on its usual timer"}
                 right={<span style={{ fontSize: 13, fontWeight: 800, color: awake.on && awake.supported ? "#4ade80" : "rgba(255,255,255,0.45)" }}>{awake.on && awake.supported ? "On" : "Off"}</span>}
                 onClick={() => { if (awake.supported) writeKeepAwake(!awake.on); }} />
-              <SettingsRow label="Email me my trip package" sub="When a trip finishes: PTD, BOLs and receipts in one PDF, sent to your email"
+              <SettingsRow label="Email me my Order Packet" sub="When a trip finishes: PTD, Delivery Receipts, BOLs and receipts in one PDF, sent to your email"
                 right={<span style={{ fontSize: 13, fontWeight: 800, color: emailPkg.on ? "#4ade80" : "rgba(255,255,255,0.45)" }}>{emailPkg.on == null ? "…" : emailPkg.on ? "On" : "Off"}</span>}
                 onClick={() => { if (emailPkg.on != null) void emailPkg.setOn(!emailPkg.on); }} />
               <SettingsRow

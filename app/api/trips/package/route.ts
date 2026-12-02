@@ -1,6 +1,6 @@
 // app/api/trips/package/route.ts
 //
-// Emails a trip package (cover, PTD, BOLs, receipts) as one PDF. Who may ask: the trip's driver, or company staff.
+// Emails an Order Packet (cover, PTD, BOLs, receipts) as one PDF. Who may ask: the trip's driver, or company staff.
 // "auto" goes only to the driver's own address, once per trip, and only when their profile toggle is on.
 // "manual" goes to up to three addresses the sender types (their own included), with a daily limit.
 
@@ -10,6 +10,8 @@ import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { loadPackageItems, loadPtdBundle } from "@/lib/trips/packageServer";
 import { renderTripPackage } from "@/lib/trips/tripPackage";
 import { ptdCode } from "@/lib/trips/code39";
+import { loadDrBundle, packetRecipientAllowed } from "@/lib/trips/drServer";
+import { buildDrs } from "@/lib/trips/dr";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -50,6 +52,11 @@ export async function POST(req: NextRequest) {
     } else {
       const wanted = [...new Set((body.to ?? []).map((x) => String(x).trim().toLowerCase()).filter((x) => /^\S+@\S+\.\S+$/.test(x)))].slice(0, 3);
       if (!wanted.length) return NextResponse.json({ error: "Enter at least one email address." }, { status: 400 });
+      // The Order Packet is internal: only the sender's own address and the company's approved addresses or domains.
+      const { data: cp } = await admin.from("company_carrier_profile").select("packet_recipients").eq("company_id", trip.company_id).maybeSingle();
+      const allow = ((cp as { packet_recipients?: string[] } | null)?.packet_recipients) ?? [];
+      const refused = wanted.filter((x) => !packetRecipientAllowed(x, allow, me.email ?? null));
+      if (refused.length) return NextResponse.json({ error: `The Order Packet can only go to your own address or addresses your company has approved. Not allowed: ${refused.join(", ")}. A customer's delivery receipt is sent from the delivery screen instead.` }, { status: 403 });
       const since = new Date(Date.now() - 86400_000).toISOString();
       const { count } = await admin.from("trip_package_log").select("log_id", { count: "exact", head: true }).eq("user_id", me.id).eq("mode", "manual").gte("sent_at", since);
       if ((count ?? 0) >= MAX_MANUAL_PER_DAY) return NextResponse.json({ error: "Daily limit reached. Try again tomorrow." }, { status: 429 });
@@ -59,20 +66,22 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "Email isn't set up." }, { status: 500 });
     const items = await loadPackageItems(admin, trip, bundle.bols);
-    const pdf = await renderTripPackage({ ptd: bundle.ptd, driverName: bundle.driverName, truckName: bundle.truckName, trailerName: bundle.trailerName, items, generatedAt: new Date() });
+    const drBundle = await loadDrBundle(admin, tripId);
+    const drs = drBundle ? buildDrs(drBundle.input, drBundle.names, drBundle.carrier, "admin") : [];
+    const pdf = await renderTripPackage({ drs, ptd: bundle.ptd, driverName: bundle.driverName, truckName: bundle.truckName, trailerName: bundle.trailerName, items, generatedAt: new Date() });
     const size = pdf.byteLength;
     if (size > 30 * 1024 * 1024) return NextResponse.json({ error: "That package is too large to email." }, { status: 413 });
 
     const order = bundle.ptd.orderNumbers[0] ?? ptdCode(tripId);
     const from = process.env.INVITE_FROM_EMAIL ?? "noreply@protankr.com";
-    const text = `Trip package for order ${order}${bundle.driverName ? `, driver ${bundle.driverName}` : ""}. The cover lists everything collected; the PTD, BOLs and receipts follow.`;
+    const text = `Order Packet for order ${order}${bundle.driverName ? `, driver ${bundle.driverName}` : ""}. The cover lists everything collected; the PTD, BOLs and receipts follow.`;
     for (const addr of to) {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          from: `ProTankr <${from}>`, to: [addr], subject: `Trip package - Order ${order}`, text,
+          from: `ProTankr <${from}>`, to: [addr], subject: `Order Packet - Order ${order}`, text,
           html: `<p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111111">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`,
-          attachments: [{ filename: `Trip-${String(order).replace(/[^A-Za-z0-9._-]+/g, "-")}.pdf`, content: Buffer.from(pdf).toString("base64") }],
+          attachments: [{ filename: `OrderPacket-${String(order).replace(/[^A-Za-z0-9._-]+/g, "-")}.pdf`, content: Buffer.from(pdf).toString("base64") }],
         }),
       });
       if (!res.ok) return NextResponse.json({ error: `Couldn't send the email (${res.status}).` }, { status: 502 });

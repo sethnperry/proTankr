@@ -4,6 +4,7 @@
 // photo can still be read), then the PTD, then the BOL and anything else captured (fuel and maintenance receipts,
 // tickets), several small receipts to a page as backup. Pure given its inputs (the images arrive as bytes).
 
+import type { Dr } from "./dr.ts";
 import { PdfDoc, M, W, H, MUTE, LINE, AMBER } from "../pdf/doc.ts";
 import { drawPtd } from "./ptdPdf.ts";
 import type { buildPtd } from "./ptd.ts";
@@ -27,6 +28,8 @@ export type PackageInput = {
   truckName: string | null;
   trailerName: string | null;
   items: PackageItem[];
+  /** Admin copies of every Delivery Receipt on the order; each is drawn on its own page after the PTD. */
+  drs?: Dr[];
   tz?: string;
   generatedAt: Date;
 };
@@ -37,13 +40,14 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
   const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: tz, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 
   // 1. Cover.
-  d.title("Trip package", `Order ${inp.ptd.orderNumbers.join(", ") || "-"}`);
+  d.title("Order Packet", `Order ${inp.ptd.orderNumbers.join(", ") || "-"}`);
   d.kv("Driver:", inp.driverName ?? "-");
   d.kv("Equipment:", `Truck ${inp.truckName ?? "-"}  Trailer ${inp.trailerName ?? "-"}`);
   d.kv("Trip:", `${stamp(inp.ptd.startedAt)} to ${stamp(inp.ptd.completedAt)}`);
   d.kv("Sent:", stamp(inp.generatedAt.toISOString()));
   d.heading("What is in this package");
   d.para("1. Product Transfer Document (PTD)", 10);
+  if (inp.drs?.length) d.para(`${inp.drs.length} Delivery Receipt${inp.drs.length === 1 ? "" : "s"} follow the PTD.`, 10);
   inp.items.forEach((it, i) => d.para(`${i + 2}. ${it.kind}${it.at ? `  ${stamp(it.at)}` : ""}`, 10));
   d.heading("What was collected, line by line");
   d.para("Read from the trip's own records, so a blurry photo can still be checked.", 8.5, d.ital, MUTE);
@@ -58,6 +62,28 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
   // 2. The PTD.
   d.newPage();
   drawPtd(d, inp.ptd, { truckName: inp.truckName, trailerName: inp.trailerName, driverName: inp.driverName, tz });
+
+  // 2b. The Delivery Receipts (admin copies: each line says which BOL it came from).
+  for (const dr of inp.drs ?? []) {
+    d.newPage();
+    d.title("Delivery Receipt", `Order ${dr.orderNumber ?? "-"} · ${dr.site}`);
+    const t = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: tz, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "-");
+    d.kv("Customer:", dr.customer ?? "-");
+    d.kv("Driver:", dr.driver ?? "-");
+    d.kv("Arrived / began / finished:", `${t(dr.arrivedAt)} / ${t(dr.beganAt)} / ${t(dr.finishedAt)}`);
+    for (const x of dr.delaysEnRoute) d.para(`Delay on the way: ${x.label}${x.minutes ? ` (${x.minutes} min)` : ""}`, 9);
+    for (const x of dr.delaysAtSite) d.para(`Delay after arrival: ${x.label}${x.minutes ? ` (${x.minutes} min)` : ""}`, 9);
+    for (const p of dr.products) {
+      d.heading(`${p.name}  ${p.total.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal${p.api != null ? `  API ${p.api}${p.apiNote ? ` (${p.apiNote})` : ""}` : ""}${p.temp != null ? `  ${p.temp}F` : ""}`);
+      for (const l of p.lines) d.para(`${l.label}: ${l.gallons == null ? "-" : l.gallons.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal${l.bol ? `   BOL ${l.bol}${l.supplier ? `, ${l.supplier}` : ""}` : ""}`, 9.5);
+    }
+    if (dr.bio.length) d.para(`Blended: ${dr.bio.join(", ")}`, 9);
+    if (dr.additives.length) d.para(`Additives: ${dr.additives.join(", ")}`, 9);
+    if (dr.issues.length) d.para(`Notes: ${dr.issues.join("; ")}`, 9);
+    if (dr.unaccountedMin) d.para(`Unaccounted time: ${dr.unaccountedMin} min`, 9, d.reg, AMBER);
+    d.para("Gallons are gross gallons (meter), not temperature corrected.", 8.5, d.ital, MUTE);
+    if (dr.consigneeName) d.kv("Received by:", `${dr.consigneeName}${dr.consigneeSigned ? " (signed)" : ""}`);
+  }
 
   // 3. Documents (BOLs) one to a page; receipts and tickets as tiles, up to four to a page.
   const draw = async (bytes: Uint8Array, x: number, y: number, w: number, h: number) => {
@@ -91,6 +117,6 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
       await draw(im.bytes!, x + 3, y + 3, cellW - 6, cellH - 18);
     }
   }
-  d.footer("ProTankr trip package");
+  d.footer("ProTankr Order Packet");
   return d.save();
 }

@@ -51,6 +51,8 @@ export type DeliveryLocation = {
   starred: boolean;
 };
 
+import type { ReceptacleKind } from "./types.ts";
+
 export type LocationTank = {
   tank_id: string;
   location_id: string;
@@ -60,6 +62,14 @@ export type LocationTank = {
   hose_length_ft?: number | null;
   sort_order?: number | null;
   is_active: boolean;
+  /** What it is: a tank, a generator, a boat... (20261209000000). Absent on older rows, which are tanks. */
+  kind?: ReceptacleKind | null;
+  has_gauge?: boolean | null;
+  has_capacity?: boolean | null;
+  label?: string | null;
+  needs_fuel?: boolean | null;
+  request_note?: string | null;
+  requested_qty_gallons?: number | null;
 };
 
 export type LatLon = { lat: number; lon: number };
