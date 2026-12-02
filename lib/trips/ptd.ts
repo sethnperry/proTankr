@@ -19,6 +19,7 @@ function noLoadText(reason: string | null | undefined, note: string | null | und
 }
 import { cancelReasonLabel } from "./cancelReasons.ts";
 import { tripMiles, truckChanges } from "./truckChange.ts";
+import { transferRecords } from "./transfer.ts";
 import { trailerRecords, type TrailerRecord } from "./trailerEvents.ts";
 import { additiveLabel, deliveryDetailsFor, issueLabel } from "./deliveryDetails.ts";
 import type {
@@ -275,6 +276,7 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
     truckChanges: changes,
     parks: parkRecords(input.events).map((p) => ({ ...p, parkedByName: p.parkedBy ? names.driver(p.parkedBy) : null, resumedByName: p.resumedBy ? names.driver(p.resumedBy) : null })),
     trailerEvents: trailerRecords(input.events),
+    transfers: transferRecords(input.events),
     cancellation: trip.status === "cancelled"
       ? {
           at: trip.cancelled_at ?? null,

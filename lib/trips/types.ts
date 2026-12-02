@@ -11,7 +11,7 @@
 export type TripStatus = "dispatched" | "draft" | "loading" | "in_transit" | "delivering" | "parked" | "complete" | "cancelled";
 export type ParkFor = "slip_seat" | "layover";
 export type DeliveryType = "drop" | "pump_off";
-export type PickupType = "terminal" | "railcar" | "transload" | "other";
+export type PickupType = "terminal" | "railcar" | "transload" | "other" | "transfer";
 export type CompartmentDisposition = "loaded" | "delivered" | "retained" | "cancelled";
 export type ReadinessStatus = "cleaned_and_purged" | "preloaded" | "residue" | "retained";
 
@@ -55,6 +55,8 @@ export type TripRow = Synced & {
   cancelled_by?: string | null;
   cancel_returned_to?: string | null;
   driver_hidden?: boolean;
+  /** Trips joined by a pumped transfer share this (20261210000000); the same order number may be live on both. */
+  transfer_group_id?: string | null;
   // Dispatched by a dispatcher (20261020000000); the driver begins it.
   dispatched_by?: string | null;
   planned_start_at?: string | null;
@@ -96,6 +98,8 @@ export type TripPickupRow = Synced & {
   no_load_reason?: string | null; // a TerminalIssueCode, or "other"
   no_load_note?: string | null;
   delay_code?: string | null; // a TerminalIssueCode picked as the delay reason
+  /** A pumped transfer in (pickup_type 'transfer'): ties this pickup to the sending delivery line. */
+  transfer_id?: string | null;
   // A second pickup on a partly loaded trailer (20261014000000): the empty
   // compartments it fills and with what. Null = an ordinary pickup.
   planned_comps?: { comp_number: number; product_id: string; order_id?: string | null; supplier_id?: string | null; splash?: Splash }[] | null;
@@ -149,6 +153,8 @@ export type TripDeliveryLineRow = Synced & {
   unlisted: boolean;
   status: "fueled" | "skipped";
   note: string | null;
+  /** Set on a line that pumped into another trailer (kind 'trailer') once the receiving driver takes it. */
+  transfer_id?: string | null;
 };
 export type ReceptacleKind = "tank" | "generator" | "boat" | "equipment" | "trailer" | "other";
 

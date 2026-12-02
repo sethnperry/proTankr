@@ -44,7 +44,9 @@ export function usedOrderNumbers(
   orders: TripOrderRow[],
   excludeTripId: string | null,
 ): Set<string> {
-  const live = new Set(trips.filter((t) => t.status !== "cancelled" && t.trip_id !== excludeTripId).map((t) => t.trip_id));
+  // Trips joined by a pumped transfer carry the same order on purpose, so they don't count against each other.
+  const group = excludeTripId ? trips.find((t) => t.trip_id === excludeTripId)?.transfer_group_id ?? null : null;
+  const live = new Set(trips.filter((t) => t.status !== "cancelled" && t.trip_id !== excludeTripId && !(group && t.transfer_group_id === group)).map((t) => t.trip_id));
   const out = new Set<string>();
   for (const o of orders) {
     if (!live.has(o.trip_id)) continue;

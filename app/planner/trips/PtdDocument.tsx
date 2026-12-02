@@ -176,6 +176,18 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
         <div style={{ gridColumn: "span 2" }}><Field label="Total miles" value={ptd.totalMiles?.toLocaleString("en-US")} /></div>
       </div>
 
+      {ptd.transfers.length > 0 && (
+        <div style={{ ...box, marginTop: 8 }}>
+          <div style={{ fontWeight: 800 }}>Pumped transfer</div>
+          {ptd.transfers.map((t) => (
+            <div key={t.transferId}>
+              {t.direction === "in" ? "Product pumped in from another trailer" : "Product pumped out to another trailer"} · {new Date(t.at).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}
+              {t.signatures.length ? ` · accepted by ${t.signatures.map((x) => x.name ?? x.role).join(", ")}` : " · not signed"}
+            </div>
+          ))}
+        </div>
+      )}
+
       {ptd.parks.length > 0 && (
         <div style={{ ...box, marginTop: 8 }}>
           <div style={{ fontWeight: 800 }}>Parked preloaded</div>

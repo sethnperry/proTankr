@@ -23,20 +23,26 @@ function variants(values: string[]): string[] {
 
 // Typed values that match an order number on another of the company's live
 // trips on the server.
-export async function serverOrderConflicts(companyId: string, values: string[], excludeTripId: string | null): Promise<string[]> {
+export async function serverOrderConflicts(companyId: string, values: string[], excludeTripId: string | null, transferGroupId: string | null = null): Promise<string[]> {
   const v = variants(values);
   if (!v.length) return [];
   try {
+    if (excludeTripId && !transferGroupId) {
+      const own = await supabase.from("trips").select("transfer_group_id").eq("trip_id", excludeTripId).maybeSingle();
+      transferGroupId = (own.data as { transfer_group_id?: string | null } | null)?.transfer_group_id ?? null;
+    }
     const { data, error } = await supabase
       .from("trip_orders")
-      .select("order_number, trip_id, trips!inner(company_id, status)")
+      .select("order_number, trip_id, trips!inner(company_id, status, transfer_group_id)")
       .eq("trips.company_id", companyId)
       .neq("trips.status", "cancelled")
       .in("order_number", v);
     if (error || !data) return [];
     const used = new Set(
-      (data as { order_number: string | null; trip_id: string }[])
+      (data as unknown as { order_number: string | null; trip_id: string; trips: { transfer_group_id?: string | null } | { transfer_group_id?: string | null }[] }[])
         .filter((r) => r.trip_id !== excludeTripId)
+        // Same order on a trip joined by a pumped transfer is expected.
+        .filter((r) => !(transferGroupId && (Array.isArray(r.trips) ? r.trips[0] : r.trips)?.transfer_group_id === transferGroupId))
         .map((r) => normalizeRef(r.order_number)),
     );
     return values.filter((x) => used.has(normalizeRef(x)));

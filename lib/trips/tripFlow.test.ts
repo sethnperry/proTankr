@@ -598,3 +598,30 @@ test("truck empty with a stop still planned: ask to close, closing cancels the s
   assert.equal(snap().deliveries.filter((d) => d.status === "cancelled").length, 1);
   assert.equal(emptyWithStopsLeft(snap(), getTrip()), null);
 });
+
+test("pumped transfer: the receiving trip gets a transfer pickup and loads under the same order; the trips are linked", async () => {
+  const { receiveTransfer, signTransfer, openTransferLines } = await import("./transfer.ts");
+  const { usedOrderNumbers } = await import("./refs.ts");
+  const a = setup();
+  const b = setup({ orderNumber: "9000" });
+  // Two stores can't share rows in this harness, so put the sending trip's id into the receiver's store.
+  const sendTrip = a.trip;
+  b.s.put("trips", { ...sendTrip, trip_id: "send-trip", transfer_group_id: null } as never);
+  const id = receiveTransfer(b.s, {
+    userId: ME, receivingTripId: b.trip.trip_id, sendingTripId: "send-trip", sendingLineIds: [], orderNumber: "4471",
+    readings: [{ comp: 2, productId: "d2", gallons: 3000, api: 36, tempF: 70 }], now: NOW, newId: ids(),
+  });
+  assert.ok(id);
+  const pk = b.snap().pickups.find((p) => p.pickup_type === "transfer");
+  assert.equal(pk?.transfer_id, id);
+  assert.equal(b.snap().compLoads.filter((c) => c.pickup_id === pk?.pickup_id).length, 1);
+  assert.ok(b.s.list("trip_orders", (o) => o.trip_id === b.trip.trip_id).some((o) => o.order_number === "4471"));
+  assert.equal(b.getTrip().transfer_group_id, b.s.list("trips", (t) => t.trip_id === "send-trip")[0].transfer_group_id);
+  signTransfer(b.s, { userId: ME, tripId: b.trip.trip_id, transferId: id!, role: "receiver", name: "Pat", svg: null, now: NOW, newId: ids() });
+  assert.equal(b.s.list("trip_events", (e) => e.event_type === "transfer_signed").length, 1);
+  // The same order number is fine across the linked trips, but not against an unrelated live trip.
+  const trips = b.s.list("trips", () => true);
+  const orders = b.s.list("trip_orders", () => true);
+  assert.equal(usedOrderNumbers(trips, orders, b.trip.trip_id).has("4471"), false);
+  assert.deepEqual(openTransferLines([{ kind: "trailer", status: "fueled", transfer_id: null }, { kind: "tank", status: "fueled" }, { kind: "trailer", status: "fueled", transfer_id: "x" }]).length, 1);
+});
