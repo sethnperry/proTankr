@@ -128,7 +128,9 @@ function CompanyPost({ companies }: { companies: { company_id: string; company_n
   );
 }
 
-export default function SuperSquawkModal({ open, onClose, companies, adminId }: { open: boolean; onClose: () => void; companies: { company_id: string; company_name: string }[]; adminId: string }) {
+export default function SuperSquawkModal({ open, onClose, companies, adminId }: { open: boolean; onClose: () => void; companies?: { company_id: string; company_name: string }[]; adminId: string }) {
+  const fetched = useQuery({ queryKey: ["squawk", "companies"], enabled: open && !companies, staleTime: 10 * 60_000, queryFn: async () => ((await supabase.from("companies").select("company_id, company_name").order("company_name")).data ?? []) as { company_id: string; company_name: string }[] });
+  const companyList = companies ?? fetched.data ?? [];
   const qc = useQueryClient();
   const { threads } = useSupportInbox(open);
   const [tab, setTab] = useState<"inbox" | "company">("inbox");
@@ -148,7 +150,7 @@ export default function SuperSquawkModal({ open, onClose, companies, adminId }: 
                 <button key={t} type="button" onClick={() => setTab(t)} style={{ ...dark, flex: 1, marginTop: 0, background: tab === t ? "#fff" : "rgba(255,255,255,0.06)", color: tab === t ? "#000" : "#fff" }}>{t === "inbox" ? "Inbox" : "Company wide"}</button>
               ))}
             </div>
-            {tab === "company" ? <CompanyPost companies={companies} /> : (
+            {tab === "company" ? <CompanyPost companies={companyList} /> : (
               <>
                 {threads.length === 0 && <div style={{ fontSize: 14, color: muted }}>Nothing yet. When anyone sends a comment to {SUPPORT_NAME} it lands here.</div>}
                 {threads.map((t) => (

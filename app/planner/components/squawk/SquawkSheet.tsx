@@ -16,13 +16,15 @@ const muted = "rgba(255,255,255,0.5)";
 const hair = "rgba(255,255,255,0.12)";
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-export function SquawkSheet({ open, onClose, userId, ctx, initialType, cityOptions, onCity }: {
+export function SquawkSheet({ open, onClose, userId, ctx, initialType, cityOptions, onCity, onSupportInbox }: {
   open: boolean; onClose: () => void; userId: string | null; ctx: SquawkCtx;
   /** The channel to open on (from the dashboard alert); else the first one the driver is in. */
   initialType?: SquawkType | null;
   /** "Tampa, FL" choices for the city channels, and what to do when one is picked. */
   cityOptions: { value: string; label: string }[];
   onCity: (value: string) => void;
+  /** ProTankr admins: the Seth channel is the support inbox, opened over this sheet. */
+  onSupportInbox?: () => void;
 }) {
   const channels = useMemo(() => availableChannels(ctx), [ctx]);
   const [type, setType] = useState<SquawkType | null>(null);
@@ -124,7 +126,7 @@ export function SquawkSheet({ open, onClose, userId, ctx, initialType, cityOptio
           )}
         </div>
       </FullscreenModal>
-      <PickSheet open={pickCh} title="Channel" options={channels.map((c) => ({ value: c.type, label: c.key || c.type === "support" ? c.label : `${c.label} · ${c.why}` }))} value={type ?? ""} onPick={(v) => { const c = channels.find((x) => x.type === v); if (c?.key || c?.type === "support") setType(c.type); else if (c && isCityType(c.type)) { setType(c.type); setPickCity(true); } setPickCh(false); }} onClose={() => setPickCh(false)} />
+      <PickSheet open={pickCh} title="Channel" options={channels.map((c) => ({ value: c.type, label: c.key || c.type === "support" ? c.label : `${c.label} · ${c.why}` }))} value={type ?? ""} onPick={(v) => { const c = channels.find((x) => x.type === v); if (c?.type === "support" && !c.key) { onSupportInbox?.(); } else if (c?.key || c?.type === "support") setType(c.type); else if (c && isCityType(c.type)) { setType(c.type); setPickCity(true); } setPickCh(false); }} onClose={() => setPickCh(false)} />
       <PickSheet open={pickCity} title="City" options={cityOptions} value="" onPick={(v) => { onCity(v); setPickCity(false); }} onClose={() => setPickCity(false)} />
     </>
   );

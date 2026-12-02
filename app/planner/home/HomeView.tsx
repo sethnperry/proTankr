@@ -153,6 +153,7 @@ import { ParkedPreloadsCard } from "../components/trip/DashboardCards";
 import FuelSheet from "../components/fuel/FuelSheetHost";
 import { ExpiryFixSheet } from "../components/expiry/ExpiryFixSheet";
 import { DispatchedCard } from "./DispatchedCard";
+import SuperSquawkModal from "@/app/superadmin/SuperSquawkModal";
 
 // Sheets that only open on a tap load after the page is up, not before it can draw.
 import type { useHome } from "./useHome";
@@ -163,6 +164,7 @@ import { DispatchedBeginSheet } from "../components/trip/DispatchedBeginSheet";
 import { SquawkSheet, DropSiteSheet, StartLoadSheet, LoadedSheet, LocationPicker, AddPickupSheet, FreightSheet, TankCheckSheet, PerDiemSheet, STATUS_LABEL, muted, smallLink, EquipLine, EquipmentToolsRegistrar, InfoRow, SyncDetailsSheet } from "./homeShared";
 
 export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
+  const [supportInbox, setSupportInbox] = React.useState(false);
   const {
     L,
     aboard,
@@ -783,7 +785,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             ...tankCheckItems, A.termWork, A.truckDown, A.inspect,
           ] },
         ];
-        tools.push({ icon: "radio", label: "Squawk", sub: squawkNew ? `${squawkNew} new` : null, subColor: squawkNew ? "#60a5fa" : undefined, onClick: () => { setSquawkType(null); setSquawkOpen(true); } });
+        tools.push({ icon: "radio", label: "Squawk", sub: squawkNew ? `${squawkNew} new` : null, subColor: squawkNew ? "#60a5fa" : undefined, onClick: () => { if (squawkTop?.type === "support" && shell.isSuperAdmin) { setSupportInbox(true); return; } setSquawkType(null); setSquawkOpen(true); } });
         // Track is its own tile, for admin and dispatch only (not on a driver's board).
         if (shell.role === "admin" || shell.role === "dispatch" || shell.isSuperAdmin) {
           tools.push({ icon: "locate", label: "Track", sub: "Equipment & drivers", onClick: () => setFindTruckOpen(true) });
@@ -1024,7 +1026,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
 
       {squawkTop && !squawkOpen && (
-        <button type="button" className="dash-press" onClick={() => { setSquawkType(squawkTop.type); setSquawkOpen(true); }}
+        <button type="button" className="dash-press" onClick={() => { if (squawkTop.type === "support" && shell.isSuperAdmin) { setSupportInbox(true); return; } setSquawkType(squawkTop.type); setSquawkOpen(true); }}
           style={{ ...card, display: "flex", alignItems: "center", gap: 10, width: "100%", marginBottom: 14, textAlign: "left", color: "#fff", cursor: "pointer", borderColor: "rgba(96,165,250,0.55)" }}>
           <span style={{ flex: 1, fontSize: 14, fontWeight: 800 }}>Squawk · {squawkNew} new<span style={{ color: muted, fontWeight: 600 }}> in {SQUAWK_TYPES.find((c) => c.type === squawkTop.type)?.label ?? "a channel"}</span></span>
           <span style={{ color: muted }}>›</span>
@@ -1394,8 +1396,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         )}
       </FullscreenModal>
       <SquawkSheet open={squawkOpen} onClose={() => setSquawkOpen(false)} userId={userId || null} ctx={squawkCtx} initialType={squawkType}
-        cityOptions={squawkCities}
+        cityOptions={squawkCities} onSupportInbox={() => setSupportInbox(true)}
         onCity={(v) => { const [city, state] = v.split("|"); const c = { city, state }; setSquawkCity(c); try { if (squawkCityKey) localStorage.setItem(squawkCityKey, JSON.stringify(c)); } catch { /* storage blocked */ } }} />
+      {shell.isSuperAdmin && <SuperSquawkModal open={supportInbox} onClose={() => setSupportInbox(false)} adminId={userId || ""} />}
       <FullscreenModal open={siteNotesOpen && !!notesSite} title={notesSite?.title ?? ""} onClose={() => setSiteNotesOpen(false)} footer={null}>
         {notesSite && (
           <>
