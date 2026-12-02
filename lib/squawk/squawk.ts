@@ -4,6 +4,8 @@
 // (supabase/migrations/20261117000000_squawk.sql) decides who may read or send; this only builds keys and labels.
 // Pure: no React, no Supabase.
 
+/** The one shared ProTankr channel: everyone can read and write; only ProTankr admins are alerted. */
+export const SUPPORT_KEY = "seth";
 export type SquawkType = "city_network" | "city_internal" | "company" | "region" | "local_area" | "to_rack" | "to_drop" | "truck" | "trailer" | "support";
 
 /** The channel every user has to ProTankr: comments, problems and ideas. Rename it here. */
@@ -19,7 +21,7 @@ export const SQUAWK_TYPES: { type: SquawkType; label: string; hint: string }[] =
   { type: "to_drop", label: "To drop", hint: "Drivers of any company headed to the same store" },
   { type: "truck", label: "This truck", hint: "Whoever is on this truck" },
   { type: "trailer", label: "This trailer", hint: "Whoever is on this trailer" },
-  { type: "support", label: SUPPORT_NAME, hint: `Comments, problems and ideas go straight to ${SUPPORT_NAME}. He replies here.` },
+  { type: "support", label: SUPPORT_NAME, hint: `Comments, problems and ideas for ${SUPPORT_NAME}. Everyone can read this channel.` },
 ];
 
 export type SquawkCtx = {
@@ -49,7 +51,7 @@ export function channelKey(type: SquawkType, c: SquawkCtx): string | null {
     case "to_drop": return c.toDropSiteKey ?? null;
     case "truck": return c.truckId;
     case "trailer": return c.trailerId;
-    case "support": return c.isSuperAdmin ? null : c.userId ?? null;
+    case "support": return SUPPORT_KEY;
   }
 }
 

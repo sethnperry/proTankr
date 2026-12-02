@@ -783,7 +783,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             ...tankCheckItems, A.termWork, A.truckDown, A.inspect,
           ] },
         ];
-        tools.push({ icon: "radio", label: "Squawk", sub: squawkNew ? `${squawkNew} new` : null, subColor: squawkNew ? "#60a5fa" : undefined, onClick: () => { if (squawkTop?.type === "support" && shell.isSuperAdmin) { window.location.href = "/superadmin?squawk=1"; return; } setSquawkType(null); setSquawkOpen(true); } });
+        tools.push({ icon: "radio", label: "Squawk", sub: squawkNew ? `${squawkNew} new` : null, subColor: squawkNew ? "#60a5fa" : undefined, onClick: () => { setSquawkType(null); setSquawkOpen(true); } });
         // Track is its own tile, for admin and dispatch only (not on a driver's board).
         if (shell.role === "admin" || shell.role === "dispatch" || shell.isSuperAdmin) {
           tools.push({ icon: "locate", label: "Track", sub: "Equipment & drivers", onClick: () => setFindTruckOpen(true) });
@@ -1024,7 +1024,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
 
       {squawkTop && !squawkOpen && (
-        <button type="button" className="dash-press" onClick={() => { if (squawkTop.type === "support" && shell.isSuperAdmin) { window.location.href = "/superadmin?squawk=1"; return; } setSquawkType(squawkTop.type); setSquawkOpen(true); }}
+        <button type="button" className="dash-press" onClick={() => { setSquawkType(squawkTop.type); setSquawkOpen(true); }}
           style={{ ...card, display: "flex", alignItems: "center", gap: 10, width: "100%", marginBottom: 14, textAlign: "left", color: "#fff", cursor: "pointer", borderColor: "rgba(96,165,250,0.55)" }}>
           <span style={{ flex: 1, fontSize: 14, fontWeight: 800 }}>Squawk · {squawkNew} new<span style={{ color: muted, fontWeight: 600 }}> in {SQUAWK_TYPES.find((c) => c.type === squawkTop.type)?.label ?? "a channel"}</span></span>
           <span style={{ color: muted }}>›</span>

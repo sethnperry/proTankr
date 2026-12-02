@@ -18,7 +18,10 @@ export async function pushSquawkMessage(messageId: string, senderId: string): Pr
   if (Date.now() - Date.parse(msg.created_at) > 10 * 60_000) return 0;  // no late replays
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth, user_id");
   const rows = (subs ?? []) as (StoredSub & { user_id: string })[];
-  const users = [...new Set(rows.map((r) => r.user_id))].slice(0, 500);
+  // Never the sender (they see their own message), and the shared ProTankr channel alerts ProTankr admins only.
+  const users = [...new Set(rows.map((r) => r.user_id))].filter((u) => u !== senderId && (msg.channel_type !== "support" || supers.has(u))).slice(0, 500);
+  const { data: sa } = msg.channel_type === "support" ? await admin.from("super_admins").select("user_id") : { data: null };
+  const supers = new Set(((sa ?? []) as { user_id: string }[]).map((r) => r.user_id));
   const inChannel: string[] = [];
   await Promise.all(users.map(async (u) => {
     const { data } = await admin.rpc("squawk_member", { p_type: msg.channel_type, p_key: msg.channel_key, p_user: u });
