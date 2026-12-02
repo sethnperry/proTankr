@@ -238,3 +238,27 @@ test("dispatched loads: only this driver's, earliest first; beginning one makes 
   assert.equal(puts[1][1].event_type, "trip_started");
   assert.equal(puts[1][1].payload.dispatched, true);
 });
+
+test("split load: extra pickups follow the first, under their own order, and editing keeps used ones", () => {
+  const s = createTripStore({ storageKey: "k" });
+  const newId = ids();
+  const split = { terminalId: "term-2", name: "Kinder Morgan", city: "Tampa", state: "FL", orderNumber: "8800" };
+  const rows = buildStartLoad(input({ extraPickups: [split] }), { now: NOW, newId });
+  applyStartLoad(s, rows);
+  const picks = s.list("trip_pickups").sort((a, b) => a.seq - b.seq);
+  assert.deepEqual(picks.map((p) => [p.seq, p.terminal_id]), [[1, "term-1"], [2, "term-2"]]);
+  const second = s.list("trip_orders").find((o) => o.order_number === "8800")!;
+  assert.equal(second.is_primary, false);
+  assert.equal(picks[1].order_id, second.order_id, "the pickup loads under its own order");
+  assert.equal(s.list("trip_orders").filter((o) => o.order_number === "8800").length, 1);
+
+  // Edit: the first pickup is used (left), the second is unused and can change terminal; a third is added.
+  s.put("trip_pickups", { pickup_id: picks[0].pickup_id, arrived_at: NOW.toISOString(), left_at: NOW.toISOString() });
+  const trip = s.list("trips")[0];
+  const existing = { trip: trip as TripRow, orders: s.list("trip_orders"), pickups: s.list("trip_pickups"), deliveries: s.list("trip_deliveries") };
+  const edit = buildStartLoad(input({ extraPickups: [{ ...split, pickupId: picks[1].pickup_id, terminalId: "term-9", name: "Buckeye" }, { terminalId: "term-3", name: "Citgo", city: "Tampa", state: "FL" }] }), { now: NOW, newId, existing });
+  applyStartLoad(s, edit);
+  const after = s.list("trip_pickups").sort((a, b) => a.seq - b.seq);
+  assert.deepEqual(after.map((p) => p.terminal_id), ["term-1", "term-9", "term-3"]);
+  assert.equal(after[0].terminal_id, "term-1", "the used pickup keeps where the driver really was");
+});

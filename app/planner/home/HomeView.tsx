@@ -1577,6 +1577,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         initial={initialValues}
         pickupLabel={dispatchedPickup ? [dispatchedPickup.name, [dispatchedPickup.city, dispatchedPickup.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : editing && children?.pickup?.load_id ? children.pickup.name ?? pickupLabel : pickupLabel}
         pickupTerminalId={dispatchedPickup ? String(dispatchedPickup.terminal_id) : editing && children?.pickup?.load_id ? (children.pickup.terminal_id ? String(children.pickup.terminal_id) : null) : (location.selectedTerminalId ? String(location.selectedTerminalId) : null)}
+        usedExtra={new Set([...(children?.pickups ?? []), ...(dChildren?.pickups ?? [])].filter((x) => x.load_id || x.arrived_at || x.left_at || x.outcome).map((x) => x.pickup_id))}
         onChangePickup={() => { startPickupChange(); if (location.selectedCity) shell.setTermOpen(true); else shell.setLocOpen(true); }}
         suppliers={suppliers}
         onAddSupplier={addSupplier}

@@ -105,7 +105,7 @@ import { type ExpGroup, type ExpRow } from "./DashboardSheets";
 import type { useHomeSteps } from "./useHomeSteps";
 
 export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
-  const { askArrivalStatus, addDraft, addSawPicker, addTermPending, askTruckStatus, catchUp, children, clock, compSizes, companyId, currentGross, currentTarget, emptyMoves, locList, location, locations, onCancelSubmit, openTrip, orderPickup, parkStampRef, placedTerminals, productInfo, setAddBusy, setAddDraft, setAddOpen, setAddTermPending, setNotice, setOrderBusy, setOrderErr, setOrderPickup, setSplashOpen, setStampAsk, shell, shift, snap, stampAsk, store, syncNow, terminalName, trailerId, tripSplash, tripTrailerId, trips, truckChanged, truckId, userId } = p;
+  const { planPickupId, setPlanPickupId, askArrivalStatus, addDraft, addSawPicker, addTermPending, askTruckStatus, catchUp, children, clock, compSizes, companyId, currentGross, currentTarget, emptyMoves, locList, location, locations, onCancelSubmit, openTrip, orderPickup, parkStampRef, placedTerminals, productInfo, setAddBusy, setAddDraft, setAddOpen, setAddTermPending, setNotice, setOrderBusy, setOrderErr, setOrderPickup, setSplashOpen, setStampAsk, shell, shift, snap, stampAsk, store, syncNow, terminalName, trailerId, tripSplash, tripTrailerId, trips, truckChanged, truckId, userId } = p;
 
   // ── Odometer stamp: cancel a load / end a shift ────────────────────────────
   // Where the truck is when the load is cancelled: the rack the driver is still at, else GPS (see useStampContext).
@@ -269,6 +269,8 @@ export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
     setAddOpen(true);
   };
   const addPickTerminal = () => {
+    // Planning a pickup already on the trip: its terminal is known, so go straight to the products.
+    if (planPickupId) { setAddDraft((d) => ({ ...d, stage: "products" })); return; }
     markAddingPickup();
     setAddOpen(false);
     setAddTermPending(true);
@@ -286,6 +288,13 @@ export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
     setAddDraft((d) => ({ ...d, stage: location.selectedTerminalId ? "products" : "comps" }));
     setAddOpen(true);
   }, [addTermPending, shell.termOpen, shell.locOpen, shell.rackPickerOpen, shell.rackResolving, location.selectedTerminalId]);
+  // A split load's later pickup: choose which compartments load there (and what), counting what is already aboard.
+  const openPlanPickup = (pk: { pickup_id: string; order_id?: string | null }) => {
+    setOrderErr(null);
+    setPlanPickupId(pk.pickup_id);
+    setAddDraft({ stage: "comps", comps: addCheck.emptyComps.length === 1 ? [...addCheck.emptyComps] : [], products: {}, order: pk.order_id ? { kind: "existing", orderId: pk.order_id } : defaultOrder() });
+    setAddOpen(true);
+  };
   const openSplash = () => setSplashOpen(true);
   const splashNums = Object.keys(compSizes).map(Number).sort((a, b) => b - a);
   const splashRoomLbs = currentGross != null ? Math.max(0, LEGAL_GROSS_LBS - currentGross) : null;
@@ -309,6 +318,15 @@ export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
     const res = await resolveOrder(addDraft.order);
     setAddBusy(false);
     if ("error" in res) { setOrderErr(res.error); return; }
+    if (planPickupId) {
+      // An existing (split load) pickup: it keeps its terminal; it gets its compartments, and its order when different.
+      store.put("trip_pickups", { pickup_id: planPickupId, planned_comps: plannedComps, ...(res.orderId ? { order_id: res.orderId } : {}) });
+      setAddOpen(false);
+      setPlanPickupId(null);
+      setNotice({ text: "Pickup planned. Tap Arrive when you get there.", tripId: null });
+      void syncNow();
+      return;
+    }
     addPickup(store, {
       userId, tripId: openTrip.trip_id,
       terminalId: location.selectedTerminalId || null,
@@ -335,5 +353,5 @@ export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
     setOrderPickup(null);
     void syncNow();
   };
-  return { ...p, stampCtx, stampPlaceLabel, stampFloor, confirmStamp, endMoveAndMark, aboardRows, aboard, trailerHdr, trailerBar, trailerLabel, addCheck, defaultOrder, openAddPickup, addPickTerminal, openSplash, splashNums, splashRoomLbs, confirmAddPickup, savePickupOrder } as const;
+  return { ...p, stampCtx, stampPlaceLabel, stampFloor, confirmStamp, endMoveAndMark, aboardRows, aboard, trailerHdr, trailerBar, trailerLabel, addCheck, defaultOrder, openAddPickup, openPlanPickup, addPickTerminal, openSplash, splashNums, splashRoomLbs, confirmAddPickup, savePickupOrder } as const;
 }

@@ -371,6 +371,11 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
         // Dispatch's shipper/customer first; blank falls back to the driver's last entries.
         shipper: eTrip.shipper || (userId ? lastShipperCustomer(trips, userId).shipper : null) || "",
         customer: eTrip.customer || (userId ? lastShipperCustomer(trips, userId).customer : null) || "",
+        // Split load: the pickups after the first, with the order each loads under when it isn't the trip's.
+        extraPickups: eChildren.pickups.slice(1).map((x) => ({
+          pickupId: x.pickup_id, terminalId: x.terminal_id ? String(x.terminal_id) : null, name: x.name ?? null, city: x.city ?? null, state: x.state ?? null,
+          orderNumber: x.order_id ? eChildren.orders.find((o) => o.order_id === x.order_id && !o.is_primary)?.order_number ?? null : null,
+        })),
         deliveries: planned.length
           ? planned.map((d) => ({ locationId: d.location_id, oneOffName: d.one_off_name, deliveryType: d.delivery_type }))
           : [{ locationId: null, oneOffName: "", deliveryType: "drop" }],
@@ -387,6 +392,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     return {
       orderNumber: "",
       extraOrderNumbers: [],
+      extraPickups: [],
       shipper: prev.shipper ?? "",
       customer: prev.customer ?? "",
       deliveries: [defaultDelivery()],
@@ -434,7 +440,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
     setError(null);
     try {
       // An order number can only be on one live trip.
-      const numbers = [v.orderNumber, ...v.extraOrderNumbers].filter((x) => x.trim());
+      const numbers = [v.orderNumber, ...v.extraOrderNumbers, ...(v.extraPickups ?? []).map((x) => x.orderNumber ?? "")].filter((x) => x.trim());
       const repeated = repeatedRefs(numbers);
       if (repeated.length) {
         setError(`Order ${repeated[0]} is entered twice.`);
@@ -467,6 +473,7 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
                 city: location.selectedCity || null,
                 state: location.selectedState || null,
               },
+          extraPickups: v.extraPickups,
           deliveries: v.deliveries,
           beginMiles: miles != null && Number.isFinite(miles) ? miles : null,
           startCity: v.startCity,

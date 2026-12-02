@@ -27,6 +27,7 @@ import type { SupplierRow } from "@/lib/trips/types";
 
 import type { StartLoadValues } from "./startLoad/types";
 import { addBtn, hair, removeBtn, Line } from "./startLoad/ui";
+import { SplitButtons, SplitLoadLines } from "./startLoad/SplitLoad";
 export type { StartLoadValues } from "./startLoad/types";
 
 type EditKey = "miles" | "order" | "shipper" | "customer" | "start" | `order:${number}`;
@@ -38,7 +39,7 @@ export function StartLoadSheet({
   initial,
   pickupLabel,
   pickupTerminalId,
-  onChangePickup,
+  onChangePickup, usedExtra,
   suppliers,
   onAddSupplier,
   presets,
@@ -81,6 +82,7 @@ export function StartLoadSheet({
   pickupLabel: string | null;
   pickupTerminalId: string | null;
   onChangePickup: () => void;
+  usedExtra?: Set<string>; // split load: saved extra pickups already used, which can't be removed
   suppliers: SupplierRow[];
   onAddSupplier: (name: string) => SupplierRow | null;
   presets: PresetSummary[];
@@ -295,6 +297,7 @@ export function StartLoadSheet({
           {!forDriver && <Line label="Starting from" value={[v.startCity, v.startState].filter((x) => x.trim()).join(", ") || null} missing onTap={() => openEdit("start")} />}
           {onChangeEquipment && <Line label="Equipment" value={planEquipLabel} missing onTap={onChangeEquipment} />}
           <Line label="Pickup" value={pickupLabel} missing onTap={onChangePickup} />
+          <SplitLoadLines pickups={v.extraPickups ?? []} used={usedExtra ?? new Set()} onRemove={(i) => setV((s) => ({ ...s, extraPickups: (s.extraPickups ?? []).filter((_, j) => j !== i) }))} />
           <Line label="Supplier" value={v.supplier?.name ?? null} onTap={() => setSupplierOpen(true)} />
           {v.deliveries.map((d, i) => {
             const loc = d.locationId ? byId.get(d.locationId) : null;
@@ -354,10 +357,7 @@ export function StartLoadSheet({
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-          <button type="button" style={addBtn}
-            onClick={() => setV((s) => ({ ...s, deliveries: [...s.deliveries, { locationId: null, oneOffName: "", deliveryType: "drop" }] }))}>+ Delivery</button>
-        </div>
+        <SplitButtons onAddPickup={(p) => setV((s) => ({ ...s, extraPickups: [...(s.extraPickups ?? []), p] }))} onAddDelivery={() => setV((s) => ({ ...s, deliveries: [...s.deliveries, { locationId: null, oneOffName: "", deliveryType: "drop" }] }))} />
       </div>
     </FullscreenModal>
 

@@ -70,6 +70,18 @@ export type StartLoadDelivery = {
   deliveryType: DeliveryType;
 };
 
+/** A second (or third) terminal on the same trip: product aboard from the first rides along, and the compartments are chosen on arrival. */
+export type StartLoadExtraPickup = {
+  /** Set when this pickup is already saved on the trip (editing); absent for a new one. */
+  pickupId?: string | null;
+  terminalId: string | null;
+  name: string | null;
+  city: string | null;
+  state: string | null;
+  /** An order number that differs from the trip's, if this pickup loads under another order. */
+  orderNumber?: string | null;
+};
+
 export type StartLoadInput = {
   companyId: string;
   userId: string;
@@ -80,6 +92,8 @@ export type StartLoadInput = {
   shipper: string;
   customer: string;
   pickup: StartLoadPickup;
+  /** Split load: more pickups after the first, in order. */
+  extraPickups?: StartLoadExtraPickup[];
   deliveries: StartLoadDelivery[];
   beginMiles: number | null;
   startCity?: string | null;
@@ -144,7 +158,8 @@ export function buildStartLoad(
   // leftover old extras are blanked.
   const oldPrimary = ex?.orders.find((o) => o.is_primary) ?? null;
   const oldExtras = (ex?.orders ?? []).filter((o) => !o.is_primary);
-  const extras = input.extraOrderNumbers.map(blank).filter((s): s is string => !!s);
+  // An order number a split pickup loads under joins the trip's other orders (once).
+  const extras = [...new Set([...input.extraOrderNumbers, ...(input.extraPickups ?? []).map((x) => x.orderNumber ?? "")].map(blank).filter((s): s is string => !!s))].filter((n) => n !== blank(input.orderNumber));
   const orders: StartLoadRows["orders"] = [
     { order_id: oldPrimary?.order_id ?? opts.newId(), trip_id: tripId, order_number: blank(input.orderNumber), is_primary: true },
     ...extras.map((n, i) => ({
@@ -174,6 +189,24 @@ export function buildStartLoad(
           state: blank(input.pickup.state),
         },
   ];
+
+  // Split load: the pickups after the first. Saved ones keep their id (and, once used, their terminal); new ones follow in order.
+  const oldRest = [...(ex?.pickups ?? [])].sort((a, b) => a.seq - b.seq).slice(1);
+  const orderIdFor = (n: string | null | undefined) => (blank(n) ? orders.find((o) => o.order_number === blank(n))?.order_id ?? null : null);
+  let nextSeq = Math.max(1, ...(ex?.pickups ?? []).map((p) => p.seq)) + 1;
+  for (const x of input.extraPickups ?? []) {
+    const old = x.pickupId ? oldRest.find((p) => p.pickup_id === x.pickupId) : null;
+    if (old) {
+      if (old.load_id || old.arrived_at || old.left_at || old.outcome) { pickups.push({ pickup_id: old.pickup_id, trip_id: tripId }); continue; }
+      pickups.push({ pickup_id: old.pickup_id, trip_id: tripId, terminal_id: x.terminalId, name: blank(x.name), city: blank(x.city), state: blank(x.state), ...(orderIdFor(x.orderNumber) ? { order_id: orderIdFor(x.orderNumber) } : {}) });
+      continue;
+    }
+    pickups.push({
+      pickup_id: opts.newId(), trip_id: tripId, seq: nextSeq++, pickup_type: "terminal", terminal_id: x.terminalId, rack_id: null,
+      name: blank(x.name), city: blank(x.city), state: blank(x.state), load_id: null, arrived_at: null, begin_at: null, left_at: null,
+      ...(orderIdFor(x.orderNumber) ? { order_id: orderIdFor(x.orderNumber) } : {}),
+    });
+  }
 
   // Deliveries: only planned ones are editable. Completed (or cancelled)
   // deliveries stay as they are; planned ones are matched by position,

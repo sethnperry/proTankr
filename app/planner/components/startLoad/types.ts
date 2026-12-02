@@ -3,7 +3,7 @@
 //
 // Part of StartLoadSheet.tsx: the values the sheet edits.
 
-import type { StartLoadDelivery } from "@/lib/trips/tripLogic";
+import type { StartLoadDelivery, StartLoadExtraPickup } from "@/lib/trips/tripLogic";
 import type { TripSupplier } from "@/lib/trips/tripSupplier";
 
 export type StartLoadValues = {
@@ -12,6 +12,8 @@ export type StartLoadValues = {
   shipper: string;
   customer: string;
   deliveries: StartLoadDelivery[];
+  /** Split load: more terminals after the first pickup. */
+  extraPickups?: StartLoadExtraPickup[];
   beginMiles: string;
   startCity: string;
   startState: string;

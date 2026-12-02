@@ -111,7 +111,7 @@ import type { UnitAlertSummary } from "@/lib/equipment/unitAlerts";
 import type { useHomeRacks } from "./useHomeRacks";
 
 export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
-  const { trailerIdLive, router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
+  const { openPlanPickup, trailerIdLive, router, trips, emptyMoves, setStampAsk, aboard, aboardRows, alignPlannerToPickup, answerStop, arrival, arriveAtRef, askEquipment, askFuelFirst, askShiftStart, beginDispatchedLoad, clock, compSizes, companyId, deliveryName, dispatchedList, dutyStop, endDelay, equipment, expirations, fleet, fuelOn, handoff, handoffAcked, handoffName, hookup, lastShiftEndedMs, learnArrival, location, myDelivery, myHos, openDelivery, openTrip, parkOpen, parked, productInfo, productName, selectedLoc, setBlockNotice, setBreakTick, setDropSiteOpen, setError, setExpSheetOpen, setFinishOpen, setHandoffAcked, setHandoffName, setLoadedOpen, setMyRegion, setNextRackPending, setNotice, setOpeningPlanner, setParkOpen, setParkRegions, setPicker, setRackSheetOpen, setSheetOpen, setSheetPresets, setSplashOpen, setSplashTermPending, setTripSplashState, setTruckSheetWatch, setUnitAlertsOpen, sheetOpen, sheetPresets, shell, shift, shopDown, snap, splashNums, splashRoomLbs, splashSawPicker, splashTermPending, step, store, syncNow, terminalCatalog, terminalName, terminals, trailerId, tripSplash, truckId, truckIdLive, unitAlertsOpen, userId, wrapEl } = p;
 
   // Arrival is never stamped automatically: a truck inside a stop's fence may be fueling or waiting on a delay.
   // The driver is asked (the card below, or the duty-log stop card) and answers.
@@ -350,6 +350,8 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
       case "arrive_pickup": {
         if (shopDown) { setBlockNotice(SHOP_BLOCK); break; }
         if (fuelOn) { setBlockNotice({ title: "Finish fueling first", text: "You can't arrive while a fuel stop is running. Finish fueling, then tap Arrive." }); break; }
+        // A later pickup of a split load, with product already aboard: choose its compartments first.
+        if (!step.pickup.planned_comps?.length && aboardRows.length > 0 && snap && snap.pickups.some((x) => x.seq < step.pickup.seq)) { openPlanPickup(step.pickup); break; }
         endDelay();
         learnArrival();
         // Arrived: straight to the Planner to build the load, on this
