@@ -23,6 +23,7 @@ import { buildNeeds, isDue, money, trafficSummary, weightedCents, type Need } fr
 import { useCrm, useHealth, useMrr, useTraffic } from "@/lib/platform/usePlatform";
 import { PipelineModal } from "./PipelineModal";
 import { TasksModal } from "./TasksModal";
+import { PilotModal } from "./PilotModal";
 import { TrafficModal } from "./TrafficModal";
 import { HealthModal } from "./HealthModal";
 import { IssuesModal, Row as IssueRow, useIssueCounts, useReporterNames } from "@/app/planner/components/issues/IssuesModal";
@@ -70,7 +71,7 @@ export default function ProTankrDashPage() {
   const [sheet, setSheet] = useState<"company" | "solo" | "campaigns" | "hey" | "settings" | null>(null);
   const sharedTools = useSharedToolItems();
   const [issuesOpen, setIssuesOpen] = useState(false);
-  const [pipelineOpen, setPipelineOpen] = useState(false), [tasksOpen, setTasksOpen] = useState(false), [trafficOpen, setTrafficOpen] = useState(false), [healthOpen, setHealthOpen] = useState(false);
+  const [pipelineOpen, setPipelineOpen] = useState(false), [tasksOpen, setTasksOpen] = useState(false), [pilotOpen, setPilotOpen] = useState(false), [trafficOpen, setTrafficOpen] = useState(false), [healthOpen, setHealthOpen] = useState(false);
   const [focusAcct, setFocusAcct] = useState<string | null>(null);
   const crm = useCrm(authorized);
   const traffic7 = useTraffic(7, authorized);
@@ -378,6 +379,7 @@ export default function ProTankrDashPage() {
     { icon: "lock", label: "Health", sub: "Builds, jobs, audit", onClick: () => setHealthOpen(true) },
     { icon: "radio", label: "Squawk", sub: inbox.unread ? `${inbox.unread} new` : SUPPORT_NAME, subColor: inbox.unread ? "#60a5fa" : undefined, onClick: () => setSquawkOpen(true) },
     { icon: "locate", label: "Desk", sub: openDesk ? `${openDesk} open` : null, subColor: openDesk ? "#fb923c" : undefined, onClick: () => setDeskOpen(true) },
+    { icon: "people", label: "Driver pilot", sub: "Roster, link, report", onClick: () => setPilotOpen(true) },
     { icon: "people", label: "Invite driver", sub: "Solo, free or paid", onClick: () => setSheet("solo") },
     { icon: "store", label: "Trials", sub: trialIds.size ? `${trialIds.size} now` : null, subColor: trialIds.size ? "#fbbf24" : undefined, onClick: () => setStatKind("trials") },
     { icon: "route", label: "Hey ProTankr", sub: "Announcements", onClick: () => setSheet("hey") },
@@ -647,6 +649,7 @@ export default function ProTankrDashPage() {
           onPick={(id) => { setSelectedId(id); setStatKind(null); setSheet("company"); }} />
         <IssuesModal open={issuesOpen} onClose={() => setIssuesOpen(false)} all companyId={null} rows={issues.rows} hours={issues.hours} refresh={() => void issues.refresh()} names={reporterNames} companies={companyNames} />
         <PipelineModal open={pipelineOpen} onClose={() => { setPipelineOpen(false); setFocusAcct(null); }} crm={crm} focusId={focusAcct} />
+        <PilotModal open={pilotOpen} onClose={() => setPilotOpen(false)} />
         <TasksModal open={tasksOpen} onClose={() => setTasksOpen(false)} crm={crm} />
         <TrafficModal open={trafficOpen} onClose={() => setTrafficOpen(false)} />
         <HealthModal open={healthOpen} onClose={() => setHealthOpen(false)} />

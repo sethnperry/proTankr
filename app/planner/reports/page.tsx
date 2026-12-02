@@ -22,6 +22,7 @@
 // Plain drivers see none of this -- unchanged, still their own identity and
 // their own Planner-selected equipment throughout.
 
+import { PilotModal } from "@/app/superadmin/PilotModal";
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
@@ -117,6 +118,7 @@ function ReportTile({ title, sub, stat, statColor, onClick, disabled }: {
 export default function ReportsPage() {
   const router = useRouter();
   const shell = useCalculatorShell();
+  const [pilotOpen, setPilotOpen] = useState(false);
   const { effectiveUserId, equipment, terminals, role } = shell;
 
   // Other drivers' loads/credentials are dispatch+admin only, matching the
@@ -395,6 +397,14 @@ export default function ReportsPage() {
             />
           </div>
         </div>
+
+        {shell.isSuperAdmin && (
+          <div>
+            <SectionLabel>Driver pilot</SectionLabel>
+            <ReportTile title="Pilot before / after" sub="January vs February, per driver and combined" onClick={() => setPilotOpen(true)} />
+            <PilotModal open={pilotOpen} onClose={() => setPilotOpen(false)} initialTab="report" />
+          </div>
+        )}
 
         <div>
           <SectionLabel>Compliance</SectionLabel>

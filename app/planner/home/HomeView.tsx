@@ -3,6 +3,8 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { FixShiftSheet } from "../components/shift/FixShiftSheet";
+import { unendedShifts } from "@/lib/shifts/unended";
 import { RunTripSheet } from "../components/trip/RunTripSheet";
 import { SetBuilderSheet } from "../components/equipment/SetBuilderSheet";
 import { ReceiveTransferSheet } from "../components/trip/ReceiveTransferSheet";
@@ -531,6 +533,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     setReceiveOpen,
     runOpen,
     setRunOpen,
+    fixShiftOpen,
+    setFixShiftOpen,
     runTrip,
     setBuilderOpen,
     setSetBuilderOpen,
@@ -575,6 +579,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
   const plannedMoves = userId ? dispatchedMovesFor(emptyMoves.moves, userId) : [];
   const placeName = (id: string | null, text: string | null) => { const l = id ? locations.find((x) => x.location_id === id) : null; return l ? locationTitle(l) : text || "—"; };
   const trailerNameOf = (id: string | null) => (id ? ((equipment as { trailerNameById?: Record<string, string> }).trailerNameById?.[id] ?? null) : null);
+  const myShiftEvents = store && userId ? store.list("shift_events", (e) => e.user_id === userId) : [];
   return (
     <DashLookProvider value={L}>
     <DashStyles />
@@ -785,6 +790,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         };
         const tankCheckItems = shell.isSolo === false ? [A.tankCheck] : [];
         const fleetWorkSub = openSafety ? "Sign in needed" : null;
+        const fixShiftCount = myShiftEvents.length ? unendedShifts(myShiftEvents).length : 0;
         const tools: ToolItem[] = [
           { icon: "fuel", label: "Fuel", sub: fuel.active ? "In progress" : null, subColor: fuel.active ? "#fbbf24" : undefined, onClick: () => void tapFuel() },
           { icon: "plan", label: "Planner", sub: "Set up load plans", onClick: () => nav.go("plan", "/planner?plan=1"), busy: nav.is("plan") },
@@ -803,6 +809,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           { icon: "chart", label: "Reports", sub: fleetWorkSub, subColor: openSafety ? "#fbbf24" : lanternfly.missing.length ? "#fbbf24" : undefined, group: [
             { icon: "chart", label: "Reports & history", sub: "Loads, history, fuel", onClick: () => nav.go("reports", "/planner/reports"), busy: nav.is("reports") },
             { icon: "plan", label: "Document hub", sub: "Submit a document", onClick: () => setDocOpen(true) },
+            { icon: "plan", label: "Fix a shift", sub: fixShiftCount ? `${fixShiftCount} to fix` : "Forgot End shift", subColor: fixShiftCount ? "#fbbf24" : undefined, onClick: () => setFixShiftOpen(true) },
             { icon: "plan", label: "Paper log", sub: "ELD down or on paper", onClick: () => setPaperLogOpen(true) },
             { icon: "people", label: "Safety meeting", sub: openSafety ? "Sign in needed" : safety.meetings.length ? "Upcoming" : null, subColor: openSafety ? "#fbbf24" : undefined, onClick: () => setSafetyOpen(true) },
             { icon: "locate", label: "Per diem", sub: "Days away from home", onClick: () => setPerDiemOpen(true) },
@@ -1508,6 +1515,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         coupledTrailer={equipment.currentTrailerId ? { id: equipment.currentTrailerId, name: equipment.currentTrailerName ?? "Trailer" } : null}
         liveOdometer={truckReading?.odometerMi ?? null} loads={freight.loads} stopsOf={freight.stopsOf}
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
+      <FixShiftSheet open={fixShiftOpen} onClose={() => setFixShiftOpen(false)} events={myShiftEvents}
+        onFix={(startIso, endIso) => { if (companyId && userId) { recordShiftEvent(getTripStore(userId), { companyId, userId, actorId: userId, type: "shift_end", at: endIso, payload: { corrected: true, corrects_start: startIso } }); void syncNow(); } }} />
       <RunTripSheet open={runOpen} onClose={() => setRunOpen(false)}
         dispatched={dispatchedItems.map((d) => ({ tripId: d.trip.trip_id, title: [d.terminal, d.place].filter(Boolean).join(" · ") || "Dispatched load", sub: [d.delivery ? `to ${d.delivery}` : null, d.order ? `Order ${d.order}` : null].filter(Boolean).join(" · "), when: d.trip.planned_start_at ? new Date(d.trip.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null }))}
         onDispatched={(id) => runTrip("dispatched", id)} onNewLoad={() => runTrip("new")} onAddToDay={() => runTrip("add")} onEmptyMove={() => runTrip("empty")} />
