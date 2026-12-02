@@ -247,6 +247,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     defaultOrder,
     delayLeg,
     deliveryName,
+    goToStopFirst,
     dismissFailed,
     dismissHandoff,
     dispatchedItems,
@@ -701,6 +702,17 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       })()}
       {step.kind !== "start" && !openingPlanner && !arriveCardPending && (
         <div style={{ textAlign: "center", fontSize: 13, color: muted, marginTop: 6 }}>{parkRequested ? "Dispatch asked you to park this load" : step.detail}</div>
+      )}
+      {step.kind === "arrive_delivery" && !openingPlanner && !arriveCardPending && snap && plannedDeliveries(snap.deliveries).length > 1 && (
+        <div style={{ textAlign: "center", marginTop: 6 }}>
+          <div style={{ fontSize: 12, color: muted, marginBottom: 4 }}>Going to a different stop first?</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+            {plannedDeliveries(snap.deliveries).slice(1).map((d) => (
+              <button key={d.delivery_id} type="button" className="dash-press" onClick={() => goToStopFirst(d.delivery_id)}
+                style={{ border: "1px solid rgba(255,255,255,0.25)", background: "transparent", color: "#fff", padding: "7px 10px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>{deliveryName(d)}</button>
+            ))}
+          </div>
+        </div>
       )}
       {sigDelivery && !openingPlanner && (
         <button type="button" className="dash-press" onClick={() => setConsigneeSignOpen(true)}

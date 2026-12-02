@@ -38,7 +38,7 @@ import { airMiles, locationTitle } from "@/lib/trips/deliveryLocations";
 
 import { applyStartLoad, buildStartLoad, lastShipperCustomer, openTripForDriver, dispatchedForDriver, beginDispatched, truckBeginMiles, tripChildren, type StartLoadDelivery } from "@/lib/trips/tripLogic";
 import { unlinkCancelledLoad } from "@/lib/trips/tripLogic";
-import { activePickup, arriveDelivery, undoableArrival, undoArrivePickup, undoArriveDelivery, closePickupNoLoad, canCancelLoad, onBoard } from "@/lib/trips/tripFlow";
+import { activePickup, arriveDelivery, resequenceDelivery, undoableArrival, undoArrivePickup, undoArriveDelivery, closePickupNoLoad, canCancelLoad, onBoard } from "@/lib/trips/tripFlow";
 import type { TripCompartmentLoadRow, TripDeliveryRow, TripRow } from "@/lib/trips/types";
 
 import { getPhoneReading } from "@/lib/position/usePhoneReading";
@@ -388,5 +388,10 @@ export function useHomeRacks(p: ReturnType<typeof useHomeStamp>) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoArrive, step.kind, store, userId, openTrip?.trip_id]);
-  return { ...p, tapFuel, workingPickup, canNoLoad, plannedProducts, onNoLoadSubmit, arrivalTarget, arrival, learnArrival, autoBlocked, undoable, undoName, doUndoArrival, hopPickup, dutyStop, stopName, sigDelivery, offAsk, stillWorking, submitOffWhy, shiftPromptShown, canCancelNow, arriveCardPending, answerStop, logDutyDelay, hopToAnotherRack } as const;
+  // The order of stops is a suggestion: going to a different one first just moves it to the front.
+  const goToStopFirst = (deliveryId: string) => {
+    if (!store || !userId || !openTrip) return;
+    if (resequenceDelivery(store, { userId, deliveryId, tripId: openTrip.trip_id, ...clock() })) void syncNow();
+  };
+  return { ...p, goToStopFirst, tapFuel, workingPickup, canNoLoad, plannedProducts, onNoLoadSubmit, arrivalTarget, arrival, learnArrival, autoBlocked, undoable, undoName, doUndoArrival, hopPickup, dutyStop, stopName, sigDelivery, offAsk, stillWorking, submitOffWhy, shiftPromptShown, canCancelNow, arriveCardPending, answerStop, logDutyDelay, hopToAnotherRack } as const;
 }

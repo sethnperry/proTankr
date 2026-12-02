@@ -32,6 +32,7 @@ import {
   takeOverTrip,
   timesProblem,
   tripSnapshot,
+  resequenceDelivery,
 } from "./tripFlow.ts";
 import type { TripPickupRow, TripRow } from "./types.ts";
 
@@ -525,4 +526,26 @@ test("otherTripsAboard: product aboard on another live trip blocks a second load
   assert.deepEqual(otherTripsAboard(trips, comps, "T", null).map((t) => t.trip_id), ["a"]);
   assert.equal(otherTripsAboard(trips, comps, "T", "a").length, 0);
   assert.equal(otherTripsAboard(trips, comps, null, null).length, 0);
+});
+
+test("stops can be delivered out of order: swap one to the front, and an arrived stop always leads", () => {
+  const { s, newId, trip, snap, getTrip } = setup({ deliveries: [{ locationId: null, oneOffName: "Store A", deliveryType: "drop" }, { locationId: null, oneOffName: "Store B", deliveryType: "drop" }, { locationId: null, oneOffName: "Store C", deliveryType: "drop" }] });
+  const byName = (n: string) => snap().deliveries.find((d) => d.one_off_name === n)!;
+  const c = byName("Store C");
+  assert.equal(resequenceDelivery(s, { userId: ME, deliveryId: c.delivery_id, tripId: trip.trip_id, now: NOW, newId }), true);
+  assert.deepEqual([...snap().deliveries].sort((a, b) => a.seq - b.seq).map((d) => d.one_off_name), ["Store C", "Store B", "Store A"]);
+  assert.equal(resequenceDelivery(s, { userId: ME, deliveryId: c.delivery_id, tripId: trip.trip_id, now: NOW, newId }), false, "already first: nothing to do");
+  // Load first so the trip is headed to its stops, then arrive at B while C is the suggested first.
+  arrivePickup(s, { userId: ME, pickup: snap().pickups[0], now: NOW, newId });
+  linkLoadToOpenTrip(s, { userId: ME, loadId: "L1", pickup: { terminalId: "term-1", rackId: null }, now: NOW, newId });
+  s.put("trip_pickups", { pickup_id: snap().pickups[0].pickup_id, begin_at: NOW.toISOString() });
+  recordLoadCompleted(s, { userId: ME, loadId: "L1", readings: [reading(1, 4000)], now: NOW, newId });
+  const pickup = snap().pickups[0];
+  confirmLoaded(s, { userId: ME, companyId: "co", trailerId: "trailer-1", pickup, times: defaultStepTimes(NOW, 10, pickup.arrived_at), delayReasonId: null, delayNote: null, odometer: null, compartments: snap().compLoads.map((x) => ({ ...x, bol_number: "B1", supplier: "Sup" })), signed: true, now: NOW, newId });
+  assert.equal(nextStep(getTrip(), snap()).kind, "arrive_delivery");
+  const b = byName("Store B");
+  s.put("trip_deliveries", { delivery_id: b.delivery_id, arrived_at: NOW.toISOString() });
+  const step = nextStep(getTrip(), snap());
+  assert.equal(step.kind, "finish_delivery");
+  assert.equal((step as { delivery: { one_off_name: string } }).delivery.one_off_name, "Store B");
 });

@@ -125,6 +125,8 @@ export type TripDeliveryRow = Synced & {
   consignee_signature: string | null;
   // Minutes over the drop estimate the driver said had no reason (20261033000000).
   unaccounted_delay_min?: number | null;
+  // What dispatch planned for this stop (advisory; the driver may change it).
+  planned_comps?: TripPickupRow["planned_comps"];
   // Optional copy of the Delivery Receipt to the customer (20261209000000).
   dr_copy_enabled?: boolean;
   dr_copy_to?: string | null;

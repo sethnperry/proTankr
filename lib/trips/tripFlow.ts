@@ -116,7 +116,9 @@ export function nextStep(
     const last = s.pickups[s.pickups.length - 1];
     return { kind: "next_rack", label: "Next Rack", detail: `Couldn't load${last.name ? ` at ${last.name}` : ""}. Pick the next terminal.` };
   }
-  const next = plannedDeliveries(s.deliveries)[0];
+  // A stop already arrived at comes first, even when it isn't the lowest seq (stops may be delivered out of order).
+  const planned = plannedDeliveries(s.deliveries);
+  const next = planned.find((d) => d.arrived_at) ?? planned[0];
   if (!next) return { kind: "add_delivery", label: "Add Delivery", detail: "Where is this load going?" };
   const name = deliveryName(next);
   if (!next.arrived_at) {
@@ -522,6 +524,21 @@ export function arriveDelivery(store: TripStoreLike, args: { userId: string; del
   });
 }
 
+/**
+ * Make a planned stop the next one: it swaps places with whichever stop is first, so the usual Arrive and Finish steps just work.
+ * The order of stops is only a suggestion; the driver may go to any of them first. Returns false when there is nothing to do.
+ */
+export function resequenceDelivery(store: TripStoreLike, args: { userId: string; deliveryId: string; tripId: string } & Clock): boolean {
+  const planned = plannedDeliveries(store.list("trip_deliveries", (d) => d.trip_id === args.tripId));
+  const first = planned[0];
+  const pick = planned.find((d) => d.delivery_id === args.deliveryId);
+  if (!first || !pick || first.delivery_id === pick.delivery_id || first.arrived_at || pick.arrived_at) return false;
+  store.put("trip_deliveries", { delivery_id: first.delivery_id, seq: pick.seq });
+  store.put("trip_deliveries", { delivery_id: pick.delivery_id, seq: first.seq });
+  logEvent(store, args.newId, { trip_id: args.tripId, event_type: "delivery_resequenced", occurred_at: args.now.toISOString(), actor_id: args.userId, delivery_id: pick.delivery_id, payload: { swapped_with: first.delivery_id } });
+  return true;
+}
+
 export type DeliveryDestination = { locationId: string | null; oneOffName: string | null; deliveryType: DeliveryType };
 
 // Split (§9): compartments that go somewhere else become a new delivery on
@@ -813,6 +830,16 @@ export function compartmentsForDelivery(
     deliveries.filter((d) => d.status === "planned" && d.delivery_id !== deliveryId).map((d) => d.delivery_id),
   );
   return onBoard(compLoads).filter((c) => c.delivery_id === deliveryId || !c.delivery_id || !otherPlanned.has(c.delivery_id));
+}
+
+/**
+ * Whether dispatch planned this compartment for this stop: true or false when dispatch planned compartments for it, null when it
+ * didn't say (then everything is a candidate, as before). Advisory only: the driver can still send any compartment anywhere.
+ */
+export function plannedForStop(delivery: Pick<TripDeliveryRow, "planned_comps">, compNumber: number): boolean | null {
+  const list = delivery.planned_comps;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return list.some((p) => Number(p.comp_number) === compNumber);
 }
 
 // Compartment → tank prefill from the location's saved tanks: the tank that

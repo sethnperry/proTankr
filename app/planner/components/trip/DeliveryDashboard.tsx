@@ -61,6 +61,7 @@ import {
   needsDelayReason,
   unexplainedWait,
   suggestTank,
+  plannedForStop,
   timesProblem,
   type DeliveredCompartment,
   type DeliveryTankReading,
@@ -469,7 +470,7 @@ export function DeliveryDashboard({
     const ch: Record<string, string> = {};
     for (const c of compartments) {
       ch[c.compartment_load_id] = d?.choice?.[c.compartment_load_id]
-        ?? c.tank_number ?? suggestTank(c.product_id, locationTanks) ?? "";
+        ?? c.tank_number ?? (plannedForStop(delivery, c.comp_number) === false ? null : suggestTank(c.product_id, locationTanks)) ?? "";
     }
     setChoice(ch);
     setSection(null);
@@ -492,7 +493,7 @@ export function DeliveryDashboard({
       const next = { ...m };
       for (const c of compartments) {
         if (next[c.compartment_load_id] == null) {
-          next[c.compartment_load_id] = c.tank_number ?? suggestTank(c.product_id, locationTanks) ?? "";
+          next[c.compartment_load_id] = c.tank_number ?? (plannedForStop(delivery, c.comp_number) === false ? null : suggestTank(c.product_id, locationTanks)) ?? "";
           changed = true;
         }
       }
