@@ -53,7 +53,7 @@ export function useSoloData(props: Props, s: ReturnType<typeof useSoloState>) {
       supabase
         .from("trucks")
         .select(
-          "truck_id, truck_name, active, region, local_area, current_region, current_local_area, status_code, status_notes, sub_status, is_straight_truck",
+          "truck_id, truck_name, active, region, local_area, current_region, current_local_area, status_code, status_notes, sub_status, is_tank_wagon",
         )
         .eq("company_id", companyId)
         .eq("active", true)
@@ -65,7 +65,7 @@ export function useSoloData(props: Props, s: ReturnType<typeof useSoloState>) {
         )
         .eq("company_id", companyId)
         .eq("active", true)
-        // A straight truck's body is part of the truck, and dollies belong to the Set Builder: neither is picked as a trailer.
+        // A tank wagon's body is part of the truck, and dollies belong to the Set Builder: neither is picked as a trailer.
         .eq("is_integral_body", false)
         .eq("unit_kind", "trailer")
         .order("trailer_name"),

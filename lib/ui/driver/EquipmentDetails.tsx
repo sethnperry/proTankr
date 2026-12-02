@@ -840,8 +840,8 @@ function TruckModal({ truck, companyId, onClose, onDone, myRole }: {
   const [region,    setRegion]    = useState(truck?.region ?? "");
   const [localArea, setLocalArea] = useState(truck?.local_area ?? "");
   const [active,    setActive]    = useState(truck?.active ?? true);
-  const [straight, setStraight] = useState<boolean>(!!(truck as any)?.is_straight_truck);
-  const [straightTouched, setStraightTouched] = useState(false); // only saved once the box was used (the parent's list may not carry the column)
+  const [wagon, setWagon] = useState<boolean>(!!(truck as any)?.is_tank_wagon);
+  const [wagonTouched, setWagonTouched] = useState(false); // only saved once the box was used (the parent's list may not carry the column)
   // 2026-08-29 rework: front page (required fields) vs. Details (everything
   // else, unchanged) -- one form/save either way, this only controls what's
   // currently visible. "Service Schedule" (serviceOpen) always opens
@@ -925,7 +925,7 @@ function TruckModal({ truck, companyId, onClose, onDone, myRole }: {
       hazmat_lic_expiration_date: hazLicExp || null, hazmat_lic_enforcement_date: hazLicEnf || null, hazmat_lic_notes: hazLicNotes || null,
       inner_bridge_expiration_date: ibExp || null, inner_bridge_enforcement_date: ibEnf || null, inner_bridge_notes: ibNotes || null,
       reg_notes: regNotes || null, notes: notes || null,
-      ...(straightTouched ? { is_straight_truck: straight } : {}),
+      ...(wagonTouched ? { is_tank_wagon: wagon } : {}),
     };
     let truckId = truck?.truck_id;
     if (isNew) {
@@ -1016,8 +1016,8 @@ function TruckModal({ truck, companyId, onClose, onDone, myRole }: {
           />
           {canEditRestricted && (
             <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, fontSize: 14 }}>
-              <input type="checkbox" checked={straight} onChange={(e) => { setStraight(e.target.checked); setStraightTouched(true); }} />
-              Straight truck (built-in tank, no trailer)
+              <input type="checkbox" checked={wagon} onChange={(e) => { setWagon(e.target.checked); setWagonTouched(true); }} />
+              Tank wagon (built-in tank, no trailer)
             </label>
           )}
 

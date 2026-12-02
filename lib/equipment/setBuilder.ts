@@ -1,6 +1,6 @@
 // lib/equipment/setBuilder.ts
 //
-// Building a set (a double or triple, a straight truck with a pup) out of parked preloads. Pure math: a unit's tare from a
+// Building a set (a double or triple, a tank wagon with a pup) out of parked preloads. Pure math: a unit's tare from a
 // scale reading, the set's gross against its limit, and which trailer leads. The heavier loaded trailer goes in the lead;
 // switching is allowed but warned about, because a heavy tail makes the combination unstable.
 

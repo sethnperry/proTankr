@@ -1,7 +1,7 @@
 "use client";
 // app/planner/components/equipment/SetBuilderSheet.tsx
 //
-// Build a set (a double, or a straight truck or tractor with a pup) from trailers parked preloaded. Each unit's tare comes
+// Build a set (a double, or a tank wagon or tractor with a pup) from trailers parked preloaded. Each unit's tare comes
 // from a scale reading (power unit alone, then power unit plus the unit) and is saved so the next set can skip it. The
 // set's gross is checked against the limit; the heavier loaded trailer goes in the lead, and switching warns.
 

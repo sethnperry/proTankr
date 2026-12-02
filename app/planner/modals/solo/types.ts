@@ -17,7 +17,7 @@ export type TruckRow = {
   status_code: string | null;
   status_notes: string | null;
   sub_status: string | null;
-  is_straight_truck?: boolean | null;
+  is_tank_wagon?: boolean | null;
 };
 export type TrailerRow = {
   trailer_id: string;
