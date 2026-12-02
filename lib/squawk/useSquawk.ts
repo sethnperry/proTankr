@@ -96,6 +96,12 @@ async function fetchUnread(): Promise<UnreadRow[]> {
 }
 const total = (d: unknown) => ((d as UnreadRow[] | undefined) ?? []).reduce((a, r) => a + Number(r.n), 0);
 
+/** The unread counts alone, with no subscription of its own (the page's useSquawkAlerts keeps them current). */
+export function useSquawkUnread(userId: string | null) {
+  const q = useQuery({ queryKey: ["squawk", "unread", userId], enabled: !!userId, staleTime: 5 * 60_000, queryFn: fetchUnread });
+  return q.data ?? [];
+}
+
 /** Unread counts by channel, and the realtime subscription that keeps them (and any open feed) current. */
 export function useSquawkAlerts(userId: string | null, onNew?: () => void) {
   const qc = useQueryClient();

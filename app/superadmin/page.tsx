@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { ConnectedDashHeader, ConnectedDashFooter, SharedToolsPanel } from "@/app/planner/components/dash/ConnectedDash";
 import { DashStyles } from "@/app/planner/home/dashLook";
 import SuperDeskModal from "./SuperDeskModal";
+import { useOpenSquawkListener } from "@/app/planner/components/squawk/SquawkBanner";
 import SuperSquawkModal, { useSupportInbox } from "./SuperSquawkModal";
 import { SUPPORT_NAME } from "@/lib/squawk/squawk";
 import { supabase } from "@/lib/supabase/client";
@@ -53,6 +54,7 @@ export default function ProTankrDashPage() {
   const [busy, setBusy] = useState(false);
   const [deskOpen, setDeskOpen] = useState(false);
   const [squawkOpen, setSquawkOpen] = useState(false);
+  useOpenSquawkListener(() => setSquawkOpen(true));
   useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("squawk")) setSquawkOpen(true); }, []);
   const [adminId, setAdminId] = useState("");
   useEffect(() => { void supabase.auth.getUser().then((r) => setAdminId(r.data.user?.id ?? "")); }, []);

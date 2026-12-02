@@ -14,6 +14,7 @@ import { topUnread, totalUnread, type SquawkCtx } from "@/lib/squawk/squawk";
 import type { ToolItem } from "@/app/planner/home/DashboardChrome";
 import SuperSquawkModal from "@/app/superadmin/SuperSquawkModal";
 import { SquawkSheet } from "./SquawkSheet";
+import { useOpenSquawkListener } from "./SquawkBanner";
 
 export function useSquawkTool(): { item: ToolItem; node: React.ReactNode } {
   const id = useDashIdentity();
@@ -41,6 +42,7 @@ export function useSquawkTool(): { item: ToolItem; node: React.ReactNode } {
   }), [userId, id.isSuperAdmin, id.companyId, city, myArea.region, myArea.localArea, held]);
   const cities = useMemo(() => [...new Set(terminals.filter((t) => t.city && (t as any).state).map((t) => `${t.city}|${(t as any).state}`))].sort().map((v) => ({ value: v, label: v.replace("|", ", ") })), [terminals]);
   const top = topUnread(unread), n = totalUnread(unread);
+  useOpenSquawkListener((t) => { if (t === "support" && id.isSuperAdmin) { setInbox(true); return; } setType(t); setOpen(true); });
   const item: ToolItem = {
     icon: "radio", label: "Squawk", sub: n ? `${n} new` : null, subColor: n ? "#60a5fa" : undefined,
     onClick: () => { if (top?.type === "support" && id.isSuperAdmin) { setInbox(true); return; } setType(top?.type ?? null); setOpen(true); },

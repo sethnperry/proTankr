@@ -153,6 +153,7 @@ import { ParkedPreloadsCard } from "../components/trip/DashboardCards";
 import FuelSheet from "../components/fuel/FuelSheetHost";
 import { ExpiryFixSheet } from "../components/expiry/ExpiryFixSheet";
 import { DispatchedCard } from "./DispatchedCard";
+import { useOpenSquawkListener } from "../components/squawk/SquawkBanner";
 import SuperSquawkModal from "@/app/superadmin/SuperSquawkModal";
 
 // Sheets that only open on a tap load after the page is up, not before it can draw.
@@ -165,6 +166,7 @@ import { SquawkSheet, DropSiteSheet, StartLoadSheet, LoadedSheet, LocationPicker
 
 export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
   const [supportInbox, setSupportInbox] = React.useState(false);
+  useOpenSquawkListener((t) => { if (t === "support" && h.shell.isSuperAdmin) { setSupportInbox(true); return; } h.setSquawkType(t); h.setSquawkOpen(true); });
   const {
     L,
     aboard,
@@ -1025,13 +1027,6 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         </div>
       )}
 
-      {squawkTop && !squawkOpen && (
-        <button type="button" className="dash-press" onClick={() => { if (squawkTop.type === "support" && shell.isSuperAdmin) { setSupportInbox(true); return; } setSquawkType(squawkTop.type); setSquawkOpen(true); }}
-          style={{ ...card, display: "flex", alignItems: "center", gap: 10, width: "100%", marginBottom: 14, textAlign: "left", color: "#fff", cursor: "pointer", borderColor: "rgba(96,165,250,0.55)" }}>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 800 }}>Squawk · {squawkNew} new<span style={{ color: muted, fontWeight: 600 }}> in {SQUAWK_TYPES.find((c) => c.type === squawkTop.type)?.label ?? "a channel"}</span></span>
-          <span style={{ color: muted }}>›</span>
-        </button>
-      )}
       {notice && (
         <div style={{ ...card, marginBottom: 14, borderColor: "rgba(74,222,128,0.5)", display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{notice.text}</span>

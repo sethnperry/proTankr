@@ -11,14 +11,18 @@ import { ToolPanel, type ToolItem } from "@/app/planner/home/DashboardChrome";
 import { usePending } from "@/lib/ui/pending";
 import { DashHeader } from "./DashHeader";
 import { DashFooter } from "./DashFooter";
+import { SquawkBanner } from "../squawk/SquawkBanner";
 
 export function ConnectedDashHeader({ current, line, right }: { current: DashboardId; line?: React.ReactNode; right?: React.ReactNode }) {
   const id = useDashIdentity();
   const dashboards = reachableDashboards(id.role, id.isSuperAdmin, id.isSolo);
   return (
+    <>
+    <SquawkBanner userId={id.userId || null} />
     <DashHeader current={current} dashboards={dashboards} memberships={id.memberships} activeCompanyId={id.companyId}
       switching={id.switching} onSwitchCompany={(c) => void id.switchCompany(c)}
       line={line ?? id.companyName} right={right} showCompanies={!id.isSuperAdmin} />
+    </>
   );
 }
 
