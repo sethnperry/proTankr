@@ -39,7 +39,7 @@ export function StartLoadSheet({
   initial,
   pickupLabel,
   pickupTerminalId,
-  onChangePickup, usedExtra, onRunNow,
+  onChangePickup, usedExtra, onRunNow, onCancelTrip,
   suppliers,
   onAddSupplier,
   presets,
@@ -84,6 +84,7 @@ export function StartLoadSheet({
   onChangePickup: () => void;
   usedExtra?: Set<string>; // split load: saved extra pickups already used, which can't be removed
   onRunNow?: () => void; // a dispatched load being edited: start it now
+  onCancelTrip?: () => void; // cancel lives here, set apart from Save, so it can't be tapped by accident
   suppliers: SupplierRow[];
   onAddSupplier: (name: string) => SupplierRow | null;
   presets: PresetSummary[];
@@ -265,6 +266,7 @@ export function StartLoadSheet({
             {editing ? "Save" : "Add load"}
           </button>
           {onRunNow && <button type="button" disabled={busy} onClick={onRunNow} style={{ width: "100%", marginTop: 8, padding: "14px 0", borderRadius: 2, border: "1px solid rgba(255,255,255,0.3)", background: "transparent", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>Run this load</button>}
+          {onCancelTrip && editing && <button type="button" onClick={onCancelTrip} style={{ width: "100%", marginTop: 18, padding: "12px 0", borderRadius: 2, border: "1px solid rgba(248,113,113,0.5)", background: "transparent", color: "#f87171", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Cancel this trip</button>}
         </div>
       }
     >

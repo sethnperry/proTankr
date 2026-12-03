@@ -267,6 +267,7 @@ export function DispatchDashboardView(props: {
   header?: (controls: React.ReactNode) => React.ReactNode;
   footer?: React.ReactNode;
   dispatchedBoard?: React.ReactNode; // loads sent to drivers, not begun yet
+  changesBoard?: React.ReactNode; // what drivers changed on their planned moves, and why
   drivers?: React.ReactNode;  // driver picker (side column); omitted when the planner holds it
   tools: ToolItem[];
 }) {
@@ -359,6 +360,7 @@ export function DispatchDashboardView(props: {
         }
         right={
           <>
+            {p.changesBoard && (<><SectionLabel first>Changed by drivers</SectionLabel>{p.changesBoard}</>)}
             {live ? <>{p.liveBoard}</> : (
               <>
                 {p.tripPanel && (<><SectionLabel first>Trip Panel</SectionLabel>{p.tripPanel}</>)}

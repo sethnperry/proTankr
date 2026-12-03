@@ -131,10 +131,10 @@ const CANCEL_STYLE: React.CSSProperties = { flex: 1, padding: "10px 0", borderRa
  * delay to log but a load can still be cancelled, and a load with product aboard can't be cancelled (park it or
  * deliver it). Cancel asks first; what follows (the reasons, then the odometer, time and place) is the page's own flow.
  */
-export function DelayButton({ leg, onCancel, cancelWord = "load", ...rest }: Omit<CoreProps, "leg" | "flush"> & { leg: DelayLeg | null; onCancel?: () => void; cancelWord?: "load" | "move" }) {
+export function DelayButton({ leg, onCancel, cancelWord = "load", menu, ...rest }: Omit<CoreProps, "leg" | "flush"> & { leg: DelayLeg | null; onCancel?: () => void; cancelWord?: "load" | "move"; /** A neutral Trips button in the Cancel spot: cancelling moves into each trip's edit screen. */ menu?: { label: string; onClick: () => void } }) {
   const [confirm, setConfirm] = useState(false);
   const sb: React.CSSProperties = { flex: 1, padding: "11px 0", borderRadius: 2, fontSize: 13, fontWeight: 800, cursor: "pointer", border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "#fff" };
-  const cancelBtn = onCancel ? <button type="button" onClick={() => setConfirm(true)} style={CANCEL_STYLE}>Cancel {cancelWord}</button> : null;
+  const cancelBtn = menu ? <button type="button" onClick={menu.onClick} style={{ ...sb, flex: 1 }}>{menu.label}</button> : onCancel ? <button type="button" onClick={() => setConfirm(true)} style={CANCEL_STYLE}>Cancel {cancelWord}</button> : null;
   const confirmBlock = confirm && onCancel ? (
     <div style={{ marginTop: 8, padding: 12, border: "1px solid rgba(248,113,113,0.55)", borderRadius: 2, background: "rgba(248,113,113,0.06)" }}>
       <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>Cancel this {cancelWord}?</div>
@@ -158,7 +158,7 @@ export function DelayButton({ leg, onCancel, cancelWord = "load", ...rest }: Omi
       </>
     );
   }
-  if (!onCancel) return leg ? <DelayCore leg={leg} {...rest} /> : null;
+  if (!onCancel && !menu) return leg ? <DelayCore leg={leg} {...rest} /> : null;
   return (
     <>
       <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "stretch" }}>

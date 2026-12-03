@@ -374,6 +374,8 @@ export type EmptyMoveRow = Synced & {
   billable: boolean | null; notes: string | null; source: "app" | "geotab" | "manual";
   // Planned moves (dispatch, or a driver planning the day): waiting until begun.
   dispatched?: boolean; planned_start_at?: string | null; dispatched_by?: string | null; dispatch_seq?: number | null; planned_note?: string | null;
+  // Driver edits (20261215000000): the plan as dispatch sent it, and a log of every change with who, when, what and why.
+  original_plan?: Record<string, unknown> | null; edit_log?: Record<string, unknown>[] | null; last_edited_by?: string | null; last_edited_at?: string | null;
 };
 
 export type SlfAttestationRow = Synced & {

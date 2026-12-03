@@ -3,6 +3,9 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { TripsMenuSheet, type TripsMenuRow } from "../components/trip/TripsMenuSheet";
+import { EditMoveSheet } from "../components/trip/EditMoveSheet";
+import { CancelDispatchedSheet } from "../components/trip/CancelDispatchedSheet";
 import { FixShiftSheet } from "../components/shift/FixShiftSheet";
 import { unendedShifts } from "@/lib/shifts/unended";
 import { RunTripSheet } from "../components/trip/RunTripSheet";
@@ -535,6 +538,12 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     setRunOpen,
     fixShiftOpen,
     setFixShiftOpen,
+    tripsMenuOpen,
+    setTripsMenuOpen,
+    editMoveId,
+    setEditMoveId,
+    cancelDispatchedId,
+    setCancelDispatchedId,
     runTrip,
     setBuilderOpen,
     setSetBuilderOpen,
@@ -579,6 +588,26 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
   const plannedMoves = userId ? dispatchedMovesFor(emptyMoves.moves, userId) : [];
   const placeName = (id: string | null, text: string | null) => { const l = id ? locations.find((x) => x.location_id === id) : null; return l ? locationTitle(l) : text || "—"; };
   const trailerNameOf = (id: string | null) => (id ? ((equipment as { trailerNameById?: Record<string, string> }).trailerNameById?.[id] ?? null) : null);
+  // The Trips button: every trip and move held today, in order. Each opens its own edit screen; cancel lives inside.
+  const truckNameOf = (id: string | null) => (id ? ((equipment as { truckNameById?: Record<string, string> }).truckNameById?.[id] ?? null) : null);
+  const editMove = emptyMoves.moves.find((m) => m.move_id === editMoveId) ?? null;
+  const tripsMenuRows: TripsMenuRow[] = (() => {
+    const rows: TripsMenuRow[] = [];
+    let n = 0;
+    if (openTrip) {
+      n++;
+      const pk = children?.pickup, d0 = children?.deliveries?.[0];
+      rows.push({ key: "open", label: `Edit trip ${n}`, tag: "In progress", sub: [pk?.name ?? "Pickup", d0 ? deliveryName(d0) : null].filter(Boolean).join(" → "), onClick: () => { setError(null); setSheetOpen(true); } });
+    }
+    if (emptyMoves.current && !openTrip) rows.push({ key: "move-now", label: "Edit move", tag: "In progress", sub: stepText(emptyMoves.current, { place: placeName, trailer: trailerNameOf }), onClick: () => setEditMoveId(emptyMoves.current!.move_id) });
+    for (const it of dispatchedItems) {
+      n++;
+      rows.push({ key: it.trip.trip_id, label: `Edit trip ${n}`, tag: it.trip.planned_start_at ? new Date(it.trip.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null, sub: [it.terminal, it.delivery ? `to ${it.delivery}` : null].filter(Boolean).join(" · ") || "Dispatched load", onClick: () => openDispatchedEdit(it.trip.trip_id) });
+    }
+    for (const m of plannedMoves) rows.push({ key: m.move_id, label: "Edit move", tag: m.planned_start_at ? new Date(m.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null, sub: stepText(m, { place: placeName, trailer: trailerNameOf }), onClick: () => setEditMoveId(m.move_id) });
+    return rows;
+  })();
+  const hasTrips = tripsMenuRows.length > 0;
   const myShiftEvents = store && userId ? store.list("shift_events", (e) => e.user_id === userId) : [];
   return (
     <DashLookProvider value={L}>
@@ -750,10 +779,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           </button>
         </div>
       )}
-      {(delayLeg || canCancelNow || (!!emptyMoves.current && !openTrip)) && !openingPlanner && (
+      {(delayLeg || hasTrips) && !openingPlanner && (
         <DelayButton leg={delayLeg ? runningDelay?.leg ?? delayLeg : null} running={runningDelay} onStart={startDelay} onEnd={() => endDelay()}
-          cancelWord={canCancelNow ? "load" : "move"}
-          onCancel={canCancelNow ? () => { setCancelErr(null); setCancelOpen(true); } : emptyMoves.current && !openTrip ? () => { emptyMoves.discard(emptyMoves.current!.move_id); } : undefined}
+          menu={hasTrips ? { label: `Trips${tripsMenuRows.length > 1 ? ` (${tripsMenuRows.length})` : ""}`, onClick: () => setTripsMenuOpen(true) } : undefined}
           rackActions={canNoLoad ? { onAnotherRack: () => { setNoLoadErr(null); setNoLoadOpen(true); } } : undefined} />
       )}
       {gaugingAsk && <GaugingAskSheet terminalId={gaugingAsk.id} terminalName={gaugingAsk.name} onClose={() => setGaugingAsk(null)} />}
@@ -879,15 +907,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           </div>
         );
       })()}
-      {/* Just above the trip card: Edit trip on the left, the order and PTD on the right. */}
+      {/* Just above the trip card: the order and PTD on the right. Editing a trip is in the Trips button. */}
       {openTrip && (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "6px 0 12px" }}>
-          {/* Always available (the supplier, order numbers and planned stops can change mid-trip). Stops already
-              arrived at, loaded or finished are kept as they are when the trip is saved. */}
-          <button type="button" onClick={() => { setError(null); setSheetOpen(true); }}
-            style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: LOOK.muted, textTransform: "uppercase", whiteSpace: "nowrap" }}>
-            Edit trip
-          </button>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", margin: "6px 0 12px" }}>
           <button type="button" onClick={() => nav.go("ptd", `/planner/trips/${openTrip.trip_id}`)} {...busyProps(nav.is("ptd"))} aria-label="Open the PTD"
             className="dash-num"
             style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 18, fontWeight: 700, color: LOOK.muted, display: "flex", alignItems: "baseline", gap: 8, whiteSpace: "nowrap" }}>
@@ -1517,6 +1539,13 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
       <FixShiftSheet open={fixShiftOpen} onClose={() => setFixShiftOpen(false)} events={myShiftEvents}
         onFix={(startIso, endIso) => { if (companyId && userId) { recordShiftEvent(getTripStore(userId), { companyId, userId, actorId: userId, type: "shift_end", at: endIso, payload: { corrected: true, corrects_start: startIso } }); void syncNow(); } }} />
+      <TripsMenuSheet open={tripsMenuOpen} onClose={() => setTripsMenuOpen(false)} rows={tripsMenuRows} onAddLoad={() => runTrip("add")} />
+      <EditMoveSheet open={!!editMove} move={editMove} onClose={() => setEditMoveId(null)} companyId={companyId} userId={userId ?? ""}
+        names={{ truck: truckNameOf, trailer: trailerNameOf, place: (id, t) => (id || t ? placeName(id, t) : null) }} locations={locations} tanks={locList.tanks} onLocationAdded={() => void locList.reload()}
+        onSave={(patch) => { emptyMoves.beginPlanned(patch); setEditMoveId(null); setNotice({ text: "Move updated. Dispatch will see what changed and why.", tripId: null }); }}
+        onCancelMove={(patch) => { emptyMoves.beginPlanned(patch); setEditMoveId(null); setNotice({ text: "Move cancelled. It stays on the record with your reason.", tripId: null }); }} />
+      <CancelDispatchedSheet open={!!cancelDispatchedId} label={(() => { const it = dispatchedItems.find((d) => d.trip.trip_id === cancelDispatchedId); return it ? [it.terminal, it.delivery ? `to ${it.delivery}` : null].filter(Boolean).join(" · ") : "This load"; })()} onClose={() => setCancelDispatchedId(null)}
+        onConfirm={(reason, note) => { if (store && userId && cancelDispatchedId) { store.put("trips", { trip_id: cancelDispatchedId, status: "cancelled", cancel_reasons: [reason], cancel_note: note, cancelled_at: new Date().toISOString(), cancelled_by: userId } as never); void syncNow(); } setCancelDispatchedId(null); setSheetOpen(false); setEditDispatchedId(null); setNotice({ text: "Trip cancelled. It stays on the record with your reason.", tripId: null }); }} />
       <RunTripSheet open={runOpen} onClose={() => setRunOpen(false)}
         dispatched={dispatchedItems.map((d) => ({ tripId: d.trip.trip_id, title: [d.terminal, d.place].filter(Boolean).join(" · ") || "Dispatched load", sub: [d.delivery ? `to ${d.delivery}` : null, d.order ? `Order ${d.order}` : null].filter(Boolean).join(" · "), when: d.trip.planned_start_at ? new Date(d.trip.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null }))}
         onDispatched={(id) => runTrip("dispatched", id)} onNewLoad={() => runTrip("new")} onAddToDay={() => runTrip("add")} onEmptyMove={() => runTrip("empty")} />
@@ -1605,6 +1634,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         pickupLabel={dispatchedPickup ? [dispatchedPickup.name, [dispatchedPickup.city, dispatchedPickup.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : editing && children?.pickup?.load_id ? children.pickup.name ?? pickupLabel : pickupLabel}
         pickupTerminalId={dispatchedPickup ? String(dispatchedPickup.terminal_id) : editing && children?.pickup?.load_id ? (children.pickup.terminal_id ? String(children.pickup.terminal_id) : null) : (location.selectedTerminalId ? String(location.selectedTerminalId) : null)}
         usedExtra={new Set([...(children?.pickups ?? []), ...(dChildren?.pickups ?? [])].filter((x) => x.load_id || x.arrived_at || x.left_at || x.outcome).map((x) => x.pickup_id))}
+        onCancelTrip={editDispatchedId ? () => setCancelDispatchedId(editDispatchedId) : editing && openTrip ? () => { if (!canCancelNow) { setNotice({ text: "This trip has product aboard, so it can't be cancelled. Park it or deliver it first.", tripId: null }); setSheetOpen(false); return; } setSheetOpen(false); setCancelErr(null); setCancelOpen(true); } : undefined}
         onRunNow={editDispatchedId ? () => { const id = editDispatchedId; setSheetOpen(false); setEditDispatchedId(null); setPlanEquip(null); runTrip("dispatched", id); } : undefined}
         onChangePickup={() => { startPickupChange(); if (location.selectedCity) shell.setTermOpen(true); else shell.setLocOpen(true); }}
         suppliers={suppliers}

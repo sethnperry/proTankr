@@ -1,3 +1,4 @@
+import type { EmptyMoveRow } from "../trips/types";
 "use client";
 // lib/dispatch/useDispatchData.ts
 //
@@ -424,6 +425,19 @@ export function useDispatchedTrips(companyId: string | null) {
   }, [companyId]);
   usePoll(load, [load]);
   return { trips, reload: load };
+}
+
+/** Planned moves a driver changed or cancelled in the last three days (their log has the who, when and why). */
+export function useMoveChanges(companyId: string | null) {
+  const [moves, setMoves] = useState<EmptyMoveRow[]>([]);
+  const load = useCallback(async () => {
+    if (!companyId) return;
+    const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+    const { data, error } = await supabase.from("empty_moves").select("*").eq("company_id", companyId).gte("last_edited_at", since).order("last_edited_at", { ascending: false }).limit(40);
+    if (!error) setMoves((data ?? []) as EmptyMoveRow[]);
+  }, [companyId]);
+  usePoll(load, [load]);
+  return { moves, reload: load };
 }
 
 /** Writes the rows a dispatch builds, parents first. Returns an error message or null. */

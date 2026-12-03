@@ -41,6 +41,7 @@
 // already reads, so this now agrees with that too instead of disagreeing
 // with two different "current" equipment views at once.
 
+import { MoveChangesBoard } from "./MoveChangesBoard";
 import { expiryStateFor, EXPIRY_COLOR, type ExpiryState } from "@/lib/expiry";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -111,7 +112,7 @@ import { useDeliveryLocationList, useTripSettings } from "@/lib/trips/useTripDat
 import { classifyLive } from "@/lib/dispatch/liveGroups";
 import { locationTitle } from "@/lib/trips/deliveryLocations";
 import { driveMinutesByDistance } from "@/lib/dispatch/forecast";
-import { useFleetReports, usePlanData, useConflictAcks, useDriverEquipment, useTripHistory, useTimelineSettings, useDispatchedTrips, writeDispatched, cancelDispatched, swapDispatched, useSupplierUsage, useCompanyContracts } from "@/lib/dispatch/useDispatchData";
+import { useFleetReports, usePlanData, useConflictAcks, useDriverEquipment, useTripHistory, useTimelineSettings, useDispatchedTrips, writeDispatched, cancelDispatched, swapDispatched, useSupplierUsage, useCompanyContracts, useMoveChanges } from "@/lib/dispatch/useDispatchData";
 import { onBoard, activePickup, plannedDeliveries } from "@/lib/trips/tripFlow";
 
 import { usePending } from "@/lib/ui/pending";
@@ -502,6 +503,7 @@ export default function DispatchPage() {
   const activeCallouts = useActiveCallouts(companyId || null);
   const [calloutsOpen, setCalloutsOpen] = useState(false);
   const calloutHit = useMemo(() => (tlDriverId ? calloutBlock(activeCallouts.rows, tlDriverId, startMs, Intl.DateTimeFormat().resolvedOptions().timeZone) : null), [activeCallouts.rows, tlDriverId, startMs]);
+  const moveChanges = useMoveChanges(companyId);
   const dispatchedShown = useMemo(() => dispatched.trips.filter((t) => driverInRegion(t.driver_id)), [dispatched.trips, regionOn, regionDriverIds]); // eslint-disable-line react-hooks/exhaustive-deps
   // ── Supplier allocation (contract limits vs loaded + booked) ──────────────
   const usageItems = useSupplierUsage(companyId || null);
@@ -924,6 +926,7 @@ export default function DispatchPage() {
           positions={livePositions} hos={fleetHos} geo={geo} delayedTrips={new Set(liveRows.filter((r) => r.delayed).map((r) => r.tripId))}
           terminalLL={terminalLLOf} locationLL={locationLLOf}
           onOpenTrip={openTrip} openingId={nav.openingId("trip")} />}
+        changesBoard={moveChanges.moves.length ? <MoveChangesBoard moves={moveChanges.moves} driverName={(id) => plan.roster.find((m) => m.user_id === id)?.display_name ?? "Driver"} /> : undefined}
         dispatchedBoard={!dispatchedShown.length ? undefined : <DispatchedBoard trips={dispatchedShown}
           driverName={(id) => plan.roster.find((m) => m.user_id === id)?.display_name ?? "Driver"}
           locationName={(id) => (id ? locList.locations.find((l) => l.location_id === id) : null) ? locationTitle(locList.locations.find((l) => l.location_id === id)!) : "Delivery"}
