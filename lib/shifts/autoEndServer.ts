@@ -24,6 +24,7 @@ export const SHIFT_IDLE_ASK = "shift_idle_ask";
 export const SHIFT_NEEDS_CONFIRM = "shift_needs_confirm";
 const OPEN = ["draft", "loading", "in_transit", "delivering"];
 const DAYS = 3;
+const OFF_DUTY_CLOSE_MIN = 30;
 
 export async function runAutoEndShifts(): Promise<{ asked: number; ended: number; flagged: number }> {
   const admin = getServiceSupabase();
@@ -66,6 +67,15 @@ export async function runAutoEndShifts(): Promise<{ asked: number; ended: number
       const lastActivityMs = Math.max(lastShiftEvent, lastTrip.get(o.userId) ?? 0, lastMove.get(o.userId) ?? 0) || null;
       const askedAtMs = o.events.filter((e) => e.event_type === SHIFT_IDLE_ASK).reduce((m, e) => Math.max(m, Date.parse(e.occurred_at)), 0) || null;
       const flaggedAtMs = o.events.filter((e) => e.event_type === SHIFT_NEEDS_CONFIRM).reduce((m, e) => Math.max(m, Date.parse(e.occurred_at)), 0) || null;
+      // Tracker connected and linked: off duty for 30 minutes with no app activity since it began closes the shift at the
+      // moment it went off duty (the driver saw the on-screen question that whole time). Same close as below.
+      if (lastActivityMs == null || nowMs - lastActivityMs >= OFF_DUTY_CLOSE_MIN * 60_000) {
+        const off = await geotabOffSince(o.companyId, o.userId);
+        if (off != null && nowMs - off >= OFF_DUTY_CLOSE_MIN * 60_000 && (lastActivityMs ?? 0) <= off && !moving.has(o.userId)) {
+          if (await closeShift(o.companyId, o.userId, o.startedAt, new Date(Math.min(nowMs, Math.max(startedMs, off))).toISOString())) ended++;
+          continue;
+        }
+      }
       const d = wrapUp({ nowMs, shiftStartedMs: startedMs, lastActivityMs, askedAtMs, openTrip: hasOpenTrip.has(o.userId), moveRunning: moving.has(o.userId), flaggedAtMs });
       if (d.action === "ask") {
         if (await geotabDriving(o.companyId, o.userId)) continue; // moving right now: not the time to ask
