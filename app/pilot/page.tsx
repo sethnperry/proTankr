@@ -13,9 +13,9 @@ import { PILOT_CONSENT_TEXT } from "@/lib/pilot/consent";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Driver Pilot · ProTankr",
-  description: "Know what your load weighs before you leave the rack. A two-month driver pilot, free while it runs.",
+  description: "Know what you weigh before you leave the terminal. A one-month driver pilot. Permanent access for everyone who takes part.",
   robots: { index: false, follow: false },
-  openGraph: { title: "Driver Pilot · ProTankr", description: "Know what your load weighs before you leave the rack. Free during the pilot.", type: "website", siteName: "ProTankr" },
+  openGraph: { title: "Driver Pilot · ProTankr", description: "Know what you weigh before you leave the terminal. One month, permanent access for everyone who takes part.", type: "website", siteName: "ProTankr" },
 };
 
 const MUTE = "rgba(255,255,255,0.7)";
@@ -51,35 +51,25 @@ export default async function PilotPage({ searchParams }: { searchParams: Promis
   return (
     <div style={shell}><div style={col}>
       <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.2em", color: "rgba(255,255,255,0.5)" }}>PROTANKR · DRIVER PILOT</div>
-      <h1 style={{ fontSize: 34, lineHeight: 1.1, margin: "14px 0 16px" }}>Know what your load weighs before you leave the rack.</h1>
-      <p style={p}>Straight talk: none of us really knows what our load weighs until a scale says so. This app tells you before you leave the rack. Whatever you typically load, you'll know the weight, and that's confidence.</p>
-      <p style={p}>I know nobody wants to do extra for this company. This isn't for them. It's for us.</p>
-      <p style={{ ...p, color: MUTE, fontSize: 15 }}>Built by a driver at Gemini. Free during the pilot. The pilot organizer sees pilot data.</p>
+      <h1 style={{ fontSize: 34, lineHeight: 1.1, margin: "14px 0 16px" }}>Know what you weigh before you ever leave the terminal.</h1>
+      <p style={p}>We built an application that tells us what we weigh before we leave the terminal. It has virtually eliminated the worry about overweight tickets.</p>
+      <p style={p}>By focusing on what the driver needs, it turned into something more. An unfortunate byproduct is that it also benefits the company. It lets you load more product. It lets us communicate with each other seamlessly, which cuts the man hours lost to friction in the field. It gives greater visibility of shared equipment. It's terrible, and the list goes on.</p>
+      <p style={p}>But we thought of another way it can benefit the driver.</p>
 
-      <div style={h2}>What the app does for you</div>
-      <ul style={{ paddingLeft: 20, margin: 0 }}>
-        <li style={li}>Know what the load weighs, so you can load with confidence</li>
-        <li style={li}>Cuts wasted time in the field, which means fewer labor hours</li>
-        <li style={li}>Fewer headaches and less stress</li>
-        <li style={li}>Everyone works from the same numbers, so no more guessing alone or arguing about whose load was right</li>
-        <li style={li}>Clearer, more honest communication between all of us</li>
-      </ul>
-
-      <div style={h2}>The pilot · 2 months</div>
-      <ul style={{ paddingLeft: 20, margin: 0 }}>
-        <li style={li}><b>January:</b> get familiar and set the baseline. Load like you normally do, and use the app alongside it.</li>
-        <li style={li}><b>February:</b> everyone in the pilot uses the app on every load. Full use.</li>
-        <li style={li}><b>Both months:</b> every load's BOL captured in the app, and shifts started and ended in the app so your hours are recorded. January is the before, February is the after. Without both we have nothing to show the company.</li>
-        <li style={li}><b>After:</b> we look at the results together and decide the ask. Depending on how it goes, that could be $3 to $10 more per hour. We take it to the company right away.</li>
-      </ul>
+      <div style={h2}>The plan</div>
+      <p style={p}>We get as many volunteers as we can in our area to run a one month pilot. Then we bring the results to the company right away, with an offer. I have a good idea what the increased revenue is worth, and I'm going to propose a six dollar raise. But we should agree on the ask together, after we look at the pilot results.</p>
+      <p style={p}>Like you, I expect the company will reject it. If so, we simply go back to business as usual. But even a private company has a fiduciary duty to make informed, reasonably prudent decisions after reviewing the relevant information. If they aren't legally required to maximize profits, they'll at least break out a calculator and see this is a bargain.</p>
 
       <div style={h2}>What you get</div>
-      <p style={p}>If the ask is approved, everyone in the pilot keeps permanent access to the app. Until the results meeting, access is free.</p>
-      <p style={p}><b>Overweight tickets:</b> we've been spot-checking loads for a while and the numbers hold up. The more people using it, the lower the risk. If you get an overweight ticket because the app's number was wrong, I'll cover the fine out of my own pocket. If you load past what the app tells you, that's on you.</p>
+      <ul style={{ paddingLeft: 20, margin: 0 }}>
+        <li style={li}><b>Permanent access to the app, whatever company you work for.</b> If you ever leave, you take your performance with you.</li>
+        <li style={li}><b>Overweight tickets are covered.</b> If following the app results in an overweight ticket during the pilot, the cost is fully reimbursed.</li>
+        <li style={li}><b>A say in the ask.</b> We look at the results together before anything goes to the company.</li>
+      </ul>
 
-      <div style={h2}>What's expected</div>
-      <p style={p}>If the raise comes through, we keep earning it by using the tools to work less, earn more, and stay productive.</p>
-      <p style={p}>The company hasn't given us the tools to load more legally. This is how we show what that's worth.</p>
+      <div style={h2}>What we ask of you</div>
+      <p style={p}>Use the app on your loads, capture each BOL in it, and start and end your shifts in it. That's the data we take to the company. Without it we have nothing to show them.</p>
+      <p style={{ ...p, color: MUTE, fontSize: 15 }}>Built by a driver at Gemini. The pilot organizer sees pilot data. Anything shared with the company is combined and anonymized.</p>
 
       <div style={h2}>Sign up</div>
       <PilotSignup code={normalizeCode(code)} consentText={PILOT_CONSENT_TEXT} />
