@@ -21,6 +21,7 @@
 // attaches it to this trip (useLoadWorkflow -> linkLoadToOpenTrip).
 
 import { requestHosRefresh } from "@/lib/telematics/useMyHos";
+import type { CancelTripSubmit } from "../components/trip/CancelTripSheet";
 import { capturePosition } from "@/lib/position/capturePosition";
 import { useEffect, useMemo } from "react";
 
@@ -105,23 +106,33 @@ import { type ExpGroup, type ExpRow } from "./DashboardSheets";
 import type { useHomeSteps } from "./useHomeSteps";
 
 export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
-  const { planPickupId, setPlanPickupId, askArrivalStatus, addDraft, addSawPicker, addTermPending, askTruckStatus, catchUp, children, clock, compSizes, companyId, currentGross, currentTarget, emptyMoves, locList, location, locations, onCancelSubmit, openTrip, orderPickup, parkStampRef, placedTerminals, productInfo, setAddBusy, setAddDraft, setAddOpen, setAddTermPending, setNotice, setOrderBusy, setOrderErr, setOrderPickup, setSplashOpen, setStampAsk, shell, shift, snap, stampAsk, store, syncNow, terminalName, trailerId, tripSplash, tripTrailerId, trips, truckChanged, truckId, userId } = p;
+  const { planPickupId, setPlanPickupId, askArrivalStatus, addDraft, addSawPicker, addTermPending, askTruckStatus, catchUp, children, clock, compSizes, companyId, currentGross, currentTarget, emptyMoves, locList, location, locations, cancelOpen, onCancelSubmit, openTrip, orderPickup, parkStampRef, placedTerminals, productInfo, setAddBusy, setAddDraft, setAddOpen, setAddTermPending, setNotice, setOrderBusy, setOrderErr, setOrderPickup, setSplashOpen, setStampAsk, shell, shift, snap, stampAsk, store, syncNow, terminalName, trailerId, tripSplash, tripTrailerId, trips, truckChanged, truckId, userId } = p;
 
   // ── Odometer stamp: cancel a load / end a shift ────────────────────────────
   // Where the truck is when the load is cancelled: the rack the driver is still at, else GPS (see useStampContext).
   const stampRack = useMemo(() => {
-    if (stampAsk?.kind !== "cancel" || !snap) return null;
+    if ((stampAsk?.kind !== "cancel" && !cancelOpen) || !snap) return null;
     const p = snap.pickups.find((x) => x.arrived_at && !x.left_at && x.outcome !== "no_load");
     if (!p) return null;
     const loc = locations.find((l) => kindsOf(l).includes("terminal") && l.name.trim().toLowerCase() === String(p.name ?? "").trim().toLowerCase());
     return { id: loc?.location_id ?? null, text: [p.name, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || null };
-  }, [stampAsk, snap, locations]);
-  const stampCtx = useStampContext({ active: !!stampAsk && !!truckId, truckId, locations, terminalPlaceId: stampRack?.id ?? null, terminalText: stampRack?.text ?? null });
+  }, [stampAsk, cancelOpen, snap, locations]);
+  const stampCtx = useStampContext({ active: (!!stampAsk || cancelOpen) && !!truckId, truckId, locations, terminalPlaceId: stampRack?.id ?? null, terminalText: stampRack?.text ?? null });
   const stampPlaceLabel = (() => {
     if (stampCtx.placeId) { const l = locations.find((x) => x.location_id === stampCtx.placeId); if (l) return l.name; }
     return stampCtx.placeText;
   })();
   const stampFloor = stampAsk?.kind === "cancel" ? openTrip?.begin_miles ?? null : emptyMoves.current?.begin_miles ?? null;
+  // Quick cancel: no odometer pop-out. The tracker's reading (or a typed one, or none) is recorded as it is.
+  const confirmCancelQuick = async (v: CancelTripSubmit) => {
+    const at = new Date().toISOString();
+    const odo = v.endMiles;
+    if (!shell.setupSession) void capturePosition({ userId: shell.authUserId, companyId, truckId, trailerId, cause: "cancel", odometer: odo ?? undefined, lat: stampCtx.lat, lon: stampCtx.lon, at } as any);
+    await onCancelSubmit(v);
+    if (truckId) {
+      emptyMoves.begin({ truckId, trailerId, kind: trailerId ? "empty_return" : "bobtail", from: { id: stampCtx.placeId, text: stampCtx.placeText }, to: { id: null, text: null }, beginMiles: odo as any, at: v.cancelledAt || at, source: odo != null && stampCtx.guess === odo ? "geotab" : "app" });
+    }
+  };
   const confirmStamp = async (odo: number) => {
     const ask = stampAsk;
     if (!ask) return;
@@ -353,5 +364,5 @@ export function useHomeStamp(p: ReturnType<typeof useHomeSteps>) {
     setOrderPickup(null);
     void syncNow();
   };
-  return { ...p, stampCtx, stampPlaceLabel, stampFloor, confirmStamp, endMoveAndMark, aboardRows, aboard, trailerHdr, trailerBar, trailerLabel, addCheck, defaultOrder, openAddPickup, openPlanPickup, addPickTerminal, openSplash, splashNums, splashRoomLbs, confirmAddPickup, savePickupOrder } as const;
+  return { ...p, stampCtx, stampPlaceLabel, stampFloor, confirmStamp, confirmCancelQuick, endMoveAndMark, aboardRows, aboard, trailerHdr, trailerBar, trailerLabel, addCheck, defaultOrder, openAddPickup, openPlanPickup, addPickTerminal, openSplash, splashNums, splashRoomLbs, confirmAddPickup, savePickupOrder } as const;
 }

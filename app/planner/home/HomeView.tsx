@@ -249,7 +249,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     confirmDetectedArrival,
     confirmDutyArrival,
     confirmShiftStart,
-    confirmStamp,
+    confirmStamp, confirmCancelQuick,
     consigneeSignOpen,
     countColor,
     dashIdentity,
@@ -1691,7 +1691,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         title={children?.primaryOrder?.order_number ? `Order ${children.primaryOrder.order_number}` : "Load"}
         busy={cancelBusy}
         error={cancelErr}
-        onSubmit={(v) => { if (truckId && companyId) setStampAsk({ kind: "cancel", v }); else void onCancelSubmit(v); }}
+        hasTruck={!!truckId} odometerGuess={stampCtx.guess} odometerLoading={stampCtx.loading} odometerFloor={openTrip?.begin_miles ?? null}
+        onSubmit={(v) => { void (truckId && companyId ? confirmCancelQuick(v) : onCancelSubmit(v)); }}
         onClose={() => setCancelOpen(false)}
       />
       {/* After the cancel window and the end-shift flow so it opens over them, not behind. */}

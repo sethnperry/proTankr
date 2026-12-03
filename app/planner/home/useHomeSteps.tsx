@@ -20,6 +20,7 @@
 // Arrived → Finish Delivery. The load itself is begun in the Planner, which
 // attaches it to this trip (useLoadWorkflow -> linkLoadToOpenTrip).
 
+import { logHere } from "@/lib/errors/client";
 import { useEffect, useMemo, useState } from "react";
 
 import type { TripPickupRow } from "@/lib/trips/types";
@@ -217,6 +218,7 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
       void syncNow();
     } catch (e: any) {
       setCancelErr(e?.message ?? "Couldn't cancel the load.");
+      void logHere("other", `Cancel load failed: ${e?.message ?? e}`, { tripId: openTrip.trip_id });
     } finally {
       setCancelBusy(false);
     }
