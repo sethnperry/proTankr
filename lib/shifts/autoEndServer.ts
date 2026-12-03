@@ -72,7 +72,12 @@ export async function runAutoEndShifts(): Promise<{ asked: number; ended: number
         if (await ask(o.companyId, o.userId, nowIso)) asked++;
       }
       else if (d.action === "flag") { if (await flagNeedsConfirm(o.companyId, o.userId, nowIso)) flagged++; }
-      else if (d.action === "end") { if (await closeShift(o.companyId, o.userId, o.startedAt, new Date(d.atMs).toISOString())) ended++; }
+      else if (d.action === "end") {
+        // Stamped at the 4-hour mark, or at the tracker's off-duty time when it shows one (never before the shift began, never in the future).
+        const off = await geotabOffSince(o.companyId, o.userId);
+        const atMs = Math.min(nowMs, Math.max(startedMs, off ?? d.atMs));
+        if (await closeShift(o.companyId, o.userId, o.startedAt, new Date(atMs).toISOString())) ended++;
+      }
     } catch (e) { console.warn("[auto-end] driver failed:", (e as Error).message); }
   }
   return { asked, ended, flagged };
@@ -80,16 +85,27 @@ export async function runAutoEndShifts(): Promise<{ asked: number; ended: number
 
 /** Geotab (when connected, switched on and the driver is linked) shows this driver driving right now. Never throws. */
 async function geotabDriving(companyId: string, userId: string): Promise<boolean> {
+  return (await geotabHos(companyId, userId))?.status === "D";
+}
+
+/** When the tracker says this driver went off duty (OFF, sleeper, personal conveyance), if it says so right now. Never throws. */
+async function geotabOffSince(companyId: string, userId: string): Promise<number | null> {
+  const h = await geotabHos(companyId, userId);
+  if (!h || !["OFF", "SB", "PC"].includes(String(h.status))) return null;
+  const t = Date.parse(String(h.statusSince ?? ""));
+  return Number.isFinite(t) ? t : null;
+}
+
+async function geotabHos(companyId: string, userId: string): Promise<{ status?: string | null; statusSince?: string | null } | null> {
   try {
     const p = await providerFor(companyId);
-    if (!p) return false;
+    if (!p) return null;
     const { data } = await getServiceSupabase().from("telematics_driver_map").select("provider_user_id").eq("company_id", companyId).eq("user_id", userId).maybeSingle();
     const pid = (data as { provider_user_id?: string } | null)?.provider_user_id;
-    if (!pid) return false;
+    if (!pid) return null;
     const own = await driverOwnProviders(companyId, [userId]);
-    const h = await hosOwnFirst(p, own, userId, pid);
-    return h?.status === "D";
-  } catch { return false; }
+    return (await hosOwnFirst(p, own, userId, pid)) as any;
+  } catch { return null; }
 }
 
 async function flagNeedsConfirm(companyId: string, userId: string, at: string): Promise<boolean> {
