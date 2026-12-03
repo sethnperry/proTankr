@@ -15,6 +15,7 @@ export function usePlanSlotsRestore(props: Props, k: ReturnType<typeof usePlanSl
     authUserId,
     selectedComboId,
     tempF,
+    cgSlider,
     compPlan,
     selectedTerminalId,
     onPlanRestoredRef,
@@ -108,7 +109,7 @@ export function usePlanSlotsRestore(props: Props, k: ReturnType<typeof usePlanSl
     planRestoreReadyRef.current = planScopeKey;
 
     if (raw && raw.v === 1) {
-      const applied = applySnapshot(raw);
+      const applied = applySnapshot(raw, { restoreCg: true }); // CG is part of the plan: restore the one saved with it
       // A genuine local draft exists -- tell page.tsx so it can restore
       // the plan-letter highlight from THIS draft's own activeSlot
       // (whatever was actually on screen before the refresh) instead of
@@ -135,7 +136,7 @@ export function usePlanSlotsRestore(props: Props, k: ReturnType<typeof usePlanSl
     if (!selectedTerminalId) return;
     if (planRestoreReadyRef.current) return;
     planDirtyRef.current = true;
-  }, [selectedTerminalId, tempF, compPlan]);
+  }, [selectedTerminalId, tempF, compPlan, cgSlider]);
 
   // ── Debounced autosave slot 0 ─────────────────────────────────────────────
 

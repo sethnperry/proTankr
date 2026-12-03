@@ -3,7 +3,7 @@
 //
 // Applies the plan chosen on Begin Trip, once, the first time the Planner opens for
 // that trip. A saved plan (A-E) is loaded after presets have synced. A dispatch
-// "quick load" instead runs its layout with CG centered, keeping the driver's caps, saving nothing.
+// "quick load" instead runs its layout, keeping the driver's caps and CG, saving nothing.
 
 import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
@@ -40,7 +40,7 @@ export function useTripPlanApply(i: Inputs) {
     if (!effectiveUserId || !tripId || !planSlots.presetsReady || !comboId || compartmentCount === 0) return;
     if (!takeTripQuick(effectiveUserId, tripId)) return;
     // The driver's own compartment caps are a safety limit, not part of a layout: a quick load keeps them.
-    setCgSlider(0.5);
+    // CG is left as the driver has it (their saved CG), not centered.
     setCaptureBaselineNext(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveUserId, tripId, planSlots.presetsReady, comboId, compartmentCount]);
