@@ -670,7 +670,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
 
       <DispatchNotices userId={userId || null} />
-      <ShiftBar shift={shift.current} prompt={shiftPromptShown} onEnd={requestEnd} onAckLong={shift.ackLong} onKeepGoing={stillWorking} />
+      <ShiftBar shift={shift.current} prompt={shiftPromptShown} onEnd={requestEnd} onAckLong={shift.ackLong} onKeepGoing={stillWorking} onEmptyMove={() => runTrip("empty")} onDelay={() => setDownTimeOpen(true)} />
       <ConfirmDay shift={shift} move={emptyMoves.current} truckId={truckId ?? null} myHos={myHos}
         onStillMoving={() => shift.keepGoing({ moving: true, confirmed: true })}
         onConfirm={(a) => {

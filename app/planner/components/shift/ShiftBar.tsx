@@ -33,13 +33,16 @@ export function ShiftControls({ shift, onStart, onEnd }: { shift: Shift | null; 
   );
 }
 
-export function ShiftBar({ shift, prompt, onEnd, onAckLong, onKeepGoing }: {
+export function ShiftBar({ shift, prompt, onEnd, onAckLong, onKeepGoing, onEmptyMove, onDelay }: {
   shift: Shift | null;
   /** "off_duty": telematics shows the driver off duty with the shift still open. */
   prompt: ShiftPrompt | "off_duty";
   onEnd: () => void;
   onAckLong: () => void;
   onKeepGoing: () => void;
+  /** The idle question's extra answers: log an empty move, log a delay. */
+  onEmptyMove?: () => void;
+  onDelay?: () => void;
 }) {
   const btn: React.CSSProperties = { ...LOOK.secondary, color: "#fff", padding: "9px 14px", fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer" };
   return (
@@ -65,10 +68,17 @@ export function ShiftBar({ shift, prompt, onEnd, onAckLong, onKeepGoing }: {
       {shift && prompt === "idle" && (
         <div style={{ ...LOOK.secondary, marginTop: 8, padding: "11px 14px" }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>Are you still working?</div>
+          <div style={{ fontSize: 12, color: LOOK.muted, marginTop: 3 }}>Your shift stays open until you answer.</div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button type="button" onClick={onKeepGoing} style={{ ...btn, flex: 1 }}>Still working</button>
             <button type="button" onClick={onEnd} style={{ ...btn, flex: 1 }}>End shift</button>
           </div>
+          {(onEmptyMove || onDelay) && (
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              {onEmptyMove && <button type="button" onClick={onEmptyMove} style={{ ...btn, flex: 1 }}>Log empty move</button>}
+              {onDelay && <button type="button" onClick={onDelay} style={{ ...btn, flex: 1 }}>Log a delay</button>}
+            </div>
+          )}
         </div>
       )}
     </div>

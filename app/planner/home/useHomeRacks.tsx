@@ -328,7 +328,7 @@ export function useHomeRacks(p: ReturnType<typeof useHomeStamp>) {
     setOffWhyOpen(false);
   };
   // "Are you still working?": 30 minutes after the last load is done (3 hours with a trip still open). The server sends the
-  // same question as a push and ends the shift 15 minutes later if nobody answers (lib/shifts/wrapUp.ts).
+  // same question as a push and keeps the shift open until answered (4 hours of quiet ends it) (lib/shifts/wrapUp.ts).
   const wrapDue = shiftPrompt(shift.current, new Date().toISOString(), { maxHours: 1e9, lastActivityAt: shift.lastActivityAt, idleMinutes: emptyMoves.current ? ASK_AFTER_MOVE_MIN : openTrip ? ASK_AFTER_OPEN_TRIP_MIN : ASK_AFTER_MIN }) === "idle";
   // Before asking, look at the phone: moving means still working. That also records a still-working answer, which stops the push.
   const phoneMoving = usePhoneMoving(wrapDue, () => shift.keepGoing({ auto: true, moving: true }));

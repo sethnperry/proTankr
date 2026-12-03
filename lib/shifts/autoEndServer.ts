@@ -2,7 +2,7 @@
 //
 // Server side of wrapUp.ts, run on the five-minute tick, for every company (no tracker needed). A driver with an open
 // shift and nothing going on for 30 minutes after their last load (3 hours with a trip still open) gets "Are you still
-// working?" as a push (the app shows the same question on screen). No answer for 15 minutes ends the shift at the
+// working?" as a push (the app shows the same question on screen). The shift is only ended, after 4 hours with nothing happening, at the
 // moment of the last activity: a load still aboard is parked preloaded where the truck stopped, empty equipment goes to
 // Readyline with no driver linked. A running empty move is different: the server never closes it (it can't know when the
 // driver stopped or the miles). After 2 quiet hours it asks, and with no answer it only flags the shift "needs
@@ -109,7 +109,7 @@ async function ask(companyId: string, userId: string, at: string): Promise<boole
   const ins = await admin.from("shift_events").insert({ event_id: randomUUID(), company_id: companyId, user_id: userId, event_type: SHIFT_IDLE_ASK, occurred_at: at, actor_id: userId, source: "app", payload: { auto: true } });
   if (ins.error) return false;
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("company_id", companyId).eq("user_id", userId);
-  await sendPush((subs ?? []) as StoredSub[], { title: "Are you still working?", body: "Open the app and tap Still working, or your shift will end in 15 minutes.", url: "/planner/home", tag: `shift-ask-${userId}` });
+  await sendPush((subs ?? []) as StoredSub[], { title: "Are you still working?", body: "Open the app: still working, log an empty move or a delay, or end your shift.", url: "/planner/home", tag: `shift-ask-${userId}` });
   return true;
 }
 

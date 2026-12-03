@@ -1,8 +1,8 @@
 // lib/shifts/wrapUp.ts
 //
 // When a shift ends by itself. After the last load is done and nothing has happened for 30 minutes, the driver is asked
-// "Are you still working?" (on screen, and by push in case the screen is off). No answer for 15 minutes ends the shift,
-// at the moment of the last activity. With a trip still open (a load aboard, say) the quiet spell has to be longer
+// "Are you still working?" (on screen, and by push in case the screen is off). The question stays up until answered; the shift is only ended
+// (at the moment of the last activity) when nothing at all has happened for 4 hours. With a trip still open (a load aboard, say) the quiet spell has to be longer
 // (3 hours) before the question comes up, and with an empty move running it is 2 hours. Any activity, or answering
 // "still working", starts the count again. A running empty move is never closed by the server (it can't know the miles or
 // when the driver really stopped): after the 15 minutes it only FLAGS the shift, and the driver confirms the move's end,
@@ -12,6 +12,8 @@ export const ASK_AFTER_MIN = 30;
 export const ASK_AFTER_OPEN_TRIP_MIN = 180;
 export const ASK_AFTER_MOVE_MIN = 120;
 export const END_AFTER_ASK_MIN = 15;
+/** A shift is never closed by the server until nothing has happened for this long (the question just stays up until answered). */
+export const END_AFTER_QUIET_MIN = 240;
 
 export type WrapUpInput = {
   nowMs: number;
@@ -38,7 +40,8 @@ export function wrapUp(o: WrapUpInput): WrapUp {
   // Asked since the last activity: wait for the answer, then end (or, with a move running, flag).
   if (o.askedAtMs != null && o.askedAtMs > last) {
     if ((o.nowMs - o.askedAtMs) / 60_000 < END_AFTER_ASK_MIN) return { action: "none" };
-    return o.moveRunning ? { action: "flag" } : { action: "end", atMs: last };
+    if (o.moveRunning) return { action: "flag" };
+    return quietMin >= END_AFTER_QUIET_MIN ? { action: "end", atMs: last } : { action: "none" };
   }
   return quietMin >= askAfter ? { action: "ask" } : { action: "none" };
 }

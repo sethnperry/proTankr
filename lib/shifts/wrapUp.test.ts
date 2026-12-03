@@ -15,10 +15,11 @@ test("an open trip waits 3 hours before the question", () => {
   assert.equal(wrapUp({ ...base, openTrip: true, nowMs: T0, lastActivityMs: T0 - 120 * M }).action, "none");
   assert.equal(wrapUp({ ...base, openTrip: true, nowMs: T0, lastActivityMs: T0 - 180 * M }).action, "ask");
 });
-test("asked, under 15 minutes: wait; 15 minutes with no answer: end at the last activity", () => {
-  const last = T0 - 50 * M;
-  assert.equal(wrapUp({ ...base, nowMs: T0, lastActivityMs: last, askedAtMs: T0 - 14 * M }).action, "none");
-  assert.deepEqual(wrapUp({ ...base, nowMs: T0, lastActivityMs: last, askedAtMs: T0 - 15 * M }), { action: "end", atMs: last });
+test("asked and unanswered: the shift stays open until 4 hours of quiet, then ends at the last activity", () => {
+  assert.equal(wrapUp({ ...base, nowMs: T0, lastActivityMs: T0 - 50 * M, askedAtMs: T0 - 20 * M }).action, "none");
+  assert.equal(wrapUp({ ...base, nowMs: T0, lastActivityMs: T0 - 239 * M, askedAtMs: T0 - 200 * M }).action, "none");
+  const last = T0 - 240 * M;
+  assert.deepEqual(wrapUp({ ...base, nowMs: T0, lastActivityMs: last, askedAtMs: T0 - 200 * M }), { action: "end", atMs: last });
 });
 test("activity after the question (an answer, a trip step) cancels the ending and restarts the count", () => {
   const r = wrapUp({ ...base, nowMs: T0, lastActivityMs: T0 - 5 * M, askedAtMs: T0 - 20 * M });
