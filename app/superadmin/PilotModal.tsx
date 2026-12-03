@@ -100,8 +100,7 @@ function IntakeTab({ onErr }: { onErr: (s: string | null) => void }) {
       <div style={{ fontSize: 12, color: MUTE }}>The QR on the sell sheet opens</div>
       <div style={{ fontSize: 17, fontWeight: 800, wordBreak: "break-all", margin: "4px 0 8px" }}>{link}</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <a style={{ ...btn(true), textDecoration: "none" }} href="/pilot-sell-sheet.pdf" target="_blank" rel="noreferrer">Open sell sheet (PDF)</a>
-        <button type="button" style={btn()} onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
+        <button type="button" style={btn(true)} onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
       </div>
       {qr && <img src={qr} alt="QR code for the pilot page" width={160} height={160} style={{ marginTop: 12, background: "#fff", padding: 6 }} />}
     </div>

@@ -1,7 +1,7 @@
 // scripts/pilot-sheet/build.mjs
 //
 // Builds the printable driver-pilot sell sheet (US Letter, one page) with a QR code to the intake page.
-//   node scripts/pilot-sheet/build.mjs [--url https://protankr.com/pilot] [--out public/pilot-sell-sheet.pdf]
+//   node scripts/pilot-sheet/build.mjs [--url https://protankr.com/pilot] [--out pilot-sell-sheet.pdf]
 // Needs `playwright` (Chromium; run with NODE_PATH=$(npm root -g) if it is installed globally) and `qrcode` (in package.json). Re-run after editing the copy below.
 
 import { createRequire } from "node:module";
@@ -13,7 +13,7 @@ import { writeFileSync } from "node:fs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d; };
 const URL_ = arg("--url", "https://protankr.com/pilot");
-const OUT = arg("--out", "public/pilot-sell-sheet.pdf");
+const OUT = arg("--out", "pilot-sell-sheet.pdf");
 const qr = await QRCode.toString(URL_, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } });
 
 import { readFileSync } from "node:fs";
