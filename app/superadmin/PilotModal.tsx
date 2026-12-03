@@ -12,9 +12,9 @@ import { supabase } from "@/lib/supabase/client";
 import type { PilotReport, PeriodStats } from "@/lib/pilot/stats";
 
 const MUTE = "rgba(255,255,255,0.55)", HAIR = "rgba(255,255,255,0.14)";
-type Tab = "roster" | "codes" | "compliance" | "report";
+type Tab = "roster" | "intake" | "compliance" | "report";
 type Roster = { user_id: string; name: string; joined_at: string; truck_number: string | null; consent_accepted: boolean; lastActivity: string | null };
-type Code = { code_id: string; code: string; label: string | null; active: boolean; created_at: string; revoked_at: string | null };
+type Intake = { intake_id: string; name: string; email: string; phone: string; employer: string | null; truck_number: string | null; region: string | null; local_area: string | null; note: string | null; status: "new" | "set_up" | "dismissed"; created_at: string };
 type Comp = { weekStarts: string[]; drivers: { userId: string; name: string }[]; rows: { userId: string; weekStart: string; loadsWithoutBol: number; unendedShifts: number; noActivity: boolean }[] };
 
 const btn = (primary = false): React.CSSProperties => ({ padding: "11px 14px", fontSize: 13, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", cursor: "pointer", border: primary ? "none" : `1px solid ${HAIR}`, background: primary ? "#fff" : "transparent", color: primary ? "#000" : "#fff" });
@@ -34,7 +34,7 @@ export function PilotModal({ open, onClose, initialTab = "roster" }: { open: boo
   const [tab, setTab] = useState<Tab>(initialTab);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (open) { setTab(initialTab); setErr(null); } }, [open, initialTab]);
-  const tabs: [Tab, string][] = [["roster", "Roster"], ["codes", "Link"], ["compliance", "Weekly"], ["report", "Report"]];
+  const tabs: [Tab, string][] = [["roster", "Roster"], ["intake", "Intake"], ["compliance", "Weekly"], ["report", "Report"]];
   return (
     <FullscreenModal open={open} title="Driver pilot" onClose={onClose} footer={null}>
       <div style={{ padding: "0 16px 24px" }}>
@@ -43,7 +43,7 @@ export function PilotModal({ open, onClose, initialTab = "roster" }: { open: boo
         </div>
         {err && <div style={{ color: "#f87171", fontSize: 14, marginBottom: 8 }}>{err}</div>}
         {open && tab === "roster" && <RosterTab onErr={setErr} />}
-        {open && tab === "codes" && <CodesTab onErr={setErr} />}
+        {open && tab === "intake" && <IntakeTab onErr={setErr} />}
         {open && tab === "compliance" && <ComplianceTab onErr={setErr} />}
         {open && tab === "report" && <ReportTab onErr={setErr} />}
       </div>
@@ -55,7 +55,7 @@ function RosterTab({ onErr }: { onErr: (s: string | null) => void }) {
   const [rows, setRows] = useState<Roster[] | null>(null);
   useEffect(() => { call<{ roster: Roster[] }>({ action: "roster" }).then((r) => setRows(r.roster)).catch((e) => onErr(e.message)); }, [onErr]);
   if (!rows) return <div style={{ color: MUTE }}>Loading…</div>;
-  if (!rows.length) return <div style={{ color: MUTE }}>Nobody has joined yet. Send the link from the Link tab.</div>;
+  if (!rows.length) return <div style={{ color: MUTE }}>Nobody is set up yet. Intake submissions wait in the Intake tab.</div>;
   return (<>
     <div style={{ fontSize: 13, color: MUTE, marginBottom: 8 }}>{rows.length} driver{rows.length === 1 ? "" : "s"}</div>
     {rows.map((r) => (
@@ -70,36 +70,58 @@ function RosterTab({ onErr }: { onErr: (s: string | null) => void }) {
   </>);
 }
 
-function CodesTab({ onErr }: { onErr: (s: string | null) => void }) {
-  const [codes, setCodes] = useState<Code[] | null>(null);
+function IntakeTab({ onErr }: { onErr: (s: string | null) => void }) {
+  const [rows, setRows] = useState<Intake[] | null>(null);
   const [qr, setQr] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const load = useCallback(() => call<{ codes: Code[] }>({ action: "codes" }).then((r) => setCodes(r.codes)).catch((e) => onErr(e.message)), [onErr]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const link = (typeof window !== "undefined" ? window.location.origin : "https://protankr.com") + "/pilot";
+  const load = useCallback(() => call<{ intake: Intake[] }>({ action: "intake" }).then((r) => setRows(r.intake)).catch((e) => onErr(e.message)), [onErr]);
   useEffect(() => { void load(); }, [load]);
-  const active = codes?.find((c) => c.active && !c.revoked_at) ?? null;
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://protankr.com";
-  const link = active ? `${origin}/p/${active.code}` : null;
-  useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(null)); else setQr(null); }, [link]);
-  const act = async (b: Record<string, unknown>) => { onErr(null); try { await call(b); await load(); } catch (e) { onErr((e as Error).message); } };
-  if (!codes) return <div style={{ color: MUTE }}>Loading…</div>;
+  useEffect(() => { QRCode.toDataURL(link, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(null)); }, [link]);
+  // Set up = the usual invite to the pilot company (sends the sign-in code and install steps), then the pilot record.
+  const setUp = async (r: Intake) => {
+    setBusyId(r.intake_id); onErr(null);
+    try {
+      const { companyId } = await call<{ companyId: string }>({ action: "company" });
+      const tok = (await supabase.auth.getSession()).data.session?.access_token;
+      const inv = await fetch("/api/admin/invite", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok ?? ""}` }, body: JSON.stringify({ email: r.email, companyId, role: "driver", region: r.region ?? undefined, name: r.name }) });
+      if (!inv.ok) throw new Error((await inv.json().catch(() => ({}))).error ?? "The invite failed.");
+      await call({ action: "enroll", intakeId: r.intake_id });
+      await load();
+    } catch (e) { onErr((e as Error).message); }
+    setBusyId(null);
+  };
+  const dismiss = async (r: Intake) => { setBusyId(r.intake_id); try { await call({ action: "dismiss", intakeId: r.intake_id }); await load(); } catch (e) { onErr((e as Error).message); } setBusyId(null); };
+  if (!rows) return <div style={{ color: MUTE }}>Loading…</div>;
+  const fresh = rows.filter((r) => r.status === "new"), done = rows.filter((r) => r.status !== "new");
   return (<>
-    {link ? (
-      <div style={card}>
-        <div style={{ fontSize: 12, color: MUTE }}>Invite link (active)</div>
-        <div style={{ fontSize: 17, fontWeight: 800, wordBreak: "break-all", margin: "4px 0 8px" }}>{link}</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" style={btn(true)} onClick={() => { void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? "Copied" : "Copy link"}</button>
-          <a style={{ ...btn(), textDecoration: "none" }} href={`sms:?&body=${encodeURIComponent(`Driver pilot, free while it runs: ${link}`)}`}>Text it</a>
-        </div>
-        {qr && <img src={qr} alt="QR code for the invite link" width={200} height={200} style={{ marginTop: 12, background: "#fff", padding: 6 }} />}
+    <div style={card}>
+      <div style={{ fontSize: 12, color: MUTE }}>The QR on the sell sheet opens</div>
+      <div style={{ fontSize: 17, fontWeight: 800, wordBreak: "break-all", margin: "4px 0 8px" }}>{link}</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <a style={{ ...btn(true), textDecoration: "none" }} href="/pilot-sell-sheet.pdf" target="_blank" rel="noreferrer">Open sell sheet (PDF)</a>
+        <button type="button" style={btn()} onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
       </div>
-    ) : <div style={{ ...card, color: "#fbbf24" }}>No active code. Make one so drivers can sign up.</div>}
-    <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-      <button type="button" style={btn(true)} onClick={() => void act({ action: "rotate" })}>{active ? "Rotate (revoke + new)" : "Make a code"}</button>
-      {active && <button type="button" style={btn()} onClick={() => void act({ action: "revoke", codeId: active.code_id })}>Revoke</button>}
+      {qr && <img src={qr} alt="QR code for the pilot page" width={160} height={160} style={{ marginTop: 12, background: "#fff", padding: 6 }} />}
     </div>
-    <div style={{ fontSize: 12, color: MUTE, marginBottom: 6 }}>Drivers already signed up keep their access when a code is rotated or revoked.</div>
-    {codes.map((c) => <div key={c.code_id} style={{ fontSize: 13, color: c.active && !c.revoked_at ? "#fff" : MUTE, marginBottom: 3 }}>{c.code} · {c.active && !c.revoked_at ? "active" : `revoked ${fmtDay(c.revoked_at)}`} · made {fmtDay(c.created_at)}</div>)}
+    <div style={{ fontSize: 13, color: MUTE, margin: "4px 0 8px" }}>{fresh.length} waiting for you</div>
+    {fresh.map((r) => (
+      <div key={r.intake_id} style={card}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ fontSize: 15 }}>{r.name}</b><span style={{ fontSize: 12, color: MUTE }}>{fmtDay(r.created_at)}</span></div>
+        <div style={{ fontSize: 13, color: MUTE, marginTop: 3, lineHeight: 1.5 }}>
+          {r.employer}{r.truck_number ? ` · Truck ${r.truck_number}` : ""}{r.region || r.local_area ? ` · ${[r.region, r.local_area].filter(Boolean).join(" / ")}` : ""}<br />
+          <a href={`tel:${r.phone}`} style={{ color: "#93c5fd" }}>{r.phone}</a> · <a href={`mailto:${r.email}`} style={{ color: "#93c5fd" }}>{r.email}</a>
+          {r.note && <><br />“{r.note}”</>}
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <button type="button" style={{ ...btn(true), flex: 1 }} disabled={busyId === r.intake_id} aria-busy={busyId === r.intake_id} onClick={() => void setUp(r)}>{busyId === r.intake_id ? "Setting up…" : "Set up + send invite"}</button>
+          <button type="button" style={btn()} disabled={busyId === r.intake_id} onClick={() => void dismiss(r)}>Dismiss</button>
+        </div>
+      </div>
+    ))}
+    {done.length > 0 && <button type="button" style={{ ...btn(), width: "100%" }} onClick={() => setShowDone((v) => !v)}>{showDone ? "Hide" : "Show"} handled ({done.length})</button>}
+    {showDone && done.map((r) => <div key={r.intake_id} style={{ fontSize: 13, color: MUTE, marginTop: 6 }}>{r.name} · {r.status === "set_up" ? "set up" : "dismissed"} · {fmtDay(r.created_at)}</div>)}
   </>);
 }
 

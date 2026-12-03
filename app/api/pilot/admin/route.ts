@@ -7,7 +7,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { loadPilotCompanyId, loadPilotFacts, type PilotMember } from "@/lib/pilot/server";
 import { anonymize, buildPilotReport, weeklyCompliance } from "@/lib/pilot/stats";
-import { newPilotCode } from "@/lib/pilot/code";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -34,20 +33,32 @@ export async function POST(req: NextRequest) {
     const companyId = await loadPilotCompanyId(admin);
     if (!companyId) return NextResponse.json({ error: "No pilot company." }, { status: 404 });
 
-    if (action === "codes") {
-      const { data } = await admin.from("pilot_codes").select("code_id, code, label, active, created_at, revoked_at").eq("company_id", companyId).order("created_at", { ascending: false });
-      return NextResponse.json({ codes: data ?? [] });
+    if (action === "intake") {
+      const { data } = await admin.from("pilot_intake").select("*").order("created_at", { ascending: false }).limit(200);
+      return NextResponse.json({ intake: data ?? [] });
     }
-    if (action === "rotate" || action === "create") {
-      if (action === "rotate") await admin.from("pilot_codes").update({ active: false, revoked_at: new Date().toISOString() }).eq("company_id", companyId).eq("active", true);
-      const { data, error } = await admin.from("pilot_codes").insert({ code: newPilotCode(), label: String(b.label ?? "").slice(0, 60) || null, company_id: companyId, created_by: me }).select("code_id, code").single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ ok: true, code: data });
-    }
-    if (action === "revoke") {
-      await admin.from("pilot_codes").update({ active: false, revoked_at: new Date().toISOString() }).eq("code_id", String(b.codeId ?? "")).eq("company_id", companyId);
+    if (action === "dismiss") {
+      await admin.from("pilot_intake").update({ status: "dismissed", handled_at: new Date().toISOString() }).eq("intake_id", String(b.intakeId ?? ""));
       return NextResponse.json({ ok: true });
     }
+    // After the organizer has invited the driver to the pilot company (the usual invite, which sends the sign-in code),
+    // this records the pilot side: profile details, the cohort record with the consent they gave, and the intake status.
+    if (action === "enroll") {
+      const { data: row } = await admin.from("pilot_intake").select("*").eq("intake_id", String(b.intakeId ?? "")).maybeSingle();
+      const it = row as null | { intake_id: string; name: string; email: string; phone: string; truck_number: string | null; region: string | null; local_area: string | null; consent_version: string | null; consent_text: string | null; consent_at: string | null };
+      if (!it) return NextResponse.json({ error: "Not found." }, { status: 404 });
+      const { data: list } = await admin.auth.admin.listUsers({ perPage: 1000 });
+      const u = list?.users?.find((x) => x.email?.toLowerCase() === it.email.toLowerCase());
+      if (!u) return NextResponse.json({ error: "No account for that email yet. Send the invite first." }, { status: 409 });
+      const now = new Date().toISOString();
+      await admin.from("profiles").upsert({ user_id: u.id, display_name: it.name, region: it.region, local_area: it.local_area, phone: it.phone, updated_at: now }, { onConflict: "user_id" });
+      await admin.from("user_companies").upsert({ user_id: u.id, company_id: companyId, role: "driver" }, { onConflict: "user_id,company_id", ignoreDuplicates: true });
+      await admin.from("user_settings").upsert({ user_id: u.id, active_company_id: companyId, updated_at: now }, { onConflict: "user_id" });
+      await admin.from("pilot_members").upsert({ user_id: u.id, company_id: companyId, truck_number: it.truck_number, consent_accepted: true, consent_version: it.consent_version, consent_text: it.consent_text, consent_at: it.consent_at }, { onConflict: "user_id" });
+      await admin.from("pilot_intake").update({ status: "set_up", user_id: u.id, handled_at: now }).eq("intake_id", it.intake_id);
+      return NextResponse.json({ ok: true, userId: u.id, companyId });
+    }
+    if (action === "company") return NextResponse.json({ companyId });
 
     const { data: pm } = await admin.from("pilot_members").select("user_id, company_id, joined_at, truck_number, consent_accepted, consent_version, consent_at").eq("company_id", companyId).order("joined_at");
     const members = (pm ?? []) as PilotMember[];
