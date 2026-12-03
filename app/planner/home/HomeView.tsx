@@ -608,6 +608,13 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     return rows;
   })();
   const hasTrips = tripsMenuRows.length > 0;
+  const finishedToday = (() => {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const since = t0.getTime();
+    const done = (iso: string | null | undefined) => !!iso && Date.parse(iso) >= since;
+    return trips.filter((t) => t.driver_id === userId && t.status === "complete" && done(t.completed_at)).length
+      + emptyMoves.moves.filter((m) => m.driver_id === userId && done(m.ended_at)).length;
+  })();
   const myShiftEvents = store && userId ? store.list("shift_events", (e) => e.user_id === userId) : [];
   return (
     <DashLookProvider value={L}>
@@ -781,7 +788,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
       {(delayLeg || hasTrips) && !openingPlanner && (
         <DelayButton leg={delayLeg ? runningDelay?.leg ?? delayLeg : null} running={runningDelay} onStart={startDelay} onEnd={() => endDelay()}
-          menu={hasTrips ? { label: `Trips${tripsMenuRows.length > 1 ? ` (${tripsMenuRows.length})` : ""}`, onClick: () => setTripsMenuOpen(true) } : undefined}
+          menu={hasTrips ? { label: `Plan${tripsMenuRows.length > 1 ? ` (${tripsMenuRows.length})` : ""}`, onClick: () => setTripsMenuOpen(true) } : undefined}
           rackActions={canNoLoad ? { onAnotherRack: () => { setNoLoadErr(null); setNoLoadOpen(true); } } : undefined} />
       )}
       {gaugingAsk && <GaugingAskSheet terminalId={gaugingAsk.id} terminalName={gaugingAsk.name} onClose={() => setGaugingAsk(null)} />}
@@ -1539,7 +1546,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
       <FixShiftSheet open={fixShiftOpen} onClose={() => setFixShiftOpen(false)} events={myShiftEvents}
         onFix={(startIso, endIso) => { if (companyId && userId) { recordShiftEvent(getTripStore(userId), { companyId, userId, actorId: userId, type: "shift_end", at: endIso, payload: { corrected: true, corrects_start: startIso } }); void syncNow(); } }} />
-      <TripsMenuSheet open={tripsMenuOpen} onClose={() => setTripsMenuOpen(false)} rows={tripsMenuRows} onAddLoad={() => runTrip("add")} />
+      <TripsMenuSheet open={tripsMenuOpen} onClose={() => setTripsMenuOpen(false)} rows={tripsMenuRows} finishedToday={finishedToday} onSeeFinished={() => nav.go("trips", "/planner/trips")} onAddLoad={() => runTrip("add")} />
       <EditMoveSheet open={!!editMove} move={editMove} onClose={() => setEditMoveId(null)} companyId={companyId} userId={userId ?? ""}
         names={{ truck: truckNameOf, trailer: trailerNameOf, place: (id, t) => (id || t ? placeName(id, t) : null) }} locations={locations} tanks={locList.tanks} onLocationAdded={() => void locList.reload()}
         onSave={(patch) => { emptyMoves.beginPlanned(patch); setEditMoveId(null); setNotice({ text: "Move updated. Dispatch will see what changed and why.", tripId: null }); }}
