@@ -280,7 +280,8 @@ export function useHomeParkAccess(p: ReturnType<typeof useHomeRacks>) {
         {
           // No trip yet: the button leads through the day. Shift, then a truck, then how to run.
           if (!parked) {
-            const choose = () => setRunOpen(true);
+            // A load dispatched to the driver is the next thing to run: straight to its confirm window, not the choices.
+            const choose = () => { if (dispatchedList.length) runTrip("dispatched", dispatchedList[0].trip_id); else setRunOpen(true); };
             const needTruck = () => { if (truckIdLive.current ?? truckId) choose(); else void askEquipment(choose, { needTrailer: false }); };
             if (!shift.current) runGates(needTruck); else needTruck();
             break;
