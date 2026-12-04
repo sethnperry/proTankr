@@ -5,6 +5,7 @@
 // trailer, the last product per compartment, and a lookup for a load done in different
 // equipment. Read-only; none of this claims or changes equipment.
 
+import { MAX_PLAN_SLOTS } from "../../../lib/planSlotLimit.ts";
 import { supabase } from "@/lib/supabase/client";
 import { biasToCgSlider } from "./planMath";
 import { snapshotHasContent } from "./planSlotStorage";
@@ -154,7 +155,7 @@ export async function fetchLastLoadFromLog(ctx: LastLoadCtx, opts?: { terminalId
   // indistinguishable numbers after the fact.
   const presetSlot = (resolvedRow as any).plan_slot;
   let compPlan = fallbackCompPlan;
-  if (typeof presetSlot === "number" && presetSlot >= 1 && presetSlot <= 5) {
+  if (typeof presetSlot === "number" && presetSlot >= 1 && presetSlot <= MAX_PLAN_SLOTS) {
     const presetSnap = ctx.readSlot(presetSlot) as PlanSnapshot | null;
     if (presetSnap && presetSnap.v === 1 && snapshotHasContent(presetSnap)) {
       compPlan = presetSnap.compPlan as any;

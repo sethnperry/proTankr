@@ -31,6 +31,17 @@ Splitting into two tiers:
 - **Fleet (add-on, tier 2):** multi-driver sharing, status visibility across
   drivers, admin-managed. Full build spec below (§ Fleet Tier — Build Spec).
 
+## Saved plans are A-Z now (2026-12-04)
+
+Everywhere this file says presets "1-5" or "A-E", read **A-Z (slots 1-26)**: `lib/planSlotLimit.ts` (`MAX_PLAN_SLOTS = 26`,
+`PLAN_SLOT_NUMBERS`) is the one source. Plans fill in order with no gap (a new plan takes the lowest free slot; clearing one
+closes the gap). Slot 0 is still the live/autosave plan. Don't hardcode 5: use `MAX_PLAN_SLOTS`. Fixed 2026-12-04: Recall Last
+Load only read the preset a load came from when it was slot 1-5 (`lastLoadLog.ts`), so a load tagged F-Z fell back to the
+approximate rebuild.
+
+CG (2026-12-04): the live plan now autosaves and restores its CG, and a dispatched quick load no longer resets CG to center
+(`useTripPlanApply.ts`). A plan's CG is saved with the plan, not a separate setting.
+
 ## Planner code shape (rule, 2026-10-26)
 
 Planner work follows `docs/planner-architecture.md`: `PlannerHost` (under 60 lines, no state)

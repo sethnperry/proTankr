@@ -172,7 +172,7 @@ export function usePlanSlotsCore(props: Props) {
       setLastLoadLines([]);
       return;
     }
-    // PLAN_SLOTS is always [1,2,3,4,5] -- slot 0 (autosave) never goes
+    // PLAN_SLOTS is always [1..26] -- slot 0 (autosave) never goes
     // through this map, so every slot here goes through readSlot's
     // combo-aware + legacy-fallback lookup.
     const next: Record<number, boolean> = {};
