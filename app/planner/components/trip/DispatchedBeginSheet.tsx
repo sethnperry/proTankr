@@ -4,7 +4,7 @@
 // Beginning a dispatched load only needs a few things confirmed: the beginning miles, where the truck is starting from,
 // and, when it differs from what dispatch planned, the equipment. Everything else (order, shipper, customer, pickup,
 // delivery, plan) came from dispatch. "More details" opens the full Begin Trip sheet.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { supabase } from "@/lib/supabase/client";
 import { RADIUS } from "@/lib/ui/look";
@@ -25,9 +25,16 @@ export function DispatchedBeginSheet({ open, miles0, city0, state0, liveMiles, s
 }) {
   const [miles, setMiles] = useState(""); const [city, setCity] = useState(""); const [st, setSt] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
+  // The tracker's odometer arrives after the sheet opens. It replaces the carried-over miles unless the driver typed.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!open || typed.current || liveMiles == null) return;
+    setMiles(String(Math.round(liveMiles)));
+  }, [open, liveMiles]);
   useEffect(() => {
     if (!open) return;
-    setMiles(miles0 || (liveMiles != null ? String(Math.round(liveMiles)) : "")); setCity(city0); setSt(state0);
+    typed.current = false;
+    setMiles(liveMiles != null ? String(Math.round(liveMiles)) : miles0); setCity(city0); setSt(state0);
     if (!city0) void suggestStart().then((s) => { if (s) { setCity((c) => c || s.city); setSt((x) => x || (s.state ?? "")); } }).catch(() => {});
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = [plannedTruckId, truckId].filter(Boolean) as string[], rids = [plannedTrailerId, trailerId].filter(Boolean) as string[];
@@ -59,7 +66,7 @@ export function DispatchedBeginSheet({ open, miles0, city0, state0, liveMiles, s
       </div>}>
       <div style={{ ...cap, margin: "4px 0 2px" }}>Beginning miles</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <input value={miles} onChange={(e) => setMiles(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Odometer" style={{ ...field, flex: 1, minWidth: 0 }} />
+        <input value={miles} onChange={(e) => { typed.current = true; setMiles(e.target.value.replace(/[^0-9.]/g, "")); }} inputMode="decimal" placeholder="Odometer" style={{ ...field, flex: 1, minWidth: 0 }} />
         {matchesTracker(miles, liveMiles) && <TrackerCheck size={24} />}
       </div>
       <div style={{ ...cap, margin: "18px 0 2px" }}>Starting from</div>

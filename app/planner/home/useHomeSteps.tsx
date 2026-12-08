@@ -123,7 +123,7 @@ import { EXTRA_KEY } from "../components/trip/TripPackageSheet";
 import type { useHomeDispatched } from "./useHomeDispatched";
 
 export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
-  const { emailPkg, arriveAtRef, askGauging, autoStarted, children, companyId, completedDeliveries, endDelay, equipment, finishOpen, freightOpen, fuelOpen, hopRef, lastHosLevel, lastShiftEndedMs, loadedOpen, locList, location, locations, moveOpen, notifyPerm, openTrip, picker, productName, products, reloadTrailerAlerts, rememberDelivery, runningDelay, serverPushOn, setBlockNotice, setCancelBusy, setCancelErr, setCancelOpen, setCompSizes, setDropSiteOpen, setFinishOpen, setFuelAsk, setHookupOkId, setLoadedGeoBols, setLoadedOpen, setNotice, setNotifyPerm, setPicker, setTripSplashState, sheetOpen, shell, shift, shiftAsk, snap, state, step, store, syncNow, terminalCatalog, terminalName, trailerId, tripSplash, truckId, truckSheetWatch, userId } = p;
+  const { emailPkg, arriveAtRef, askGauging, autoStarted, children, companyId, completedDeliveries, endDelay, equipment, finishOpen, freightOpen, fuelOpen, hopRef, lastHosLevel, lastShiftEndedMs, loadedOpen, locList, location, locations, moveOpen, notifyPerm, openTrip, picker, productName, products, reloadTrailerAlerts, rememberDelivery, runningDelay, serverPushOn, setBlockNotice, setCancelBusy, setCancelErr, setCancelOpen, setCompSizes, setDropSiteOpen, setFinishOpen, setFuelAsk, setHookupOkId, setLoadedGeoBols, setLoadedOpen, setNotice, setNotifyPerm, setPicker, setTripSplashState, sheetOpen, beginPopOpen, shell, shift, shiftAsk, snap, state, step, store, syncNow, terminalCatalog, terminalName, trailerId, tripSplash, truckId, truckSheetWatch, userId } = p;
 
   // Fuel stop: tapping Fuel stamps the start time right away.
   const fuel = useFuelStop(userId || null, companyId || null);
@@ -139,7 +139,7 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     setBlockNotice(shell.dashboardNotice);
     shell.clearDashboardNotice();
   }, [shell.dashboardNotice]);
-  const { reading: truckReading, failed: truckReadingFailed } = useTruckReadingState(truckId, sheetOpen || finishOpen || fuelOpen || freightOpen || moveOpen || truckSheetWatch, finishOpen ? 60_000 : undefined, fuelOpen); // fuel wants a fresh odometer; a stop that lasted minutes is fine from the cache
+  const { reading: truckReading, failed: truckReadingFailed } = useTruckReadingState(truckId, sheetOpen || beginPopOpen || finishOpen || fuelOpen || freightOpen || moveOpen || truckSheetWatch, finishOpen ? 60_000 : undefined, fuelOpen); // fuel wants a fresh odometer; a stop that lasted minutes is fine from the cache
   // Hookup detection: which trailer Geotab says is on this truck, read once when the dashboard opens.
   const hookup = useTruckReading(truckId, !!truckId);
   // "It's right" is remembered for that truck and trailer, so the card doesn't come back every time the app opens.
