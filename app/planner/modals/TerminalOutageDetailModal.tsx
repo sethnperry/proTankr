@@ -63,7 +63,7 @@ function ReportRow({ report, timeZone, onClear, clearing }: {
         <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)" }}>
           Reported <span style={{ color: "#fff", fontWeight: 800 }}>{outageAge(report.createdAtMs, Date.now())}</span> ago at {markedHhmm} hrs
           {report.reportType === "out_of_allocation" ? ` · resets at midnight`
-            : report.reportType === "long_line" ? ` · clears an hour after the last load or long-line rack hop`
+            : report.reportType === "long_line" ? ` · clears an hour after the last load or long-line rack hop, and within 6 hours at most`
             : " · stays until cleared"}
           {report.reportType === "long_line" && report.avgWaitMin != null && <> · <span style={{ color: "#fff", fontWeight: 800 }}>drivers waited {report.avgWaitMin} min on average</span></>}
         </div>

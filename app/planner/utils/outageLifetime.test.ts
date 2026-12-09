@@ -32,3 +32,10 @@ test("long line clears an hour after the last load or rack hop, not when someone
   // activity before the report never shortens it
   assert.equal(outageExpiresAtMs("long_line", created, TZ, created - 5 * 3600_000), created + 3600_000);
 });
+
+test("a long line never outlives 6 hours, even while loads keep happening", () => {
+  const created = Date.parse("2026-10-27T12:00:00Z");
+  const busy = created + 20 * 3600_000; // loads all day and night
+  assert.equal(outageIsActive("long_line", created, created + 7 * 3600_000, TZ, busy), false);
+  assert.equal(outageIsActive("long_line", created, created + 5 * 3600_000, TZ, busy), true);
+});

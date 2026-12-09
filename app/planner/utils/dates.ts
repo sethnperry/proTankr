@@ -158,13 +158,15 @@ export function nextClearingCheckpoint(atMs: number, timeZone: string): number {
 // own), with a 72 h cap so a forgotten flag can't mislead forever.
 export const MANUAL_REPORT_CAP_MS = 72 * 60 * 60 * 1000;
 
-/** A long line clears an hour after the last load or rack-hop departure there (or the report, if later). */
+/** A long line clears an hour after the last load or rack-hop departure there (or the report, if later), and at most 6 hours after it was reported. */
 export const LONG_LINE_CLEAR_AFTER_MS = 60 * 60 * 1000;
+/** A line is a passing condition: never shown longer than this after it was reported, however busy the rack stays. */
+export const LONG_LINE_MAX_MS = 6 * 60 * 60 * 1000;
 
 export function outageExpiresAtMs(reportType: string, createdAtMs: number, timeZone: string, lastActivityMs?: number | null): number {
   if (reportType === "long_line") {
     const last = Math.max(createdAtMs, lastActivityMs != null && Number.isFinite(lastActivityMs) ? lastActivityMs : 0);
-    return Math.min(last + LONG_LINE_CLEAR_AFTER_MS, createdAtMs + MANUAL_REPORT_CAP_MS);
+    return Math.min(last + LONG_LINE_CLEAR_AFTER_MS, createdAtMs + LONG_LINE_MAX_MS);
   }
   if (reportType === "out_of_allocation") {
     const { year, month, day } = tzPartsAt(createdAtMs, timeZone);

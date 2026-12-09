@@ -1551,8 +1551,6 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         names={{ truck: truckNameOf, trailer: trailerNameOf, place: (id, t) => (id || t ? placeName(id, t) : null) }} locations={locations} tanks={locList.tanks} onLocationAdded={() => void locList.reload()}
         onSave={(patch) => { emptyMoves.beginPlanned(patch); setEditMoveId(null); setNotice({ text: "Move updated. Dispatch will see what changed and why.", tripId: null }); }}
         onCancelMove={(patch) => { emptyMoves.beginPlanned(patch); setEditMoveId(null); setNotice({ text: "Move cancelled. It stays on the record with your reason.", tripId: null }); }} />
-      <CancelDispatchedSheet open={!!cancelDispatchedId} label={(() => { const it = dispatchedItems.find((d) => d.trip.trip_id === cancelDispatchedId); return it ? [it.terminal, it.delivery ? `to ${it.delivery}` : null].filter(Boolean).join(" · ") : "This load"; })()} onClose={() => setCancelDispatchedId(null)}
-        onConfirm={(reason, note) => { if (store && userId && cancelDispatchedId) { store.put("trips", { trip_id: cancelDispatchedId, status: "cancelled", cancel_reasons: [reason], cancel_note: note, cancelled_at: new Date().toISOString(), cancelled_by: userId } as never); void syncNow(); } setCancelDispatchedId(null); setSheetOpen(false); setEditDispatchedId(null); setNotice({ text: "Trip cancelled. It stays on the record with your reason.", tripId: null }); }} />
       <RunTripSheet open={runOpen} onClose={() => setRunOpen(false)}
         dispatched={dispatchedItems.map((d) => ({ tripId: d.trip.trip_id, title: [d.terminal, d.place].filter(Boolean).join(" · ") || "Dispatched load", sub: [d.delivery ? `to ${d.delivery}` : null, d.order ? `Order ${d.order}` : null].filter(Boolean).join(" · "), when: d.trip.planned_start_at ? new Date(d.trip.planned_start_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null }))}
         onDispatched={(id) => runTrip("dispatched", id)} onNewLoad={() => runTrip("new")} onAddToDay={() => runTrip("add")} onEmptyMove={() => runTrip("empty")} />
@@ -1702,6 +1700,9 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         onSubmit={(v) => { void (truckId && companyId ? confirmCancelQuick(v) : onCancelSubmit(v)); }}
         onClose={() => setCancelOpen(false)}
       />
+      {/* Rendered after the edit sheet that opens it, so it shows on top of it instead of hiding behind. */}
+      <CancelDispatchedSheet open={!!cancelDispatchedId} label={(() => { const it = dispatchedItems.find((d) => d.trip.trip_id === cancelDispatchedId); return it ? [it.terminal, it.delivery ? `to ${it.delivery}` : null].filter(Boolean).join(" · ") : "This load"; })()} onClose={() => setCancelDispatchedId(null)}
+        onConfirm={(reason, note) => { if (store && userId && cancelDispatchedId) { store.put("trips", { trip_id: cancelDispatchedId, status: "cancelled", cancel_reasons: [reason], cancel_note: note, cancelled_at: new Date().toISOString(), cancelled_by: userId } as never); void syncNow(); } setCancelDispatchedId(null); setSheetOpen(false); setEditDispatchedId(null); setNotice({ text: "Trip cancelled. It stays on the record with your reason.", tripId: null }); }} />
       {/* After the cancel window and the end-shift flow so it opens over them, not behind. */}
       <OdometerConfirmSheet open={!!stampAsk && !!truckId}
         title={stampAsk?.kind === "shift" ? "End shift" : stampAsk?.kind === "move_begin" ? "Empty move" : stampAsk?.kind === "move_end" ? "Arrived" : "Load cancelled"}
