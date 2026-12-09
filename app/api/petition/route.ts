@@ -1,0 +1,43 @@
+// app/api/petition/route.ts
+//
+// The petition form (public). Saves a name, company and drawn signature with the statement that was signed.
+// Nothing here creates an account.
+
+import { NextRequest, NextResponse } from "next/server";
+import { getServiceSupabase } from "@/lib/supabase/serviceClient";
+import { PETITION_STATEMENT, PETITION_VERSION } from "@/lib/petition/statement";
+
+export const runtime = "nodejs";
+
+const hits = new Map<string, number[]>();
+const limited = (ip: string) => {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < 3600_000);
+  list.push(now); hits.set(ip, list);
+  return list.length > 30; // a table of drivers can share one network
+};
+
+export async function POST(req: NextRequest) {
+  try {
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    if (limited(ip)) return NextResponse.json({ error: "Too many tries. Wait a while and try again." }, { status: 429 });
+    const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const s = (k: string, max = 120) => String(b[k] ?? "").trim().slice(0, max);
+    const name = s("name"), employer = s("employer"), phone = s("phone", 40), email = s("email").toLowerCase();
+    const sig = String(b.signature ?? "").trim();
+    if (name.length < 2) return NextResponse.json({ error: "Enter your full name." }, { status: 400 });
+    if (!employer) return NextResponse.json({ error: "Enter the company you drive for." }, { status: 400 });
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "That email doesn't look right." }, { status: 400 });
+    // Path data only (M, L, digits, spaces, dots, minus). Anything else is not a drawn signature.
+    if (sig.length < 20 || sig.length > 20000 || !/^[MLmlHhVvCcZz0-9\s.,-]+$/.test(sig)) return NextResponse.json({ error: "Draw your signature." }, { status: 400 });
+
+    const ins = await getServiceSupabase().from("petition_signatures").insert({
+      name, employer, phone: phone || null, email: email || null, signature_path: sig,
+      statement_version: PETITION_VERSION, statement_text: PETITION_STATEMENT,
+    });
+    if (ins.error) return NextResponse.json({ error: "Couldn't save that. Try again." }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+}
