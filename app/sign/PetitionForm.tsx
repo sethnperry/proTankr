@@ -12,7 +12,6 @@ const lab: React.CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing:
 export default function PetitionForm({ statement, notice }: { statement: string; notice: string }) {
   const [f, setF] = useState({ name: "", email: "" });
   const [sig, setSig] = useState<string | null>(null);
-  const [padKey, setPadKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -29,13 +28,18 @@ export default function PetitionForm({ statement, notice }: { statement: string;
     } catch { setErr("No signal. Try again."); }
     setBusy(false);
   };
-  const another = () => { setF({ name: "", email: "" }); setSig(null); setPadKey((k) => k + 1); setDone(false); };
 
   if (done) {
     return (
       <div style={{ padding: 16, border: "1px solid rgba(74,222,128,0.5)", background: "#121213" }}>
         <div style={{ fontSize: 22, fontWeight: 800 }}>Signed. Thank you.</div>
-        <button type="button" onClick={another} style={{ marginTop: 14, background: "transparent", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 15, fontWeight: 700, padding: "11px 14px", cursor: "pointer" }}>Sign for another driver</button>
+        <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 8 }}>We'll email you updates on this initiative.</div>
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: `1px solid ${HAIR}` }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.5)" }}>Optional</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Want to try the app?</div>
+          <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 4 }}>Install ProTankr on your phone and set up your truck. It takes a few minutes, and you can do it any time.</div>
+          <a href="/install" style={{ display: "block", textAlign: "center", marginTop: 12, padding: "15px 0", background: "#fff", color: "#000", fontSize: 15, fontWeight: 900, letterSpacing: "0.06em", textTransform: "uppercase", textDecoration: "none" }}>Get the app</a>
+        </div>
       </div>
     );
   }
@@ -47,7 +51,7 @@ export default function PetitionForm({ statement, notice }: { statement: string;
       <label style={lab}>Email<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
       <div style={{ ...lab, marginBottom: 8 }}>Sign here</div>
       <div style={{ border: `1px solid ${HAIR}`, background: "#0a0a0b", padding: 8 }}>
-        <SignaturePad key={padKey} onChange={setSig} />
+        <SignaturePad onChange={setSig} />
       </div>
       <p style={{ fontSize: 13, lineHeight: 1.5, color: "rgba(255,255,255,0.65)", margin: "14px 0 0" }}>{notice}</p>
       {err && <div style={{ color: "#f87171", fontSize: 15, marginTop: 12 }}>{err}</div>}
