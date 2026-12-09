@@ -73,7 +73,7 @@ export default function PetitionModal({ open, onClose }: { open: boolean; onClos
       {rows && (
         <>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", lineHeight: 1.45 }}>{PETITION_STATEMENT}</div>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", margin: "6px 0 14px" }}>{rows.length} signature{rows.length === 1 ? "" : "s"}. Link for the flyer: protankr.com/sign</div>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", margin: "6px 0 14px" }}>{rows.length} signature{rows.length === 1 ? "" : "s"}. Link for the flyer: protankr.com/pilot</div>
           {rows.length === 0 && <div style={{ color: "rgba(255,255,255,0.6)" }}>No signatures yet.</div>}
           <div style={{ overflowX: "auto", background: "#fff", padding: 8 }}><Sheet rows={rows} /></div>
           <PrintPortal><Sheet rows={rows} /></PrintPortal>
