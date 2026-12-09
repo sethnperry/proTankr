@@ -4,6 +4,7 @@
 
 import React, { useState } from "react";
 import { SignaturePad } from "@/lib/ui/SignaturePad";
+import ProposalModal from "./ProposalModal";
 
 const HAIR = "rgba(255,255,255,0.18)";
 const inp: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "#0a0a0b", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 17, padding: "13px 12px", borderRadius: 0 };
@@ -15,6 +16,7 @@ export default function PetitionForm({ statement, notice }: { statement: string;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [proposalOpen, setProposalOpen] = useState(false);
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
@@ -47,6 +49,8 @@ export default function PetitionForm({ statement, notice }: { statement: string;
   return (
     <form onSubmit={submit}>
       <p style={{ fontSize: 19, lineHeight: 1.5, margin: "0 0 6px", padding: "14px 0", borderTop: `1px solid ${HAIR}`, borderBottom: `1px solid ${HAIR}` }}>{statement}</p>
+      <button type="button" onClick={() => setProposalOpen(true)} style={{ background: "transparent", border: "none", color: "#fff", fontSize: 16, fontWeight: 700, textDecoration: "underline", cursor: "pointer", padding: "10px 0 0", textAlign: "left" }}>Read the Driver Payload Pilot Proposal</button>
+      <ProposalModal open={proposalOpen} onClose={() => setProposalOpen(false)} />
       <label style={lab}>Full name<input style={inp} value={f.name} onChange={set("name")} autoComplete="name" required /></label>
       <label style={lab}>Email<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
       <div style={{ ...lab, marginBottom: 8 }}>Sign here</div>
