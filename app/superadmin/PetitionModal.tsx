@@ -1,7 +1,7 @@
 "use client";
 // app/admin/PetitionModal.tsx
 //
-// Company Dashboard → Petition (owner only). The signatures on screen, and a print-ready sheet: Print / Save PDF opens the
+// ProTankr Dash → Petition (owner only). The signatures on screen, and a print-ready sheet: Print / Save PDF opens the
 // phone or browser print dialog, where "Save as PDF" makes the file. The sheet is white with the statement at the top.
 
 import React, { useEffect, useState } from "react";
@@ -38,6 +38,13 @@ function Sheet({ rows }: { rows: Sig[] }) {
   );
 }
 
+const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+function downloadCsv(rows: Sig[]) {
+  const lines = ["number,name,email,signed_at", ...rows.map((r, i) => [String(i + 1), r.name, r.email ?? "", r.signed_at].map(csvCell).join(","))];
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = `petition_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
+}
+
 export default function PetitionModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [rows, setRows] = useState<Sig[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -56,7 +63,10 @@ export default function PetitionModal({ open, onClose }: { open: boolean; onClos
 
   return (
     <FullscreenModal open={open} onClose={onClose} title="Petition"
-      footer={<button type="button" disabled={!rows?.length} onClick={() => window.print()} style={{ width: "100%", padding: "15px 0", background: "#fff", color: "#000", border: "none", fontSize: 15, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", opacity: rows?.length ? 1 : 0.4 }}>Print / Save PDF</button>}>
+      footer={<div style={{ display: "flex", gap: 8 }}>
+        <button type="button" disabled={!rows?.length} onClick={() => window.print()} style={{ flex: 1, padding: "15px 0", background: "#fff", color: "#000", border: "none", fontSize: 15, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", opacity: rows?.length ? 1 : 0.4 }}>Print / Save PDF</button>
+        <button type="button" disabled={!rows?.length} onClick={() => rows && downloadCsv(rows)} style={{ flex: 1, padding: "15px 0", background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.3)", fontSize: 15, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", opacity: rows?.length ? 1 : 0.4 }}>CSV</button>
+      </div>}>
       {err && <div style={{ color: "#f87171", fontSize: 14 }}>{err}</div>}
       {!err && rows === null && <div style={{ color: "rgba(255,255,255,0.6)" }}>Loading…</div>}
       {rows && (
