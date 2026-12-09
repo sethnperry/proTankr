@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { SignatureView } from "@/lib/ui/SignaturePad";
 import { PrintPortal } from "@/app/planner/trips/PtdDocument";
-import { PETITION_NOTICE, PETITION_STATEMENT, PETITION_TITLE } from "@/lib/petition/statement";
+import { PETITION_COMPANY, PETITION_NOTICE, PETITION_STATEMENT, PETITION_TITLE } from "@/lib/petition/statement";
 
 type Sig = { signature_id: string; name: string; email: string | null; signature_path: string; statement_text: string; signed_at: string };
 const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -19,6 +19,7 @@ const td: React.CSSProperties = { fontSize: 13, padding: "6px 8px", borderBottom
 function Sheet({ rows }: { rows: Sig[] }) {
   return (
     <div style={{ background: "#fff", color: "#000", fontFamily: "Arial, Helvetica, sans-serif", padding: 4 }}>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "#444" }}>{PETITION_COMPANY}</div>
       <div style={{ fontSize: 22, fontWeight: 800 }}>{PETITION_TITLE}</div>
       <div style={{ fontSize: 15, margin: "8px 0 4px", lineHeight: 1.45 }}>{PETITION_STATEMENT}</div>
       <div style={{ fontSize: 12, color: "#444", marginBottom: 12 }}>{rows.length} signature{rows.length === 1 ? "" : "s"} · printed {fmt(new Date().toISOString())}</div>

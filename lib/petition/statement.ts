@@ -1,10 +1,11 @@
 // lib/petition/statement.ts
 // The statement a driver signs. The exact text and its version are stored with each signature, so changing the wording
 // later never rewrites what someone signed.
-export const PETITION_VERSION = "2026-12-v1";
-export const PETITION_TITLE = "Driver Petition";
+export const PETITION_VERSION = "2026-12-v2";
+export const PETITION_COMPANY = "Gemini Motor Transport";
+export const PETITION_TITLE = "Driver-Driven Performance Initiative";
 export const PETITION_STATEMENT =
-  "I am a tank truck driver. I support a $6 per hour raise for drivers, and I ask my company to adopt it.";
+  "I have read and agree with the terms of this petition.";
 // Shown above the Sign button. The petition may reach the signer's company, so say so plainly before they sign.
 // Wording to be checked by counsel before wide use.
 export const PETITION_NOTICE =
