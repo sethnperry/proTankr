@@ -9,8 +9,8 @@ const HAIR = "rgba(255,255,255,0.18)";
 const inp: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "#0a0a0b", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 17, padding: "13px 12px", borderRadius: 0 };
 const lab: React.CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.55)", margin: "14px 0 5px", display: "block" };
 
-export default function PetitionForm({ statement }: { statement: string }) {
-  const [f, setF] = useState({ name: "", employer: "", phone: "", email: "" });
+export default function PetitionForm({ statement, notice }: { statement: string; notice: string }) {
+  const [f, setF] = useState({ name: "", email: "" });
   const [sig, setSig] = useState<string | null>(null);
   const [padKey, setPadKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export default function PetitionForm({ statement }: { statement: string }) {
     } catch { setErr("No signal. Try again."); }
     setBusy(false);
   };
-  const another = () => { setF({ name: "", employer: "", phone: "", email: "" }); setSig(null); setPadKey((k) => k + 1); setDone(false); };
+  const another = () => { setF({ name: "", email: "" }); setSig(null); setPadKey((k) => k + 1); setDone(false); };
 
   if (done) {
     return (
@@ -44,13 +44,12 @@ export default function PetitionForm({ statement }: { statement: string }) {
     <form onSubmit={submit}>
       <p style={{ fontSize: 19, lineHeight: 1.5, margin: "0 0 6px", padding: "14px 0", borderTop: `1px solid ${HAIR}`, borderBottom: `1px solid ${HAIR}` }}>{statement}</p>
       <label style={lab}>Full name<input style={inp} value={f.name} onChange={set("name")} autoComplete="name" required /></label>
-      <label style={lab}>Company you drive for<input style={inp} value={f.employer} onChange={set("employer")} required /></label>
-      <label style={lab}>Mobile number (optional)<input style={inp} type="tel" value={f.phone} onChange={set("phone")} autoComplete="tel" inputMode="tel" /></label>
-      <label style={lab}>Email (optional)<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" /></label>
+      <label style={lab}>Email<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
       <div style={{ ...lab, marginBottom: 8 }}>Sign here</div>
       <div style={{ border: `1px solid ${HAIR}`, background: "#0a0a0b", padding: 8 }}>
         <SignaturePad key={padKey} onChange={setSig} />
       </div>
+      <p style={{ fontSize: 13, lineHeight: 1.5, color: "rgba(255,255,255,0.65)", margin: "14px 0 0" }}>{notice}</p>
       {err && <div style={{ color: "#f87171", fontSize: 15, marginTop: 12 }}>{err}</div>}
       <button type="submit" disabled={busy || !sig} aria-busy={busy} style={{ width: "100%", marginTop: 16, padding: "17px 0", background: "#fff", color: "#000", border: "none", fontSize: 16, fontWeight: 900, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer", opacity: busy || !sig ? 0.5 : 1 }}>
         {busy ? "Sending…" : "Sign the petition"}

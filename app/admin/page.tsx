@@ -74,6 +74,7 @@ import { useLongShifts } from "./useLongShifts";
 import DelaysModal from "./DelaysModal";
 import EodReportModal from "./EodReportModal";
 import WeeklyRecapModal from "./WeeklyRecapModal";
+import PetitionModal from "./PetitionModal";
 import FuelSettingsModal from "./FuelSettingsModal";
 import TerminalSetupModal from "./TerminalSetupModal";
 import TelematicsModal from "./TelematicsModal";
@@ -1327,6 +1328,7 @@ export default function AdminPage() {
   const [longShiftsOpen, setLongShiftsOpen] = useState(false);
   const [eodOpen, setEodOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  const [petitionOpen, setPetitionOpen] = useState(false);
   const [shiftReviewOpen, setShiftReviewOpen] = useState(false);
   const [maintenanceOpen, setMaintenanceOpen] = useState(false);
   const [deadheadOpen, setDeadheadOpen] = useState(false);
@@ -2091,6 +2093,7 @@ export default function AdminPage() {
     (myRole === "admin" || myRole === "lead" || myRole === "dispatch") && { icon: "terminal" as const, label: "Terminals", onClick: () => setTerminalsMenuOpen(true) },
     (myRole === "admin" || myRole === "lead" || myRole === "dispatch") && { icon: "chart" as const, label: "Utilization", onClick: () => setFleetUtilOpen(true) },
     (myRole === "admin" || myRole === "lead" || myRole === "dispatch") && { icon: "route" as const, label: "Delays", onClick: () => setDelaysOpen(true) },
+    identity.isSuperAdmin && { icon: "people" as const, label: "Petition", onClick: () => setPetitionOpen(true) },
     (myRole === "admin" || myRole === "dispatch" || identity.isSuperAdmin) && { icon: "chart" as const, label: "Weekly Recap", onClick: () => setRecapOpen(true) },
     (myRole === "admin" || identity.isSuperAdmin) && { icon: "alert" as const, label: "Problems", sub: issues.open.length ? `${issues.open.length} open` : null, subColor: issues.blocking ? "#f87171" : issues.open.length ? "#fbbf24" : undefined, onClick: () => setIssuesOpen(true) },
     recordTiles.length > 0 && { icon: "plan" as const, label: "Records", onClick: () => setRecordsMenuOpen(true) },
@@ -2542,6 +2545,7 @@ export default function AdminPage() {
       <TerminalSetupModal open={terminalSetupOpen} onClose={() => setTerminalSetupOpen(false)} userId={currentUserId || null} companyId={companyId || null} />
       <FuelSettingsModal open={fuelSettingsOpen} onClose={() => setFuelSettingsOpen(false)} companyId={companyId!} />
       <EodReportModal open={eodOpen} onClose={() => setEodOpen(false)} companyId={companyId!} />
+      {identity.isSuperAdmin && <PetitionModal open={petitionOpen} onClose={() => setPetitionOpen(false)} />}
       <WeeklyRecapModal open={recapOpen} onClose={() => setRecapOpen(false)} companyId={companyId!} canEdit={myRole === "admin" || identity.isSuperAdmin} />
       <DelaysModal open={delaysOpen} onClose={() => setDelaysOpen(false)} companyId={companyId!} />
       <TripSettingsModal open={tripSettingsOpen} onClose={() => setTripSettingsOpen(false)} companyId={companyId!} isAdmin={myRole === "admin"} />
