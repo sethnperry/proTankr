@@ -7,6 +7,8 @@ import { SignaturePad } from "@/lib/ui/SignaturePad";
 import ProposalModal from "./ProposalModal";
 import ShareFlyer from "./ShareFlyer";
 
+// Addresses on the company's own domain: the company can read these, so ask for a personal one instead.
+const WORK_EMAIL = /@([a-z0-9-]+\.)*loves\.com$/i;
 const HAIR = "rgba(255,255,255,0.18)";
 const inp: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "#0a0a0b", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 17, padding: "13px 12px", borderRadius: 0 };
 const lab: React.CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.55)", margin: "14px 0 5px", display: "block" };
@@ -59,7 +61,9 @@ export default function PetitionForm({ statement, notice }: { statement: string;
       <a href="/flyer" style={{ display: "block", color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: 600, textDecoration: "underline", padding: "8px 0 0" }}>See the flyer</a>
       <ProposalModal open={proposalOpen} onClose={() => setProposalOpen(false)} />
       <label style={lab}>Full name<input style={inp} value={f.name} onChange={set("name")} autoComplete="name" required /></label>
-      <label style={lab}>Email<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
+      <label style={lab}>Personal email (not your work email)<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
+      <div style={{ fontSize: 13, lineHeight: 1.45, color: "rgba(255,255,255,0.6)", marginTop: 6 }}>We'll only use this to send you updates on the initiative.</div>
+      {WORK_EMAIL.test(f.email.trim()) && <div style={{ fontSize: 14, lineHeight: 1.45, color: "#fbbf24", marginTop: 6 }}>That looks like a work email. The company can read work email, so a personal one is safer.</div>}
       <div style={{ ...lab, marginBottom: 8 }}>Sign here</div>
       <div style={{ border: `1px solid ${HAIR}`, background: "#0a0a0b", padding: 8 }}>
         <SignaturePad onChange={setSig} />
