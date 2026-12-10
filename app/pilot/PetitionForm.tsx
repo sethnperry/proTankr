@@ -5,6 +5,7 @@
 import React, { useState } from "react";
 import { SignaturePad } from "@/lib/ui/SignaturePad";
 import ProposalModal from "./ProposalModal";
+import ShareFlyer from "./ShareFlyer";
 
 const HAIR = "rgba(255,255,255,0.18)";
 const inp: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "#0a0a0b", border: `1px solid ${HAIR}`, color: "#fff", fontSize: 17, padding: "13px 12px", borderRadius: 0 };
@@ -37,6 +38,11 @@ export default function PetitionForm({ statement, notice }: { statement: string;
         <div style={{ fontSize: 22, fontWeight: 800 }}>Signed. Thank you.</div>
         <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 8 }}>We'll email you updates on this initiative.</div>
         <div style={{ marginTop: 22, paddingTop: 16, borderTop: `1px solid ${HAIR}` }}>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>Send this to other Gemini drivers</div>
+          <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", margin: "4px 0 12px" }}>The more drivers who sign, the stronger it is. Text or share the flyer with the drivers you work with.</div>
+          <ShareFlyer />
+        </div>
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: `1px solid ${HAIR}` }}>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.5)" }}>Optional</div>
           <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Want to try the app?</div>
           <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 4 }}>Install ProTankr on your phone and set up your truck. It takes a few minutes, and you can do it any time.</div>
@@ -50,6 +56,7 @@ export default function PetitionForm({ statement, notice }: { statement: string;
     <form onSubmit={submit}>
       <p style={{ fontSize: 19, lineHeight: 1.5, margin: "0 0 6px", padding: "14px 0", borderTop: `1px solid ${HAIR}`, borderBottom: `1px solid ${HAIR}` }}>{statement}</p>
       <button type="button" onClick={() => setProposalOpen(true)} style={{ background: "transparent", border: "none", color: "#fff", fontSize: 16, fontWeight: 700, textDecoration: "underline", cursor: "pointer", padding: "10px 0 0", textAlign: "left" }}>Read the Driver Payload Pilot Proposal</button>
+      <a href="/flyer" style={{ display: "block", color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: 600, textDecoration: "underline", padding: "8px 0 0" }}>See the flyer</a>
       <ProposalModal open={proposalOpen} onClose={() => setProposalOpen(false)} />
       <label style={lab}>Full name<input style={inp} value={f.name} onChange={set("name")} autoComplete="name" required /></label>
       <label style={lab}>Email<input style={inp} type="email" value={f.email} onChange={set("email")} autoComplete="email" inputMode="email" autoCapitalize="none" required /></label>
