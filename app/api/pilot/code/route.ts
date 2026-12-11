@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   let name = "";
   try {
     const admin = getServiceSupabase();
-    const { data: sig } = await admin.from("petition_signatures").select("name, shift").ilike("email", email).limit(1).maybeSingle();
+    const { data: sig } = await admin.from("petition_signatures").select("name, shift").ilike("email", email).is("withdrawn_at", null).limit(1).maybeSingle();
     if (!sig) return NextResponse.json(CALM); // not a signer: do nothing, say nothing
     name = (sig as { name: string }).name;
     const r = await onboardPilotDriver(admin, { email, name, consentText: PILOT_APP_CONSENT_TEXT, consentVersion: PILOT_APP_CONSENT_VERSION });
