@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { PETITION_STATEMENT, PETITION_VERSION } from "@/lib/petition/statement";
+import { pushPetitionSigned } from "@/lib/petition/notify";
 
 export const runtime = "nodejs";
 
@@ -31,12 +32,15 @@ export async function POST(req: NextRequest) {
     // Path data only (M, L, digits, spaces, dots, minus). Anything else is not a drawn signature.
     if (sig.length < 20 || sig.length > 20000 || !/^[MLmlHhVvCcZz0-9\s.,-]+$/.test(sig)) return NextResponse.json({ error: "Draw your signature." }, { status: 400 });
 
-    const ins = await getServiceSupabase().from("petition_signatures").insert({
+    const admin = getServiceSupabase();
+    const ins = await admin.from("petition_signatures").insert({
       name, email, shift, signature_path: sig,
       statement_version: PETITION_VERSION, statement_text: PETITION_STATEMENT,
-    });
+    }).select("signature_id").single();
     if (ins.error?.code === "23505") return NextResponse.json({ error: "That email has already signed. Thank you.", duplicate: true }, { status: 409 });
     if (ins.error) return NextResponse.json({ error: "Couldn't save that. Try again." }, { status: 500 });
+    // Tell the owner. Waited on (a serverless function stops once it answers) but never allowed to fail the signing.
+    try { await pushPetitionSigned(admin, (ins.data as { signature_id: string }).signature_id, name, shift); } catch (e) { console.warn("[petition] push failed:", (e as Error).message); }
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
