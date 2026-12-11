@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     if (!u.user) return NextResponse.json({ error: "Owner only." }, { status: 403 });
     const { data: sa } = await admin.from("super_admins").select("user_id").eq("user_id", u.user.id).maybeSingle();
     if (!sa) return NextResponse.json({ error: "Owner only." }, { status: 403 });
-    const { data, error } = await admin.from("petition_signatures").select("signature_id,name,email,signature_path,statement_text,signed_at").order("signed_at", { ascending: true }).limit(5000);
+    const { data, error } = await admin.from("petition_signatures").select("signature_id,name,email,shift,signature_path,statement_text,signed_at").order("signed_at", { ascending: true }).limit(5000);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ signatures: data ?? [] });
   } catch (e) {
