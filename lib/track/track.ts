@@ -4,6 +4,8 @@
 // First-party site events: page views on the marketing pages and the request form's steps. A random id per browser tab,
 // no cookies, nothing about the person. Fire and forget.
 
+import { applyUrlFlags, trackingOff, webStore } from "./gate";
+
 const KEY = "proTankr:session";
 function session(): string {
   try {
@@ -24,6 +26,10 @@ function utm() {
 }
 export function track(event: "page_view" | "signup_started" | "signup_completed") {
   try {
+    // The owner's own browser (?notrack=1) and pilot onboarding sessions (?src=pilot) are never counted, for any event.
+    const ss = webStore("session"), ls = webStore("local");
+    applyUrlFlags(location.search, ss, ls);
+    if (trackingOff(ss, ls)) return;
     const body = JSON.stringify({ event, path: location.pathname, session: session(), referrer: document.referrer || null, utm: utm() });
     if (navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));
     else void fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true });
