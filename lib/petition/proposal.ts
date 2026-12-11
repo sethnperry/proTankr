@@ -89,7 +89,8 @@ export const AGREEMENT: Section[] = [
   { n: 10, title: "ProTankr app and disclosure", clauses: [
     { n: "10.1", t: "Tools such as ProTankr, a phone app that helps bulk liquid drivers plan loads and share what they learn, will be made available to participating drivers to aid this effort. Use is optional and does not affect eligibility or pay." },
     { n: "10.2", t: "Pilot participants receive it free for the pilot. Afterward, drivers may buy it or the Company may license it." },
-    { n: "10.3", lead: "Disclosure:", t: "Seth Perry, a Company driver and an author of this proposal, developed ProTankr and has a financial interest in it." },
+    { n: "10.3", lead: "Disclosure:", t: "Seth Perry, a Company driver and an author of this proposal, developed ProTankr and has a financial interest in it, including a pending patent application on related methods." },
+    { n: "10.4", t: "Taking part in this pilot does not require the Company to use, license or pay for ProTankr or any related method, and transfers no rights to anyone." },
   ] },
   { n: 11, title: "General", clauses: [
     { n: "11.1", t: "This pilot does not change anyone's employment status or any other pay or benefit." },
