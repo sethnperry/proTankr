@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       name, email, shift, signature_path: sig,
       statement_version: PETITION_VERSION, statement_text: PETITION_STATEMENT,
     });
-    if (ins.error?.code === "23505") return NextResponse.json({ error: "That email has already signed. Thank you." }, { status: 409 });
+    if (ins.error?.code === "23505") return NextResponse.json({ error: "That email has already signed. Thank you.", duplicate: true }, { status: 409 });
     if (ins.error) return NextResponse.json({ error: "Couldn't save that. Try again." }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (e) {

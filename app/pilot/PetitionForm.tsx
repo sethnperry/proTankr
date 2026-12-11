@@ -6,7 +6,7 @@ import React, { useState } from "react";
 import { SignaturePad } from "@/lib/ui/SignaturePad";
 import ProposalModal from "./ProposalModal";
 import ShareFlyer from "./ShareFlyer";
-import { PRACTICE_ONLY_NOTE } from "@/lib/petition/statement";
+import CodeRequest from "./CodeRequest";
 
 // Addresses on the company's own domain: the company can read these, so ask for a personal one instead.
 const WORK_EMAIL = /@([a-z0-9-]+\.)*loves\.com$/i;
@@ -20,6 +20,7 @@ export default function PetitionForm({ statement, notice }: { statement: string;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [already, setAlready] = useState(false);
   const [proposalOpen, setProposalOpen] = useState(false);
 
   const pick = (v: "day" | "night") => setF((s) => ({ ...s, shift: v }));
@@ -31,11 +32,22 @@ export default function PetitionForm({ statement, notice }: { statement: string;
     setBusy(true); setErr(null);
     try {
       const res = await fetch("/api/petition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, signature: sig }) });
-      const j = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) setErr(j.error ?? "Something went wrong."); else setDone(true);
+      const j = (await res.json().catch(() => ({}))) as { error?: string; duplicate?: boolean };
+      if (res.status === 409 && j.duplicate) setAlready(true); // already signed: no second signature, but they can still ask for a code
+      else if (!res.ok) setErr(j.error ?? "Something went wrong."); else setDone(true);
     } catch { setErr("No signal. Try again."); }
     setBusy(false);
   };
+
+  if (already) {
+    return (
+      <div style={{ padding: 16, border: "1px solid rgba(74,222,128,0.5)", background: "#121213" }}>
+        <div style={{ fontSize: 22, fontWeight: 800 }}>You've already signed. Thank you.</div>
+        <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 8 }}>Each driver signs once. Missed your sign-in code? Ask for it again below.</div>
+        <CodeRequest email={f.email.trim().toLowerCase()} />
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -47,13 +59,7 @@ export default function PetitionForm({ statement, notice }: { statement: string;
           <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", margin: "4px 0 12px" }}>The more drivers who sign, the stronger it is. Text or share the flyer with the drivers you work with.</div>
           <ShareFlyer />
         </div>
-        <div style={{ marginTop: 22, paddingTop: 16, borderTop: `1px solid ${HAIR}` }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.5)" }}>Optional</div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>Want to try the app?</div>
-          <div style={{ fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.75)", marginTop: 4 }}>Install ProTankr on your phone and set up your truck. It is optional and free for pilot drivers.</div>
-          <div style={{ fontSize: 14, lineHeight: 1.5, color: "#fbbf24", marginTop: 8 }}>{PRACTICE_ONLY_NOTE}</div>
-          <a href="/install" style={{ display: "block", textAlign: "center", marginTop: 12, padding: "15px 0", background: "#fff", color: "#000", fontSize: 15, fontWeight: 900, letterSpacing: "0.06em", textTransform: "uppercase", textDecoration: "none" }}>Get the app</a>
-        </div>
+        <CodeRequest email={f.email.trim().toLowerCase()} />
       </div>
     );
   }
