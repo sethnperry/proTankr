@@ -5,8 +5,9 @@ import type { ShiftEv, TripFact, UtilFact } from "./stats";
 
 export type PilotMember = { user_id: string; company_id: string; joined_at: string; truck_number: string | null; consent_accepted: boolean; consent_version: string | null; consent_at: string | null };
 
+// There is one Gemini: pilot drivers are members of the real company (once approved), not of a company of their own.
 export async function loadPilotCompanyId(admin: SupabaseClient): Promise<string | null> {
-  const { data } = await admin.from("companies").select("company_id").eq("company_name", "Gemini Pilot").eq("is_solo", false).limit(1).maybeSingle();
+  const { data } = await admin.from("companies").select("company_id").eq("company_name", "Gemini Motor Transport").eq("is_solo", false).limit(1).maybeSingle();
   return (data as { company_id: string } | null)?.company_id ?? null;
 }
 

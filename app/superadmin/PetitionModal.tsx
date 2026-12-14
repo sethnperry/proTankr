@@ -12,7 +12,7 @@ import { SignatureView } from "@/lib/ui/SignaturePad";
 import { PrintPortal } from "@/app/planner/trips/PtdDocument";
 import { PETITION_COMPANY, PETITION_NOTICE, PETITION_STATEMENT, PETITION_TITLE } from "@/lib/petition/statement";
 
-type Sig = { signature_id: string; name: string; email: string | null; shift: string | null; signature_path: string; statement_text: string; signed_at: string; withdrawn_at: string | null; withdrawn_note: string | null };
+type Sig = { signature_id: string; name: string; email: string | null; shift: string | null; signature_path: string; statement_text: string; signed_at: string; withdrawn_at: string | null; withdrawn_note: string | null; pilot?: "none" | "pending" | "approved" };
 const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 const th: React.CSSProperties = { textAlign: "left", fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", padding: "6px 8px", borderBottom: "2px solid #000" };
 const td: React.CSSProperties = { fontSize: 13, padding: "6px 8px", borderBottom: "1px solid #ccc", verticalAlign: "middle" };
@@ -98,6 +98,8 @@ function Row({ r, onChanged, onErr }: { r: Sig; onChanged: () => Promise<void>; 
             </div>
             <div style={{ width: 92, flexShrink: 0, background: "#fff", color: "#000", padding: 2, alignSelf: "flex-start" }}><SignatureView path={r.signature_path} height={34} /></div>
           </div>
+          {!withdrawn && r.pilot === "pending" && <div style={{ fontSize: 13, color: "#fbbf24", marginTop: 6 }}>Asked for the app. Waiting for your approval.</div>}
+          {!withdrawn && r.pilot === "approved" && <div style={{ fontSize: 13, color: "#4ade80", marginTop: 6 }}>App: approved, in Gemini.</div>}
           {withdrawn && <div style={{ fontSize: 13, color: "#fbbf24", marginTop: 6 }}>Withdrawn {fmt(r.withdrawn_at!)}{r.withdrawn_note ? ` · ${r.withdrawn_note}` : ""}</div>}
           {mode === "withdraw" ? (
             <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
@@ -113,6 +115,7 @@ function Row({ r, onChanged, onErr }: { r: Sig; onChanged: () => Promise<void>; 
               {withdrawn
                 ? <button type="button" disabled={busy} onClick={() => void run({ action: "restore" })} style={smallBtn(true)}>{busy ? "Working…" : "Restore"}</button>
                 : <>
+                    {r.pilot === "pending" && <button type="button" disabled={busy} onClick={() => void run({ action: "approve" })} style={smallBtn(true)}>{busy ? "Working…" : "Approve"}</button>}
                     <button type="button" onClick={() => setMode("edit")} style={smallBtn()}>Edit</button>
                     <button type="button" onClick={() => setMode("withdraw")} style={smallBtn(false, true)}>Withdraw</button>
                   </>}
@@ -153,7 +156,7 @@ export default function PetitionModal({ open, onClose }: { open: boolean; onClos
         <>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", lineHeight: 1.45 }}>{PETITION_STATEMENT}</div>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", margin: "6px 0 12px" }}>
-            {active.length} signature{active.length === 1 ? "" : "s"} ({shiftCounts(active).day} day, {shiftCounts(active).night} night){gone.length ? ` · ${gone.length} withdrawn` : ""}. Petition link: protankr.com/pilot. The PDF and CSV include active signers only.
+            {active.length} signature{active.length === 1 ? "" : "s"} ({shiftCounts(active).day} day, {shiftCounts(active).night} night){gone.length ? ` · ${gone.length} withdrawn` : ""}{active.filter((r) => r.pilot === "pending").length ? ` · ${active.filter((r) => r.pilot === "pending").length} waiting for approval` : ""}. Petition link: protankr.com/pilot. The PDF and CSV include active signers only.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
             <button type="button" disabled={!active.length} onClick={() => void copyEmails()} style={smallBtn()}>{copied ? "Copied" : "Copy all emails (BCC)"}</button>

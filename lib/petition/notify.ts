@@ -4,16 +4,26 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendPush, type StoredSub } from "@/lib/push/send";
-import { petitionPushText } from "./pushText";
+import { petitionPushText, pilotPendingPushText } from "./pushText";
 
-export async function pushPetitionSigned(admin: SupabaseClient, signatureId: string, name: string, shift: string | null): Promise<number> {
+async function ownerSubs(admin: SupabaseClient): Promise<StoredSub[]> {
   const { data: owners } = await admin.from("super_admins").select("user_id");
   const ids = ((owners ?? []) as { user_id: string }[]).map((o) => o.user_id);
-  if (!ids.length) return 0;
+  if (!ids.length) return [];
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", ids);
-  const rows = (subs ?? []) as StoredSub[];
+  return (subs ?? []) as StoredSub[];
+}
+
+export async function pushPetitionSigned(admin: SupabaseClient, signatureId: string, name: string, shift: string | null): Promise<number> {
+  const rows = await ownerSubs(admin);
   if (!rows.length) return 0;
   const { count } = await admin.from("petition_signatures").select("signature_id", { count: "exact", head: true }).is("withdrawn_at", null);
-  const t = petitionPushText(name, shift, count ?? 0);
-  return sendPush(rows, { ...t, url: "/superadmin", tag: `petition-${signatureId}` });
+  return sendPush(rows, { ...petitionPushText(name, shift, count ?? 0), url: "/superadmin", tag: `petition-${signatureId}` });
+}
+
+/** A pilot driver asked for the app and is waiting for the owner's approval. */
+export async function pushPilotPending(admin: SupabaseClient, userId: string, name: string): Promise<number> {
+  const rows = await ownerSubs(admin);
+  if (!rows.length) return 0;
+  return sendPush(rows, { ...pilotPendingPushText(name), url: "/superadmin", tag: `pilot-pending-${userId}` });
 }

@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
+import { approvedEmail, approvePilotMember, sendEmail } from "@/lib/pilot/onboard";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,17 @@ export async function GET(req: NextRequest) {
     if (!(await owner(req, admin))) return NextResponse.json({ error: "Owner only." }, { status: 403 });
     const { data, error } = await admin.from("petition_signatures").select(COLS).order("signed_at", { ascending: true }).limit(5000);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ signatures: data ?? [] });
+    // Where each signer stands with the app: no account, waiting for approval, or approved into Gemini.
+    const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const idByEmail = new Map((users?.users ?? []).filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u.id]));
+    const { data: pm } = await admin.from("pilot_members").select("user_id, approved_at");
+    const pmById = new Map(((pm ?? []) as { user_id: string; approved_at: string | null }[]).map((m) => [m.user_id, m]));
+    const signatures = ((data ?? []) as { email: string | null }[]).map((r) => {
+      const uid = r.email ? idByEmail.get(r.email.toLowerCase()) : undefined;
+      const m = uid ? pmById.get(uid) : undefined;
+      return { ...r, pilot: !m ? "none" : m.approved_at ? "approved" : "pending" };
+    });
+    return NextResponse.json({ signatures });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
@@ -40,6 +51,18 @@ export async function POST(req: NextRequest) {
     if (!id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
     const action = String(b.action ?? "");
 
+    if (action === "approve") {
+      const { data: sig } = await admin.from("petition_signatures").select("email").eq("signature_id", id).maybeSingle();
+      const email = ((sig as { email: string | null } | null)?.email ?? "").toLowerCase();
+      if (!email) return NextResponse.json({ error: "That signer has no email." }, { status: 400 });
+      const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
+      const u = users?.users?.find((x) => x.email?.toLowerCase() === email);
+      const { data: pm } = u ? await admin.from("pilot_members").select("user_id").eq("user_id", u.id).maybeSingle() : { data: null };
+      if (!u || !pm) return NextResponse.json({ error: "They haven't asked for the app yet." }, { status: 409 });
+      await approvePilotMember(admin, u.id);
+      try { const m = approvedEmail(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "https://protankr.com"); await sendEmail({ to: email, ...m }); } catch (e) { console.warn("[petition] approval email failed:", (e as Error).message); }
+      return NextResponse.json({ ok: true });
+    }
     if (action === "withdraw") {
       const note = String(b.note ?? "").trim().slice(0, 300) || null;
       const { error } = await admin.from("petition_signatures").update({ withdrawn_at: new Date().toISOString(), withdrawn_note: note }).eq("signature_id", id);

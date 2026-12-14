@@ -1,13 +1,14 @@
 // app/api/pilot/code/route.ts
 //
 // "Email me my sign-in code" (public). Only someone who signed the petition can use it: it looks the email up in the
-// petition, then creates or reuses the account, enrolls it in the Gemini Pilot company with the consent shown on the
-// page, and emails the code and install link. The answer is the same whatever happened, so it never reveals whether an
+// petition, then creates or reuses the account, records the consent shown on the page, and emails the code and install link. The driver joins Gemini Motor Transport
+// only when the owner approves (a driver already in Gemini is approved at once); the owner is told when one is waiting. The answer is the same whatever happened, so it never reveals whether an
 // email has an account or signed. A failure is kept from the driver and sent to the owner.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { OnboardError, onboardPilotDriver, sendEmail } from "@/lib/pilot/onboard";
+import { pushPilotPending } from "@/lib/petition/notify";
 import { PILOT_APP_CONSENT_TEXT, PILOT_APP_CONSENT_VERSION } from "@/lib/pilot/consent";
 
 export const runtime = "nodejs";
@@ -45,7 +46,11 @@ export async function POST(req: NextRequest) {
     if (!sig) return NextResponse.json(CALM); // not a signer: do nothing, say nothing
     name = (sig as { name: string }).name;
     const r = await onboardPilotDriver(admin, { email, name, consentText: PILOT_APP_CONSENT_TEXT, consentVersion: PILOT_APP_CONSENT_VERSION });
-    if (!r.throttled) await tellOwner("Signed up and invited automatically", [`Name: ${name}`, `Email: ${email}`, `Shift: ${(sig as { shift?: string | null }).shift ?? ""}`, r.isNew ? "New account created." : "Existing account; sign-in code sent.", "Enrolled in the Gemini Pilot roster with consent recorded."]);
+    if (!r.throttled && r.firstTime) {
+      const pending = r.status === "pending";
+      await tellOwner(pending ? "Pilot driver waiting for your approval" : "Pilot driver signed up (already in Gemini)", [`Name: ${name}`, `Email: ${email}`, `Shift: ${(sig as { shift?: string | null }).shift ?? ""}`, r.isNew ? "New account created; sign-in code sent." : "Existing account; sign-in code sent.", pending ? "They can try the app on their own account. Approve them in ProTankr Dash > Petition to give them Gemini's equipment." : "Already a Gemini member, so they have the company's equipment."]);
+      if (pending) { try { await pushPilotPending(admin, r.userId, name); } catch (e) { console.warn("[pilot/code] push failed:", (e as Error).message); } }
+    }
   } catch (e) {
     const why = e instanceof OnboardError ? `${e.code}: ${e.message}` : (e as Error).message;
     console.error("[pilot/code]", why);
