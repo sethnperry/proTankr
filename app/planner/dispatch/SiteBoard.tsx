@@ -97,14 +97,14 @@ export function SiteBoard({ kind, id, name, trips, product, now, etaFor, onOpenT
   const ownRow = (o: (typeof own)[number], onSite: boolean): Row => ({
     key: o.ft.trip.trip_id,
     label: runLabel({ ownCompany: true, who: o.ft.driverName, truck: o.ft.truckName }),
-    strip: <TrailerHeader variant="side" trailerId={o.ft.trip.trailer_id} loaded={o.loaded} data={hdr} height={12} />,
+    strip: <TrailerHeader variant="side" trailerId={o.ft.trip.trailer_id} loaded={o.loaded} data={hdr} height={12} showResidue={false} />,
     right: onSite ? elapsed(o.arrivedAt, now) ?? "—" : (() => { const e = etaFor(o.ft.trip.trip_id); return e ? clock(e) : "—"; })(),
     onClick: !canOpen || canOpen(o.ft.trip.trip_id) ? () => onOpenTrip(o.ft.trip.trip_id) : undefined,
   });
   const otherRow = (x: (typeof other)[number], onSite: boolean): Row => ({
     key: `o-${x.tripId}`,
     label: runLabel({ ownCompany: false, who: x.who, truck: null, initials: x.initials }),
-    strip: <CarrierStrip comps={x.comps} sizes={x.sizes} residue={x.residue} productInfo={product} />,
+    strip: <CarrierStrip comps={x.comps} sizes={x.sizes} residue={{}} productInfo={product} />,
     right: onSite ? elapsed(x.arrivedAt, now) ?? "At site" : "—",
   });
   const enRoute = [...own.filter((o) => !o.arrivedAt).map((o) => ownRow(o, false)), ...other.filter((x) => !x.arrived).map((x) => otherRow(x, false))];

@@ -106,7 +106,7 @@ export function useProductColor(): (productId: string | null | undefined) => str
   };
 }
 
-export function TrailerHeader({ trailerId, loaded, variant = "side", data, height, width }: {
+export function TrailerHeader({ trailerId, loaded, variant = "side", data, height, width, showResidue = true }: {
   trailerId: string | null | undefined;
   /** What is in each compartment now: compartment number -> product id. */
   loaded: Record<number, string | null | undefined>;
@@ -115,6 +115,8 @@ export function TrailerHeader({ trailerId, loaded, variant = "side", data, heigh
   data?: TrailerHeaderData;
   height?: number;
   width?: number;
+  /** What an empty compartment last held, drawn as an outline. Off where only what will be loaded or delivered matters. */
+  showResidue?: boolean;
 }) {
   const own = useTrailerHeaderData(data ? [] : [trailerId]);
   const d = data ?? own;
@@ -125,7 +127,7 @@ export function TrailerHeader({ trailerId, loaded, variant = "side", data, heigh
   const colors: Record<number, string | null> = {};
   for (const [n, pid] of Object.entries(loaded)) colors[Number(n)] = colorOf(pid ?? null);
   const res: Record<number, string> = {};
-  for (const [n, pid] of Object.entries(trailerId ? d.residue[trailerId] ?? {} : {})) { const c = colorOf(pid); if (c) res[Number(n)] = c; }
+  for (const [n, pid] of Object.entries(showResidue && trailerId ? d.residue[trailerId] ?? {} : {})) { const c = colorOf(pid); if (c) res[Number(n)] = c; }
   const segs = segsFor(trailerId ? d.sizes[trailerId] : undefined, colors, res, codes);
   return variant === "bird" ? <BirdTab segs={segs} width={width} /> : variant === "bar" ? <BarView segs={segs} height={height} /> : <SideView segs={segs} height={height} />;
 }
