@@ -338,16 +338,21 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
   // The dispatched pickup, used while the driver hasn't changed the terminal.
   // The driver tapped Pickup and chose a terminal (even the one the Planner was already on): the dispatched pickup no longer applies.
   const pickAtTap = useRef<number | null>(null);
+  const editDispatchedIdRef = useRef<string | null>(null);
   const [, bumpPick] = useState(0);
-  const startPickupChange = () => { pickAtTap.current = shell.terminalPicks; };
+  // The pick belongs to the planned load in the window. A trip already open must not follow it (its waiting pickup
+  // retargets to the Planner's terminal, see useTerminalSwitchDuringLoad), so the pick is marked as not a switch.
+  const startPickupChange = () => { pickAtTap.current = shell.terminalPicks; if (addingLoad || editDispatchedIdRef.current) markAddingPickup(); };
   useEffect(() => {
     if (pickAtTap.current == null || shell.termOpen || shell.locOpen || shell.rackPickerOpen || shell.rackResolving) return;
     const picked = shell.terminalPicks > pickAtTap.current;
     pickAtTap.current = null;
+    releaseAddingPickup();
     if (picked) { verifyBaseTerminal.current = "__picked__"; bumpPick((n) => n + 1); }
   }, [shell.termOpen, shell.locOpen, shell.rackPickerOpen, shell.rackResolving, shell.terminalPicks]); // eslint-disable-line react-hooks/exhaustive-deps
   // A dispatched, not-yet-begun load opened for editing from the Trips list (never begun from there).
   const [editDispatchedId, setEditDispatchedId] = useState<string | null>(null);
+  editDispatchedIdRef.current = editDispatchedId;
   const dTrip = editDispatchedId && store ? trips.find((t) => t.trip_id === editDispatchedId && t.status === "dispatched") ?? null : null;
   const dChildren = useMemo(() => (dTrip && store ? tripChildren(store, dTrip.trip_id) : null), [store, dTrip?.trip_id, trips]); // eslint-disable-line react-hooks/exhaustive-deps
   const eTrip = dTrip ?? openTrip;
