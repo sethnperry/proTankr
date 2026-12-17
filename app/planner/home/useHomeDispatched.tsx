@@ -275,7 +275,10 @@ export function useHomeDispatched(p: ReturnType<typeof useHomeDelays>) {
       if (picks.length) writePicks(userId, String(pk.terminal_id), { at: Date.now(), picks });
     }
     void syncNow();
-    verifyBaseTerminal.current = location.selectedTerminalId ? String(location.selectedTerminalId) : null;
+    // The Planner follows the load's own pickup. Left on whatever terminal the last planned load chose, any later edit of the
+    // begun trip would write that terminal over this pickup.
+    if (pk?.terminal_id && !pk.arrived_at && !pk.load_id) alignPlannerToPickup(pk);
+    verifyBaseTerminal.current = pk?.terminal_id ? String(pk.terminal_id) : location.selectedTerminalId ? String(location.selectedTerminalId) : null;
     setVerifyActive(true);
     setVerifyTripId(trip.trip_id);
   };
