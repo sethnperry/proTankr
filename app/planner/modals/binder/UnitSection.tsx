@@ -120,6 +120,11 @@ export function UnitSection({
           />
           {unitKind === "truck" && <TruckFuelTankField truckId={unitId} />}
           {unitKind === "truck" && <TruckSleeperField truckId={unitId} canEdit={myRole === "admin" || myRole === "dispatch" || myRole === "lead" || !myRole} />}
+          {unitKind === "trailer" && (
+            <div style={{ marginTop: 14 }}>
+              <CompartmentsSection trailerId={unitId} expandedId={expandedId} onToggleExpand={onToggleExpand} canEdit={myRole === "admin" || myRole === "dispatch" || myRole === "lead" || !myRole} />
+            </div>
+          )}
           <div style={{ marginTop: 16 }}>
             <button type="button" onClick={() => setServiceOpen(true)} style={navBtnStyle}>
               Service Schedule
@@ -157,7 +162,6 @@ export function UnitSection({
             onToggleExpand={() => onToggleExpand(`${unitKind}-info`)}
             onSaved={onSaved}
           />
-          {unitKind === "trailer" && <CompartmentsSection trailerId={unitId} expandedId={expandedId} onToggleExpand={onToggleExpand} />}
           <div
             style={{
               fontSize: 11,

@@ -249,6 +249,50 @@ function PermitEditRow({ label, expVal, onExpChange, enfVal, onEnfChange, notesV
 // Compartment editor
 // ─────────────────────────────────────────────────────────────
 
+/** A trailer's compartments on their own: add, remove, set volume and cap. Used from the equipment file, where a trailer
+ *  that came in from Geotab has none yet. Saves the same way the full trailer editor does. */
+export function TrailerCompartmentsModal({ trailerId, trailerName, editable = true, onClose, onDone }: {
+  trailerId: string; trailerName?: string; editable?: boolean; onClose: () => void; onDone: () => void;
+}) {
+  const [comps, setComps] = useState<Compartment[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase.from("trailer_compartments").select("comp_number, max_gallons, cap_gallons, position").eq("trailer_id", trailerId).order("comp_number");
+      setComps(((data ?? []) as Compartment[]).map((c, i) => ({ ...c, position: c.position ?? i })));
+    })();
+  }, [trailerId]);
+  async function save() {
+    if (!comps) return;
+    if (comps.some((c) => !(c.max_gallons > 0))) { setErr("Every compartment needs a volume."); return; }
+    if (comps.some((c) => c.cap_gallons != null && c.cap_gallons > c.max_gallons)) { setErr("A cap can't exceed a compartment's total volume."); return; }
+    setSaving(true); setErr(null);
+    const { error: dErr } = await supabase.from("trailer_compartments").delete().eq("trailer_id", trailerId);
+    if (dErr) { setErr(dErr.message); setSaving(false); return; }
+    if (comps.length) {
+      const { error } = await supabase.from("trailer_compartments").insert(comps.map((c) => ({ trailer_id: trailerId, comp_number: c.comp_number, max_gallons: c.max_gallons, position: c.position, cap_gallons: c.cap_gallons ?? null })));
+      if (error) { setErr(error.message); setSaving(false); return; }
+    }
+    onDone();
+  }
+  return (
+    <Modal title={trailerName ? `Compartments · ${trailerName}` : "Compartments"} onClose={onClose}>
+      {err && <Banner msg={err} type="error" />}
+      {comps == null ? <div style={{ fontSize: 13, color: T.muted }}>Loading…</div> : (
+        <>
+          <CompartmentEditor comps={comps} onChange={setComps} editable={editable} />
+          {editable && (
+            <button aria-busy={saving} style={{ ...css.btn("primary"), width: "100%", marginTop: 14 }} onClick={save} disabled={saving}>
+              {saving ? "Saving…" : "Save compartments"}
+            </button>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
+
 function CompartmentEditor({ comps, onChange, editable = true }: { comps: Compartment[]; onChange: (c: Compartment[]) => void; editable?: boolean }) {
   // Positions are always comp_number - 1 (0-indexed). Never exposed to user.
   function reIndex(arr: Compartment[]): Compartment[] {

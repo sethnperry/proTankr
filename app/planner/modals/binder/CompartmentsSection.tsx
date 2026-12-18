@@ -8,18 +8,22 @@ import { supabase } from "@/lib/supabase/client";
 
 import type { CompartmentRow } from "./types";
 import { CompartmentRowItem } from "./CompartmentRowItem";
+import { TrailerCompartmentsModal } from "@/lib/ui/driver/EquipmentDetails";
 
 export function CompartmentsSection({
   trailerId,
   expandedId,
   onToggleExpand,
+  canEdit = true,
 }: {
+  canEdit?: boolean;
   trailerId: string;
   expandedId: string | null;
   onToggleExpand: (id: string) => void;
 }) {
   const [compartments, setCompartments] = useState<CompartmentRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,7 +41,7 @@ export function CompartmentsSection({
     void load();
   }, [load]);
 
-  if (loading || !compartments.length) return null;
+  if (loading) return null;
 
   return (
     <div style={{ marginBottom: 14 }}>
@@ -52,7 +56,14 @@ export function CompartmentsSection({
         }}
       >
         Compartments
+        {canEdit && (
+          <button type="button" onClick={() => setEditOpen(true)}
+            style={{ float: "right", background: "none", border: "none", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer", padding: 0, textTransform: "none", letterSpacing: 0 }}>
+            {compartments.length ? "Edit" : "+ Add compartments"}
+          </button>
+        )}
       </div>
+      {!compartments.length && <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", padding: "4px 0" }}>No compartments yet.</div>}
       {compartments.map((c) => (
         <CompartmentRowItem
           key={c.comp_number}
@@ -61,6 +72,7 @@ export function CompartmentsSection({
           onToggleExpand={() => onToggleExpand(`trailer-comp-${c.comp_number}`)}
         />
       ))}
+      {editOpen && <TrailerCompartmentsModal trailerId={trailerId} onClose={() => setEditOpen(false)} onDone={() => { setEditOpen(false); void load(); }} />}
     </div>
   );
 }
