@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
-import GeotabImport, { type ImportResult } from "./GeotabImport";
+import GeotabImport, { type ImportResult, type PlanItem } from "./GeotabImport";
 import type { SyncOpts } from "@/lib/telematics/unitSync";
 
 const muted = "rgba(255,255,255,0.5)";
@@ -27,6 +27,7 @@ type Summary = {
   matched?: { vehicleId: string; vehicleName: string | null; truckId: string; truckName: string; by: string }[];
   unmatchedTrucks?: { truckId: string; truckName: string }[];
   unmatchedVehicles?: { id: string; name: string; vin?: string | null; plate?: string | null; group?: string; groups?: string[] }[];
+  ourUnlinked?: { trucks: { id: string; name: string; vin?: string | null }[]; trailers: { id: string; name: string; vin?: string | null }[] };
   trailersLinked?: number;
   unmatchedTrailers?: { id: string; name: string; group?: string }[];
   linkedTrailers?: { id: string; name: string; vin?: string | null; plate?: string | null; group?: string; groups?: string[]; linkedTo?: string | null }[];
@@ -88,6 +89,7 @@ export default function TelematicsModal({ open, onClose, companyId }: { open: bo
     setErr(null);
     return finish(await call("POST", companyId, kind === "vehicles" ? { importVehicles: ids, opts } : { importTrailers: ids, opts }));
   };
+  const addPlan = async (plan: PlanItem[], opts: SyncOpts) => { setErr(null); return finish(await call("POST", companyId, { importPlan: plan, opts })); };
   const syncLinked = async (opts: SyncOpts) => { setErr(null); return finish(await call("POST", companyId, { syncLinked: true, opts })); };
   const assignTrailer = (providerTrailerId: string, name: string) => run(async () => {
     const trailerId = pick[`t:${providerTrailerId}`];
@@ -165,7 +167,7 @@ export default function TelematicsModal({ open, onClose, companyId }: { open: bo
             </div>
           </div>
 
-          <GeotabImport vehicles={sum.unmatchedVehicles ?? []} trailers={(sum.unmatchedTrailers ?? []) as any} linkedTrailers={sum.linkedTrailers ?? []} linkedTrucks={sum.matched?.length ?? 0} add={addBatch} syncLinked={syncLinked} note={note} />
+          <GeotabImport vehicles={sum.unmatchedVehicles ?? []} trailers={(sum.unmatchedTrailers ?? []) as any} linkedTrailers={sum.linkedTrailers ?? []} linkedTrucks={sum.matched?.length ?? 0} add={addBatch} addPlan={addPlan} ours={sum.ourUnlinked} syncLinked={syncLinked} note={note} />
 
           {(sum.unmatchedVehicles?.length ?? 0) > 0 && (sum.unmatchedTrucks?.length ?? 0) > 0 && (
             <div style={card}>

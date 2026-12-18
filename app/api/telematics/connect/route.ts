@@ -92,6 +92,7 @@ async function summary(companyId: string) {
     unmatchedTrailers: bestPerName(provTr).filter((t) => !tvUsed.has(t.id)).map(withIds),
     linkedTrailers: provTr.filter((t) => tvUsed.has(t.id)).map((t) => ({ ...withIds(t), linkedTo: linkedByProv.get(t.id) ?? null })),
     unmatchedOurTrailers: ((ourTr ?? []) as { trailer_id: string; trailer_name: string }[]).filter((t) => !tUsed.has(t.trailer_id)).map((t) => ({ trailerId: t.trailer_id, name: t.trailer_name })),
+    ourUnlinked: await ourUnlinked(companyId),
     groups: groupRows,
     driversLinked: drows.length,
     unmatchedDrivers: drivers.filter((d) => !dUsed.has(d.id)),
@@ -100,6 +101,23 @@ async function summary(companyId: string) {
     matched: rows.map((r) => ({ vehicleId: r.provider_vehicle_id, vehicleName: r.vehicle_name, truckId: r.truck_id, truckName: trucks.find((t) => t.truck_id === r.truck_id)?.truck_name ?? "?", by: r.matched_by })),
     unmatchedTrucks: trucks.filter((t) => !mapped.has(t.truck_id)).map((t) => ({ truckId: t.truck_id, truckName: t.truck_name })),
     unmatchedVehicles: vehicles.filter((v) => !mappedVeh.has(v.id)),
+  };
+}
+
+/** Our own trucks and trailers not yet linked to Geotab: what a Geotab unit can be merged into. */
+async function ourUnlinked(companyId: string) {
+  const admin = getServiceSupabase();
+  const [t, tm, r, rm] = await Promise.all([
+    admin.from("trucks").select("truck_id, truck_name, vin_number").eq("company_id", companyId).eq("active", true),
+    admin.from("telematics_vehicle_map").select("truck_id").eq("company_id", companyId),
+    admin.from("trailers").select("trailer_id, trailer_name, vin_number").eq("company_id", companyId).eq("active", true),
+    admin.from("telematics_trailer_map").select("trailer_id").eq("company_id", companyId),
+  ]);
+  const tUsed = new Set(((tm.data ?? []) as { truck_id: string }[]).map((x) => x.truck_id));
+  const rUsed = new Set(((rm.data ?? []) as { trailer_id: string }[]).map((x) => x.trailer_id));
+  return {
+    trucks: ((t.data ?? []) as { truck_id: string; truck_name: string; vin_number: string | null }[]).filter((x) => !tUsed.has(x.truck_id)).map((x) => ({ id: x.truck_id, name: x.truck_name, vin: x.vin_number })),
+    trailers: ((r.data ?? []) as { trailer_id: string; trailer_name: string; vin_number: string | null }[]).filter((x) => !rUsed.has(x.trailer_id)).map((x) => ({ id: x.trailer_id, name: x.trailer_name, vin: x.vin_number })),
   };
 }
 
@@ -148,6 +166,95 @@ export async function POST(req: NextRequest) {
       }
     }
     return NextResponse.json(await summary(g.companyId));
+  }
+
+  // Bring chosen Geotab units in, each one as the kind the admin says (Geotab's own listing is ignored), either as a
+  // new unit or merged into one we already have. importPlan: [{ providerId, source, as, mergeId }].
+  if (Array.isArray(body.importPlan)) {
+    const p = await providerFor(g.companyId, { ignoreSwitch: true });
+    if (!p) return NextResponse.json({ error: "Geotab isn't connected." }, { status: 400 });
+    const o = parseOpts(body.opts);
+    const lower = (x: string) => x.trim().toLowerCase();
+    const result = { added: 0, linked: 0, updated: 0 };
+    type Item = { providerId: string; source: "vehicle" | "trailer"; as: "truck" | "trailer"; mergeId: string | null };
+    const plan = (body.importPlan as any[]).slice(0, 100).map((x): Item => ({
+      providerId: String(x.providerId), source: x.source === "trailer" ? "trailer" : "vehicle", as: x.as === "trailer" ? "trailer" : "truck", mergeId: x.mergeId ? String(x.mergeId) : null,
+    }));
+    try {
+      const [groups, devices, provTrailers] = await Promise.all([p.listGroups().catch(() => []), p.listVehicles(), p.listTrailers().catch(() => [])]);
+      const devById = new Map(devices.map((d) => [d.id, d]));
+      const devByName = new Map(devices.map((d) => [lower(d.name), d]));
+      const trById = new Map(provTrailers.map((t) => [t.id, t]));
+      // What Geotab knows about a unit, whichever list it came from.
+      const geo = (it: Item) => {
+        if (it.source === "vehicle") { const d = devById.get(it.providerId); return d ? { name: d.name, vin: d.vin, plate: d.plate ?? null, groupIds: d.groupIds ?? [], deviceId: d.id } : null; }
+        const t = trById.get(it.providerId); if (!t) return null;
+        const d = devByName.get(lower(t.name));
+        return { name: t.name, vin: d?.vin ?? null, plate: d?.plate ?? null, groupIds: t.groupIds ?? d?.groupIds ?? [], deviceId: d?.id ?? null };
+      };
+      const info = o.fields.vehicle ? await decodeVins(plan.map((it) => geo(it)?.vin ?? "")) : new Map();
+      const [vm, tm] = await Promise.all([
+        admin.from("telematics_vehicle_map").select("provider_vehicle_id, truck_id").eq("company_id", g.companyId),
+        admin.from("telematics_trailer_map").select("provider_trailer_id, trailer_id").eq("company_id", g.companyId),
+      ]);
+      const vmRows = (vm.data ?? []) as { provider_vehicle_id: string; truck_id: string }[];
+      const tmRows = (tm.data ?? []) as { provider_trailer_id: string; trailer_id: string }[];
+      const regionsSeen = new Set<string>();
+      for (const it of plan) {
+        const u = geo(it);
+        if (!u) continue;
+        const region = regionFor(groupNames(u.groupIds, groups), o);
+        if (region) regionsSeen.add(region);
+        const decoded = u.vin ? info.get(u.vin) : undefined;
+        const patch = truckPatch(null, { vin: u.vin, plate: u.plate }, decoded, region, o) as Record<string, unknown>;
+        if (it.as === "truck") {
+          const linkId = it.source === "vehicle" ? it.providerId : u.deviceId;
+          let truckId = it.mergeId;
+          if (truckId) {
+            const { data: cur } = await admin.from("trucks").select("truck_id, truck_name, vin_number, plate_number, make, model, year, region").eq("truck_id", truckId).eq("company_id", g.companyId).maybeSingle();
+            if (!cur) continue;
+            const fix = truckPatch(cur as TruckRow, { vin: u.vin, plate: u.plate }, decoded, region, { ...o, existing: o.existing === "overwrite" ? "overwrite" : "fill" });
+            if (Object.keys(fix).length) { const { error } = await admin.from("trucks").update(fix).eq("truck_id", truckId); if (!error) result.updated++; }
+          } else {
+            const { data, error } = await admin.from("trucks").insert({ company_id: g.companyId, truck_name: u.name.trim(), active: true, ...patch }).select("truck_id").single();
+            if (error || !data) continue;
+            truckId = (data as { truck_id: string }).truck_id; result.added++;
+          }
+          if (linkId && !vmRows.some((r) => r.provider_vehicle_id === linkId || r.truck_id === truckId)) {
+            const { error } = await admin.from("telematics_vehicle_map").insert({ company_id: g.companyId, provider_vehicle_id: linkId, truck_id: truckId, vehicle_name: u.name, matched_by: "import" });
+            if (!error) { result.linked++; vmRows.push({ provider_vehicle_id: linkId, truck_id: truckId! }); }
+          }
+        } else {
+          let trailerId = it.mergeId;
+          const trPatch = { ...patch }; delete trPatch.plate_number; // a trailer's plate is typed by us; Geotab's rarely matches
+          if (u.plate && o.fields.plate) trPatch.plate_number = u.plate;
+          if (trailerId) {
+            const { data: cur } = await admin.from("trailers").select("trailer_id, vin_number, plate_number, make, model, year, region").eq("trailer_id", trailerId).eq("company_id", g.companyId).maybeSingle();
+            if (!cur) continue;
+            const fix: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(trPatch)) { const c = (cur as any)[k]; if (o.existing === "overwrite" ? String(c ?? "") !== String(v) : c == null || String(c).trim() === "") fix[k] = v; }
+            if (Object.keys(fix).length) { const { error } = await admin.from("trailers").update(fix).eq("trailer_id", trailerId); if (!error) result.updated++; }
+          } else {
+            const { data, error } = await admin.from("trailers").insert({ company_id: g.companyId, trailer_name: u.name.trim(), active: true, ...trPatch }).select("trailer_id").single();
+            if (error || !data) continue;
+            trailerId = (data as { trailer_id: string }).trailer_id; result.added++;
+          }
+          if (!tmRows.some((r) => r.provider_trailer_id === it.providerId || r.trailer_id === trailerId)) {
+            const { error } = await admin.from("telematics_trailer_map").insert({ company_id: g.companyId, provider_trailer_id: it.providerId, trailer_id: trailerId, trailer_name: u.name, matched_by: "import" });
+            if (!error) { result.linked++; tmRows.push({ provider_trailer_id: it.providerId, trailer_id: trailerId! }); }
+          }
+        }
+      }
+      if (regionsSeen.size) {
+        const { data } = await admin.from("equipment_regions").select("name").eq("company_id", g.companyId);
+        const have = new Set(((data ?? []) as { name: string }[]).map((r) => lower(r.name)));
+        const add = [...regionsSeen].filter((n) => !have.has(lower(n))).map((name) => ({ company_id: g.companyId, name }));
+        if (add.length) await admin.from("equipment_regions").insert(add);
+      }
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+    }
+    return NextResponse.json({ ...(await summary(g.companyId)), result });
   }
 
   // Bring Geotab equipment in: new units are created, units we already have (same VIN or name) are
