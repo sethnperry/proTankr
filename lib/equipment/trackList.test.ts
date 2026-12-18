@@ -31,3 +31,9 @@ test("compass: degrees to a compass point", () => {
   assert.equal(compass(0), "N"); assert.equal(compass(44), "NE"); assert.equal(compass(180), "S");
   assert.equal(compass(359), "N"); assert.equal(compass(-90), "W"); assert.equal(compass(null), null);
 });
+
+test("filter: a unit with no region or area set is never hidden; spacing and case don't matter", () => {
+  const trailers = [u("r1", "210207", "trailer", { region: null }), u("r2", "300", "trailer", { region: "NW" }), u("r3", "400", "trailer", { region: "se ", localArea: "Tampa " })];
+  const r = buildTrackRows([], trailers, [], { region: "SE", localArea: "tampa" }, "");
+  assert.deepEqual(r.trailers.map((t) => t.name), ["400", "210207"]);
+});

@@ -19,9 +19,11 @@ const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 const isAway = (u: TrackUnit) =>
   (!!u.currentRegion && norm(u.currentRegion) !== norm(u.region)) || (!!u.currentLocalArea && norm(u.currentLocalArea) !== norm(u.localArea));
 
+const blank = (v: string | null | undefined) => !v || !v.trim();
+// A unit with no region (or local area) set belongs to every filter: it can't be placed, so hiding it would lose it.
 export function unitMatchesFilter(u: TrackUnit, f: TrackFilter): boolean {
-  return (!f.region || u.region === f.region || u.currentRegion === f.region)
-    && (!f.localArea || u.localArea === f.localArea || u.currentLocalArea === f.localArea)
+  return (!f.region || (blank(u.region) && blank(u.currentRegion)) || norm(u.region) === norm(f.region) || norm(u.currentRegion) === norm(f.region))
+    && (!f.localArea || (blank(u.localArea) && blank(u.currentLocalArea)) || norm(u.localArea) === norm(f.localArea) || norm(u.currentLocalArea) === norm(f.localArea))
     && (!f.awayOnly || isAway(u));
 }
 
