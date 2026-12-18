@@ -2,7 +2,7 @@
 // app/planner/components/equipment/ComboDetailSheet.tsx
 //
 // The pop-out for a tapped combo. Truck first (unit number with its file link, anything expiring, the
-// Geotab link), then the trailer, then the pair's tare and target. Three buttons at the bottom: Drop/Swap, STUD, + New Doc. The buttons are the host's
+// Geotab link), then the trailer, then a Scale button for the pair. Three buttons at the bottom: Drop/Swap, STUD, + New Doc. The buttons are the host's
 // to wire, since what they do depends on where the board is opened.
 
 import React, { useEffect, useState } from "react";
@@ -138,25 +138,9 @@ function UnitSection({ kind, unit, companyId, onOpenFile }: { kind: "truck" | "t
   );
 }
 
-/** Tare and target of the coupled pair: the weights the Planner works from. */
-function useComboWeights(truckId: string | null, trailerId: string | null): { tare: number | null; target: number | null } | null {
-  const [w, setW] = useState<{ tare: number | null; target: number | null } | null>(null);
-  useEffect(() => {
-    if (!truckId || !trailerId) { setW(null); return; }
-    let alive = true;
-    void (async () => {
-      try {
-        const { data } = await supabase.from("equipment_combos").select("tare_lbs, target_weight, active, created_at").eq("truck_id", truckId).eq("trailer_id", trailerId).order("active", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const r = data as { tare_lbs: number | null; target_weight: number | null } | null;
-        if (alive) setW(r ? { tare: r.tare_lbs == null ? null : Number(r.tare_lbs), target: r.target_weight == null ? null : Number(r.target_weight) } : null);
-      } catch { if (alive) setW(null); }
-    })();
-    return () => { alive = false; };
-  }, [truckId, trailerId]);
-  return w;
-}
-
-export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, holderLabel, onOpenFile, onDropSwap, onStud, onDocCaptured, primaryLabel = "Drop / Swap", secondSeat }: {
+export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, holderLabel, onOpenFile, onDropSwap, onStud, onDocCaptured, primaryLabel = "Drop / Swap", secondSeat, onScale }: {
+  /** The coupled pair's scale details (tare and target), opened in the shared scale window. Shown only for a pair. */
+  onScale?: () => void;
   /** Attach as the second seat of a truck someone else is driving (shown only then). */
   secondSeat?: () => void;
   open: boolean; onClose: () => void; companyId: string;
@@ -172,7 +156,6 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
 }) {
   const [chooseUnit, setChooseUnit] = useState(false);
   const st = statusText(truck, trailer);
-  const weights = useComboWeights(truck?.id ?? null, trailer?.id ?? null);
   const docBtn = { ...secondaryBtn, padding: "14px 4px", fontSize: 13, display: "block", textAlign: "center" as const, boxSizing: "border-box" as const };
   return (
     <FullscreenModal open={open} onClose={onClose} title={[truck?.name, trailer?.name].filter(Boolean).join(" / ")} footer={null}
@@ -180,13 +163,8 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
       {(truck || trailer) && <NowRow truck={truck} trailer={trailer} holderLabel={holderLabel} />}
       {truck && <UnitSection kind="truck" unit={truck} companyId={companyId} onOpenFile={() => onOpenFile("truck")} />}
       {trailer && <UnitSection kind="trailer" unit={trailer} companyId={companyId} onOpenFile={() => onOpenFile("trailer")} />}
-      {truck && trailer && weights && (weights.tare != null || weights.target != null) && (
-        <div style={{ ...card, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 12 }}>
-          <span style={label}>Tare / Target</span>
-          <span style={{ fontSize: 16, fontWeight: 900 }}>
-            {weights.tare != null ? weights.tare.toLocaleString() : "—"} / {weights.target != null ? weights.target.toLocaleString() : "—"} <span style={{ fontSize: 12, fontWeight: 600, color: MUTED }}>lbs</span>
-          </span>
-        </div>
+      {truck && trailer && onScale && (
+        <button type="button" onClick={onScale} style={{ ...secondaryBtn, width: "100%", marginBottom: 12 }}>Scale · Tare / Target</button>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 4 }}>
         <button type="button" onClick={onDropSwap} style={{ ...primaryBtn, padding: "14px 4px", fontSize: 13 }}>{primaryLabel}</button>

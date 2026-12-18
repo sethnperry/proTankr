@@ -9,10 +9,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import BinderModal from "../BinderModal";
 import { ComboDetailSheet } from "../../components/equipment/ComboDetailSheet";
 import { AddDocumentSheet } from "../../components/equipment/AddDocumentSheet";
+import ScaleTicketModal from "../ScaleTicketModal";
 import type { SoloModel } from "./useSoloEquipment";
 
 export function UnitPopouts({ m }: { m: SoloModel }) {
   const qc = useQueryClient();
+  const [scaleOpen, setScaleOpen] = React.useState(false);
   const {
     authUserId,
     boardRows,
@@ -27,6 +29,7 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
     dropSwapOpen,
     loadEquipment,
     myRole,
+    onRefreshCombos,
     openStatusFor,
     openStatusForPair,
     resolvePair,
@@ -95,6 +98,7 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
                 ? `In use by ${claimedByNames[detailCombo.claimed_by] ?? "another driver"}`
                 : null
           }
+          onScale={() => setScaleOpen(true)}
           onOpenFile={(kind) => setDocUnit({ kind, id: kind === "truck" ? detailRow.truck.id : detailRow.trailer.id })}
           primaryLabel={detailMine ? "Drop / Swap" : detailCombo?.claimed_by ? "Take over" : "Select"}
           secondSeat={!detailMine && detailCombo?.claimed_by && detailCombo.claimed_by !== authUserId ? async () => {
@@ -119,11 +123,24 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
             setDetailComboId(null);
             setPickerOpen(false);
           }}
-          onStud={() => { setDetailComboId(null); openStatusForPair(detailRow.truck.id, detailRow.trailer.id); }}
+          onStud={() => { setDetailComboId(null); if (detailMine) setStatusFlow("park_coupled"); openStatusForPair(detailRow.truck.id, detailRow.trailer.id); }}
           onDocCaptured={(kind, files) => {
             setDetailComboId(null);
             setDocDraft({ kind, id: kind === "truck" ? detailRow.truck.id : detailRow.trailer.id, files });
           }}
+        />
+      )}
+      {detailRow && detailCombo && (
+        <ScaleTicketModal
+          open={scaleOpen}
+          onClose={() => setScaleOpen(false)}
+          combo={detailCombo}
+          companyId={companyId}
+          authUserId={authUserId}
+          truckName={detailRow.truck.name}
+          trailerName={detailRow.trailer.name}
+          onSaved={() => { void loadEquipment(); onRefreshCombos(); }}
+          myRole={myRole}
         />
       )}
       {detailRow && dropSwapOpen && (
@@ -154,7 +171,7 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
             </div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", lineHeight: 1.6, marginBottom: 16 }}>
               {detailMine
-                ? "Drop the trailer, or park the truck and hook up another one. You set a status and, if you want, where it is."
+                ? "Spot the trailer and run the truck, or swap the truck and keep the trailer. You set a status and, if you want, where it is."
                 : "Take this combo as your equipment."}
             </div>
             {(() => {
@@ -211,7 +228,7 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
                       openStatusFor("trailer", detailRow.trailer.id);
                     }}
                   >
-                    Drop trailer · {detailRow.trailer.name}
+                    Spot Trailer · {detailRow.trailer.name}
                   </button>
                   <button
                     type="button"
@@ -222,7 +239,7 @@ export function UnitPopouts({ m }: { m: SoloModel }) {
                       openStatusFor("truck", detailRow.truck.id);
                     }}
                   >
-                    Park truck · {detailRow.truck.name}
+                    Swap Truck · {detailRow.truck.name}
                   </button>
                 </>
               );

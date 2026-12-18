@@ -3,16 +3,19 @@
 //
 // Update Status (STUD) for equipment you hold, and everything that follows from it.
 //
-// STUD from the main screen asks which equipment (Truck, Trailer or Both), then offers only Deadline and Readyline: it is already
-// in use, by you. Either one parks the unit and takes it apart from its partner. What is left is never left half-done:
-//  - a trailer with no truck opens Select Equipment to pick a truck (the pairing is confirmed);
-//  - a truck with no trailer opens it to pick a trailer, and closing it asks you to confirm In Use · Bobtail;
-//  - closing with a trailer and no truck asks to STUD the trailer (park it) or select a truck, because a trailer is never in
-//    use without power;
-//  - Both parks both units, uncoupled, and you hold nothing.
+// STUD from the main screen on a coupled pair asks what to do, then offers only Deadline and Readyline (it is already in use, by
+// you):
+//  - Swap Truck: the truck is parked; a focused list of loose trucks picks the trailer's new truck (the pairing is confirmed).
+//    The only other way out is Park the trailer, whose status opens with the truck's location.
+//  - Spot Trailer: the trailer is parked; Bobtail runs the truck alone, Hook opens a focused list of loose trailers.
+//  - Park · Decoupled: both units are parked, apart, and you hold nothing.
+//  - Park · Coupled: both are parked together, still a pair, and you hold nothing.
+// Closing a focused list early never leaves it half-done: a trailer with no truck asks to park it or pick a truck, a truck with
+// no trailer asks to run bobtail or pick a trailer.
 
+import { useState } from "react";
 import EquipmentStatusModal from "../EquipmentStatusModal";
-import UnitPickerSheet from "../UnitPickerSheet";
+import { FocusedPicker } from "./FocusedPicker";
 import { supabase } from "@/lib/supabase/client";
 import type { SoloModel } from "./useSoloEquipment";
 
@@ -64,8 +67,14 @@ export function StatusDialog({ m }: { m: SoloModel }) {
     setAwaitTrailerId,
     finishCouple,
     openStatusFor,
+    focusPick,
+    setFocusPick,
+    spotChoiceOpen,
+    setSpotChoiceOpen,
   } = m;
 
+  const [parkedTruckId, setParkedTruckId] = useState<string | null>(null);
+  const [swapPin, setSwapPin] = useState<{ lat: number; lon: number; label: string | null; placeId: string | null } | null>(null);
   const truckName = trucks.find((t) => t.truck_id === selectedTruckId)?.truck_name ?? null;
   const trailerName = trailers.find((t) => t.trailer_id === selectedTrailerId)?.trailer_name ?? null;
   const askTrailerName = trailers.find((t) => t.trailer_id === closeAsk?.trailerId)?.trailer_name ?? null;
@@ -98,9 +107,23 @@ export function StatusDialog({ m }: { m: SoloModel }) {
       if (setCurrentEquipment) await setCurrentEquipment(selectedTruckId, null);
     } catch { /* the truck is still held; the status can be set from STUD */ }
     setAwaitingTrailer(false);
+    setFocusPick(null);
     setPickerOpen(false);
     await refreshAll();
     if (c.then === "main") onClose();
+  }
+
+  // Spot Trailer, then Bobtail: the truck runs alone, and the dashboard is next.
+  async function runBobtail() {
+    setSpotChoiceOpen(false);
+    setFocusPick(null);
+    if (!selectedTruckId) return;
+    try {
+      await supabase.rpc("set_equipment_status", { p_unit_kind: "truck", p_unit_id: selectedTruckId, p_status: "in_use", p_sub_status: "Bobtail" });
+      if (setCurrentEquipment) await setCurrentEquipment(selectedTruckId, null);
+    } catch { /* the truck is still held; the status can be set from STUD */ }
+    await refreshAll();
+    onClose();
   }
 
   function confirmPair() {
@@ -110,6 +133,7 @@ export function StatusDialog({ m }: { m: SoloModel }) {
     setAwaitingTruck(false);
     setAwaitingTrailer(false);
     setAwaitTrailerId(null);
+    setFocusPick(null);
     setPickerOpen(false);
     finishCouple(pc.truckId, pc.trailerId, pc.second); // the usual confirms (in use, away, new tare) still apply
   }
@@ -119,18 +143,54 @@ export function StatusDialog({ m }: { m: SoloModel }) {
 
   return (
     <>
-      {/* Which equipment to STUD (only when you hold both). */}
-      <UnitPickerSheet
-        open={studTargetOpen}
-        truckName={truckName}
-        trailerName={trailerName}
-        title="STUD which equipment?"
-        subtitle="Park it with a status. A parked unit is released from you, and the pair comes apart."
-        onPickTruck={() => startStud("truck")}
-        onPickTrailer={() => startStud("trailer")}
-        onPickBoth={() => startStud("both")}
-        onCancel={() => setStudTargetOpen(false)}
-      />
+      {/* What to do with the pair you hold. */}
+      {studTargetOpen && (
+        <Sheet title="STUD" body="Park the pair, or break it up. Each choice asks for a status first.">
+          <button type="button" style={optStyle} onClick={() => startStud("truck")}>Swap Truck · {truckName}</button>
+          <button type="button" style={optStyle} onClick={() => startStud("trailer")}>Spot Trailer · {trailerName}</button>
+          <button type="button" style={optStyle} onClick={() => startStud("both")}>Park · Decoupled</button>
+          <button type="button" style={optStyle} onClick={() => startStud("coupled")}>Park · Coupled</button>
+          <button type="button" style={{ ...optStyle, textAlign: "center", fontWeight: 600 }} onClick={() => setStudTargetOpen(false)}>Cancel</button>
+        </Sheet>
+      )}
+
+      {/* Swap Truck: the trailer is waiting for a new truck. */}
+      {focusPick === "truck" && awaitTrailerId && (
+        <FocusedPicker
+          m={m}
+          kind="truck"
+          excludeId={parkedTruckId}
+          title="Select a Truck"
+          note={<>Trailer <b>{trailers.find((t) => t.trailer_id === awaitTrailerId)?.trailer_name ?? ""}</b> needs a truck. Tap the truck to hook up to it.</>}
+          onPick={(id) => setPairConfirm({ truckId: id, trailerId: awaitTrailerId, second: "truck" })}
+          onClose={() => { setFocusPick(null); setCloseAsk({ kind: "trailer_only", then: "main", trailerId: awaitTrailerId }); }}
+          footer={
+            <button type="button" style={optStyle} onClick={() => { setStatusFlow("park_trailer"); openStatusFor("trailer", awaitTrailerId); }}>
+              Park the trailer · {trailers.find((t) => t.trailer_id === awaitTrailerId)?.trailer_name ?? ""}
+            </button>
+          }
+        />
+      )}
+
+      {/* Spot Trailer: the truck is left with no trailer. */}
+      {focusPick === "trailer" && selectedTruckId && (
+        <FocusedPicker
+          m={m}
+          kind="trailer"
+          title="Hook a Trailer"
+          note={<>Tap the trailer to hook up to truck <b>{truckName ?? ""}</b>.</>}
+          onPick={(id) => setPairConfirm({ truckId: selectedTruckId, trailerId: id, second: "trailer" })}
+          onClose={() => { setFocusPick(null); setCloseAsk({ kind: "truck_only", then: "main" }); }}
+          footer={<button type="button" style={optStyle} onClick={() => void runBobtail()}>Run bobtail instead</button>}
+        />
+      )}
+
+      {spotChoiceOpen && (
+        <Sheet title="Trailer parked" body={`Truck ${truckName ?? ""} is left with no trailer. Run it bobtail, or hook up another trailer.`}>
+          <button type="button" style={primaryStyle} onClick={() => { setSpotChoiceOpen(false); setFocusPick("trailer"); }}>Hook · pick a trailer</button>
+          <button type="button" style={optStyle} onClick={() => void runBobtail()}>Bobtail</button>
+        </Sheet>
+      )}
 
       {statusTarget && (
         <EquipmentStatusModal
@@ -144,6 +204,7 @@ export function StatusDialog({ m }: { m: SoloModel }) {
           unitId={statusTarget.id}
           unitName={statusTarget.name}
           pair={statusTarget.pair ?? null}
+          presetPin={statusFlow === "park_trailer" ? swapPin : undefined}
           currentStatus={statusFlow ? "readyline" : statusTarget.status}
           locationOptional={!!statusFlow}
           allowed={statusFlow ? ["deadline", "readyline"] : undefined}
@@ -154,6 +215,26 @@ export function StatusDialog({ m }: { m: SoloModel }) {
             // Deadline / Readyline release the unit from whoever held it (set_equipment_status), so it is no longer selected: drop it
             // from the local selection AND the parent's combo pointer, then refresh current equipment from the server before the combo
             // list (a stale fallback would show the truck re-paired with an earlier trailer). In Use evicts nothing.
+            if (statusFlow === "park_coupled") {
+              // Both parked together: still a pair, you hold nothing.
+              setSelectedTruckId(null);
+              setSelectedTrailerId(null);
+              onSelectComboId("");
+              setStatusFlow(null);
+              void refreshAll();
+              return;
+            }
+            if (statusFlow === "park_trailer") {
+              // After a truck swap was started: the trailer is parked too, nothing is held, and the dashboard is next.
+              setAwaitTrailerId(null);
+              setFocusPick(null);
+              setSelectedTrailerId(null);
+              onSelectComboId("");
+              setStatusFlow(null);
+              setSwapPin(null);
+              void (async () => { await refreshAll(); onClose(); })();
+              return;
+            }
             if (statusFlow === "park_both") {
               // Both parked, uncoupled: you hold nothing.
               const t = statusTarget.pair?.truckId ?? statusTarget.id;
@@ -170,8 +251,8 @@ export function StatusDialog({ m }: { m: SoloModel }) {
               setSelectedTrailerId(null);
               onSelectComboId("");
               setStatusFlow(null);
-              if (keepTruck) { setAwaitingTruck(false); setAwaitingTrailer(true); setPickerOpen(true); }
-              else { setAwaitingTruck(false); setAwaitTrailerId(null); setPickerOpen(false); }
+              setAwaitingTruck(false); setAwaitingTrailer(false); setAwaitTrailerId(null); setPickerOpen(false);
+              if (keepTruck) setSpotChoiceOpen(true); // Bobtail or Hook
               void (async () => { await splitPair("trailer", statusTarget.id, keepTruck ? "truck" : null); await refreshAll(); })();
               return;
             }
@@ -182,8 +263,20 @@ export function StatusDialog({ m }: { m: SoloModel }) {
               setSelectedTruckId(null);
               onSelectComboId("");
               setStatusFlow(null);
-              if (keepTrailer) { setAwaitingTrailer(false); setAwaitTrailerId(selectedTrailerId); setAwaitingTruck(true); setPickerOpen(true); }
-              else { setAwaitingTruck(false); setAwaitTrailerId(null); setPickerOpen(false); }
+              setAwaitingTruck(false); setAwaitingTrailer(false); setPickerOpen(false);
+              if (keepTrailer) {
+                setAwaitTrailerId(selectedTrailerId);
+                setParkedTruckId(statusTarget.id);
+                setFocusPick("truck");
+                // The trailer is spotted where the truck was parked.
+                void (async () => {
+                  try {
+                    const { data } = await supabase.from("equipment_parks").select("lat, lon, place_label, place_id").eq("unit_kind", "truck").eq("unit_id", statusTarget.id).maybeSingle();
+                    const r = data as { lat: number | null; lon: number | null; place_label: string | null; place_id: string | null } | null;
+                    setSwapPin(r && r.lat != null && r.lon != null ? { lat: Number(r.lat), lon: Number(r.lon), label: r.place_label ?? null, placeId: r.place_id ?? null } : null);
+                  } catch { setSwapPin(null); }
+                })();
+              } else { setAwaitTrailerId(null); }
               void (async () => { await splitPair("truck", statusTarget.id, keepTrailer ? "trailer" : null); await refreshAll(); })();
               return;
             }
@@ -212,7 +305,7 @@ export function StatusDialog({ m }: { m: SoloModel }) {
       {closeAsk?.kind === "truck_only" && (
         <Sheet title="Run bobtail?" body={`You're keeping truck ${truckName ?? ""} with no trailer. Its status becomes In Use · Bobtail.`}>
           <button type="button" style={primaryStyle} onClick={() => void confirmBobtail()}>Confirm bobtail</button>
-          <button type="button" style={optStyle} onClick={() => { const c = closeAsk; setCloseAsk(null); if (c?.then === "main") { setAwaitingTruck(false); setAwaitingTrailer(true); setPickerOpen(true); } }}>Pick a trailer</button>
+          <button type="button" style={optStyle} onClick={() => { const c = closeAsk; setCloseAsk(null); if (c?.then === "main") { setAwaitingTruck(false); setAwaitingTrailer(false); setFocusPick("trailer"); } }}>Pick a trailer</button>
         </Sheet>
       )}
 
@@ -220,7 +313,7 @@ export function StatusDialog({ m }: { m: SoloModel }) {
       {closeAsk?.kind === "trailer_only" && (
         <Sheet title="This trailer needs a truck" body={`Trailer ${askTrailerName ?? ""} can't be in use without power. Park it with a status, or select a truck for it.`}>
           <button type="button" style={primaryStyle} onClick={() => { const id = closeAsk.trailerId; setCloseAsk(null); if (id) { setStatusFlow("drop_trailer"); openStatusFor("trailer", id); } }}>STUD the trailer</button>
-          <button type="button" style={optStyle} onClick={() => { const id = closeAsk.trailerId ?? null; setCloseAsk(null); setAwaitingTrailer(false); setAwaitTrailerId(id); setAwaitingTruck(true); setPickerOpen(true); }}>Select a truck</button>
+          <button type="button" style={optStyle} onClick={() => { const id = closeAsk.trailerId ?? null; const back = closeAsk.then; setCloseAsk(null); setAwaitingTrailer(false); setAwaitTrailerId(id); if (back === "main") { setFocusPick("truck"); return; } setAwaitingTruck(true); setPickerOpen(true); }}>Select a truck</button>
           <button type="button" style={optStyle} onClick={() => setCloseAsk(null)}>Cancel</button>
         </Sheet>
       )}

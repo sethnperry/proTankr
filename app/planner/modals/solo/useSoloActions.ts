@@ -159,8 +159,9 @@ export function useSoloActions(
   // STUD from the main screen. It parks equipment you hold: Truck, Trailer or Both (asked only when you hold both). The only
   // statuses are Deadline and Readyline (it is already in use, by you), a pair always comes apart, and what is left asks for a
   // replacement or a confirmation (StatusDialog.tsx). No trailer is ever left in use without a truck.
-  function startStud(target: "truck" | "trailer" | "both") {
+  function startStud(target: "truck" | "trailer" | "both" | "coupled") {
     setStudTargetOpen(false);
+    if (target === "coupled" && selectedTruckId && selectedTrailerId) { setStatusFlow("park_coupled"); openStatusForPair(selectedTruckId, selectedTrailerId); return; }
     if (target === "both" && selectedTruckId && selectedTrailerId) { setStatusFlow("park_both"); openStatusForPair(selectedTruckId, selectedTrailerId); return; }
     if (target === "trailer") { setStatusFlow("drop_trailer"); openStatusForTrailer(); return; }
     setStatusFlow("park_truck"); openStatusForTruck();

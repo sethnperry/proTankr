@@ -67,6 +67,8 @@ type Props = {
   onTrailer?: (u: TrackUnit) => void;
   /** Hide the loose columns (pick-a-combo screens). */
   combosOnly?: boolean;
+  /** Show just one loose column, full width (a focused pick of a truck, or of a trailer). */
+  only?: "truck" | "trailer";
   canAdd?: boolean;
   onAddTruck?: () => void;
   onAddTrailer?: () => void;
@@ -160,8 +162,8 @@ export function EquipmentBoard(p: Props) {
       )}
 
       {!p.combosOnly && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-          <div>
+        <div style={{ display: "grid", gridTemplateColumns: p.only ? "1fr" : "1fr 1fr", gap: 20 }}>
+          {p.only !== "trailer" && <div>
             <div style={header}>Trucks</div>
             <div style={{ display: "grid", gap: 8 }}>
               {rows.trucks.map((u) => {
@@ -178,8 +180,8 @@ export function EquipmentBoard(p: Props) {
               })}
               {p.canAdd && <div style={plus} onClick={p.onAddTruck}>+</div>}
             </div>
-          </div>
-          <div>
+          </div>}
+          {p.only !== "truck" && <div>
             <div style={header}>Trailers</div>
             <div style={{ display: "grid", gap: 8 }}>
               {rows.trailers.map((u) => {
@@ -209,11 +211,11 @@ export function EquipmentBoard(p: Props) {
               })}
               {p.canAdd && <div style={plus} onClick={p.onAddTrailer}>+</div>}
             </div>
-          </div>
+          </div>}
         </div>
       )}
 
-      {!p.loading && rows.combos.length + (p.combosOnly ? 0 : rows.trucks.length + rows.trailers.length) === 0 && (
+      {!p.loading && rows.combos.length + (p.combosOnly ? 0 : (p.only === "trailer" ? 0 : rows.trucks.length) + (p.only === "truck" ? 0 : rows.trailers.length)) === 0 && (
         <div style={{ fontSize: 14, color: MUTED, textAlign: "center", padding: "16px 0" }}>{p.emptyNote ?? "No equipment found."}</div>
       )}
     </div>

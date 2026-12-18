@@ -133,7 +133,11 @@ export function useSoloState(props: Props) {
   const [docDraft, setDocDraft] = useState<{ kind: "truck" | "trailer"; id: string; files: File[] } | null>(null);
   const [docUnit, setDocUnit] = useState<{ kind: "truck" | "trailer"; id: string } | null>(null);
   // Drop trailer / Park truck: status (+ optional location) first, then the unlink.
-  const [statusFlow, setStatusFlow] = useState<"drop_trailer" | "park_truck" | "park_both" | null>(null);
+  const [statusFlow, setStatusFlow] = useState<"drop_trailer" | "park_truck" | "park_both" | "park_coupled" | "park_trailer" | null>(null);
+  // The focused pop-outs after a park: a single column of loose trucks (a new truck for the trailer) or of loose trailers (a new
+  // trailer for the truck), and the Bobtail-or-Hook question after a trailer is spotted.
+  const [focusPick, setFocusPick] = useState<"truck" | "trailer" | null>(null);
+  const [spotChoiceOpen, setSpotChoiceOpen] = useState(false);
   const [awaitingTruck, setAwaitingTruck] = useState(false);
   // STUD flow (park a truck, a trailer or both): which unit to park, the picker waiting for a replacement trailer, the pairing to
   // confirm, and the question asked when the modal closes with an unfinished hookup.
@@ -277,6 +281,10 @@ export function useSoloState(props: Props) {
     setDocUnit,
     statusFlow,
     setStatusFlow,
+    focusPick,
+    setFocusPick,
+    spotChoiceOpen,
+    setSpotChoiceOpen,
     awaitingTruck,
     setAwaitingTruck,
     studTargetOpen,
