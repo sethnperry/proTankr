@@ -26,6 +26,30 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [connected, setConnected] = useState(true);
+  // What the unit is in ProTankr (Geotab's own truck / trailer listing is only a starting point), and what it joins.
+  const [as, setAs] = useState<"truck" | "trailer">("truck");
+  const [mergeId, setMergeId] = useState("");
+  const [ours, setOurs] = useState<{ trucks: { id: string; name: string; vin: string | null }[]; trailers: { id: string; name: string; vin: string | null }[] }>({ trucks: [], trailers: [] });
+  useEffect(() => {
+    if (!open || !companyId) return;
+    void (async () => {
+      const [t, r] = await Promise.all([
+        supabase.from("trucks").select("truck_id, truck_name, vin_number").eq("company_id", companyId).eq("active", true).order("truck_name"),
+        supabase.from("trailers").select("trailer_id, trailer_name, vin_number").eq("company_id", companyId).eq("active", true).order("trailer_name"),
+      ]);
+      setOurs({
+        trucks: ((t.data ?? []) as any[]).map((x) => ({ id: x.truck_id, name: x.truck_name, vin: x.vin_number })),
+        trailers: ((r.data ?? []) as any[]).map((x) => ({ id: x.trailer_id, name: x.trailer_name, vin: x.vin_number })),
+      });
+    })();
+  }, [open, companyId]);
+  const suggestFor = (u: FoundUnit, kind: "truck" | "trailer") => {
+    const list = kind === "truck" ? ours.trucks : ours.trailers;
+    const hit = (u.vin && list.find((x) => x.vin && x.vin.toUpperCase() === u.vin!.toUpperCase())) || list.find((x) => x.name.trim().toLowerCase() === u.name.trim().toLowerCase());
+    return hit?.id ?? "";
+  };
+  const choose = (u: FoundUnit) => { setSel(u); setRegion(""); setAs(u.kind); setMergeId(suggestFor(u, u.kind)); };
+  useEffect(() => { if (sel) setMergeId(suggestFor(sel, as)); }, [ours]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!open) { setQ(""); setUnits(null); setSel(null); setRegion(""); setMsg(null); setConnected(true); } }, [open]);
 
@@ -39,7 +63,7 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
       setConnected(j.connected !== false);
       const list = (j.units ?? []) as FoundUnit[];
       setUnits(list);
-      if (list.length === 1) setSel(list[0]);
+      if (list.length === 1) choose(list[0]);
     } catch (e: any) { setMsg({ ok: false, text: e?.message ?? "Couldn't search." }); setUnits(null); }
     finally { setBusy(false); }
   }
@@ -48,15 +72,16 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
     if (!sel) return;
     setBusy(true); setMsg(null);
     try {
-      const opts = { ...DEFAULT_OPTS, existing: sel.existing ? "overwrite" : "skip", fields: { vin: true, plate: true, vehicle: true, region: !!region }, regionGroup: region, regionName: region };
-      const body = { companyId, opts, ...(sel.kind === "truck" ? { importVehicles: [sel.providerId] } : { importTrailers: [sel.providerId] }) };
+      // Merging into a unit keeps what we have and fills blanks; Geotab's values only replace ours when updating the same kind we already had.
+      const opts = { ...DEFAULT_OPTS, existing: sel.existing && sel.kind === as && mergeId === sel.existing.id ? "overwrite" : "fill", fields: { vin: true, plate: true, vehicle: true, region: !!region }, regionGroup: region, regionName: region };
+      const body = { companyId, opts, importPlan: [{ providerId: sel.providerId, source: sel.kind === "truck" ? "vehicle" : "trailer", as, mergeId: mergeId || null }] };
       const r = await fetch("/api/telematics/connect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.error ?? "Import failed.");
-      setMsg({ ok: true, text: sel.existing ? `${sel.name} updated.` : `${sel.name} imported.` });
+      setMsg({ ok: true, text: mergeId ? `${sel.name} merged into ${((as === "truck" ? ours.trucks : ours.trailers).find((x) => x.id === mergeId)?.name) ?? "your unit"}.` : `${sel.name} imported as a ${as}.` });
       await onImported();
       // The unit now exists in ProTankr: the button becomes Update.
-      setSel({ ...sel, existing: sel.existing ?? { id: "", name: sel.name } });
+      setSel(null); setUnits(null); setQ("");
     } catch (e: any) { setMsg({ ok: false, text: e?.message ?? "Import failed." }); }
     finally { setBusy(false); }
   }
@@ -79,7 +104,7 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
       {units && units.length > 1 && !sel && (
         <div style={{ marginTop: 12 }}>
           {units.map((u) => (
-            <button key={u.key} type="button" onClick={() => { setSel(u); setRegion(""); }}
+            <button key={u.key} type="button" onClick={() => choose(u)}
               style={{ display: "flex", justifyContent: "space-between", width: "100%", padding: "12px 14px", marginBottom: 8, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.04)", color: "#fff", cursor: "pointer", fontSize: 16, fontWeight: 800, textAlign: "left" }}>
               <span>{u.name}</span><span style={{ fontSize: 12, color: muted, fontWeight: 600 }}>{u.kind === "truck" ? "Truck" : "Trailer"}{u.existing ? " · in ProTankr" : ""}</span>
             </button>
@@ -88,9 +113,22 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
       )}
       {sel && (
         <div style={{ marginTop: 14, border: "1px solid rgba(255,255,255,0.14)", padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: muted }}>{sel.existing ? "Already in ProTankr · will update" : "Not in ProTankr yet · will import"}</div>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: muted }}>{mergeId ? "Will merge into the unit you picked" : "Will add as a new unit"}</div>
           <div style={{ marginTop: 6 }}>
-            {row("Type", sel.kind === "truck" ? "Truck" : "Trailer")}
+            {row("Geotab lists it as", sel.kind === "truck" ? "Truck" : "Trailer")}
+            <div style={{ padding: "7px 0", fontSize: 14 }}>
+              <div style={{ color: muted, marginBottom: 6 }}>Bring it in as</div>
+              <div style={{ display: "flex", gap: 6 }}>
+                {(["truck", "trailer"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => { setAs(k); setMergeId(suggestFor(sel, k)); }}
+                    style={{ flex: 1, padding: "9px 10px", borderRadius: 2, fontWeight: 800, fontSize: 14, cursor: "pointer", border: "1px solid rgba(255,255,255,0.25)", background: as === k ? "#fff" : "transparent", color: as === k ? "#000" : "#fff" }}>
+                    {k === "truck" ? "Truck" : "Trailer"}
+                  </button>
+                ))}
+              </div>
+              <div style={{ color: muted, margin: "10px 0 6px" }}>New unit, or merge into one you have</div>
+              <CustomSelect value={mergeId} onChange={setMergeId} options={[{ value: "", label: "Add as a new unit" }, ...(as === "truck" ? ours.trucks : ours.trailers).map((x) => ({ value: x.id, label: `Merge into ${x.name}${x.vin ? ` · ${x.vin}` : ""}` }))]} />
+            </div>
             {row("Unit #", sel.name)}
             {row("VIN", sel.vin ?? none)}
             {row("Plate", sel.plate ?? none)}
@@ -100,11 +138,11 @@ export function ImportUnitModal({ open, onClose, companyId, onImported }: { open
               <CustomSelect value={region} onChange={setRegion} options={[{ value: "", label: sel.groups.length ? "Don't set Region" : "No groups in Geotab" }, ...sel.groups.map((g) => ({ value: g, label: g }))]} disabled={!sel.groups.length} />
             </div>
           </div>
-          {sel.existing && <div style={{ fontSize: 12, color: muted, marginTop: 6 }}>Updating replaces the VIN, plate, year, make and model with Geotab's values.</div>}
+          {mergeId && <div style={{ fontSize: 12, color: muted, marginTop: 6 }}>Merging keeps your unit's details and fills in what is blank (VIN, plate, year, make, model). Compartments stay as they are.</div>}
         </div>
       )}
       {msg && <div style={{ fontSize: 14, marginTop: 12, color: msg.ok ? "#4ade80" : "#f87171" }}>{msg.text}</div>}
-      {sel && <button type="button" onClick={() => void run()} disabled={busy} aria-busy={busy} style={dark}>{sel.existing ? "Update" : "Import"}</button>}
+      {sel && <button type="button" onClick={() => void run()} disabled={busy} aria-busy={busy} style={dark}>{mergeId ? "Merge" : "Import"}</button>}
       <button type="button" onClick={onClose} style={white}>Done</button>
     </FullscreenModal>
   );
