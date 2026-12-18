@@ -34,7 +34,7 @@ import { useDesk } from "./useDesk";
 import { useDashIdentity } from "@/lib/ui/driver/useDashIdentity";
 import { startSetupSession } from "@/lib/setupSession";
 import { deskScope, groupErrors, openCount, stuckList, visibleErrors } from "@/lib/desk/desk";
-import { dayRibbon, fleetStrip, gauges as buildGauges, heatmap as buildHeatmap, campaignBars, inRegions, needsYou, regionOptions, worstState, type GaugeKey, type NeedsItem } from "@/lib/company/company";
+import { dayRibbon, fleetStrip, gauges as buildGauges, heatmap as buildHeatmap, campaignBars, inRegions, NO_REGION, needsYou, regionOptions, worstState, type GaugeKey, type NeedsItem } from "@/lib/company/company";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { DashStyles } from "@/app/planner/home/dashLook";
 
@@ -1576,7 +1576,8 @@ export default function AdminPage() {
   useEffect(() => {
     if (regionSeeded.current || !myProfile) return;
     regionSeeded.current = true;
-    if (myRegion) setRegionSel(new Set([myRegion.trim()]));
+    // Units and people with no region yet (a new driver, a fresh Geotab import) stay in view next to this admin's own region.
+    if (myRegion) setRegionSel(new Set([myRegion.trim(), NO_REGION]));
   }, [myProfile, myRegion]);
   const viewScope = useMemo(() => [...regionSel].sort().join("|"), [regionSel]);
   function matchesScope(regionVal: string | null | undefined, _localAreaVal?: string | null | undefined): boolean {
