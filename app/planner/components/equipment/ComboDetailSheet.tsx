@@ -100,44 +100,58 @@ function useUnitNow(kind: "truck" | "trailer", id: string): NowInfo | null {
   return now;
 }
 
-function RightNow({ kind, unit, partnerName }: { kind: "truck" | "trailer"; unit: TrackUnit; partnerName?: string | null }) {
-  const now = useUnitNow(kind, unit.id);
+/** What the unit (or the pair, which is one unit as far as status goes) is doing: the driver line, and anything extra worth a line. */
+function statusText(truck: TrackUnit | null, trailer: TrackUnit | null): { text: string; color: string } {
+  const u = truck?.statusCode ? truck : trailer?.statusCode ? trailer : truck ?? trailer;
+  if (!u) return { text: "", color: "#fff" };
+  const label = u.statusCode ? fleetStatusLabel(u.statusCode) || u.statusCode : "No status set";
+  // A trailer is never a bobtail, and neither is a truck with a trailer on it.
+  const sub = u.subStatus && !(trailer && /bobtail/i.test(u.subStatus)) ? u.subStatus : null;
+  return { text: `${label}${sub ? ` · ${sub}` : ""}`, color: u.statusCode ? fleetStatusColor(u.statusCode) : "#fff" };
+}
+
+function NowRow({ truck, trailer, holderLabel }: { truck: TrackUnit | null; trailer: TrackUnit | null; holderLabel: string | null }) {
+  const lead = truck ?? trailer!;
+  const kind: "truck" | "trailer" = truck ? "truck" : "trailer";
+  const now = useUnitNow(kind, lead.id);
   // For a truck, Geotab is the source of truth for where it is, who last drove it and what is hooked to it.
   const [geo, setGeo] = useState<TruckReading | null>(null);
   useEffect(() => {
-    if (kind !== "truck") return;
+    if (!truck) return;
     let alive = true;
     setGeo(null);
-    void fetchTruckReading(unit.id).then((r) => { if (alive) setGeo(r); });
+    void fetchTruckReading(truck.id).then((r) => { if (alive) setGeo(r); });
     return () => { alive = false; };
-  }, [kind, unit.id]);
+  }, [truck?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const geoDriver = geo ? (geo.driverName ?? geo.lastDriver?.name ?? null) : null;
   const geoPlace = geo ? [geo.city, geo.state].filter(Boolean).join(", ") : "";
   const hooked = geo?.geotabTrailers ?? [];
-  const mismatch = !!(geo && partnerName && geo.trailerKnown !== false && !hooked.some((t) => t.name.trim().toLowerCase() === partnerName.trim().toLowerCase()));
-  const label = unit.statusCode ? fleetStatusLabel(unit.statusCode) || unit.statusCode : "No status set";
+  const partnerName = trailer?.name ?? null;
+  const mismatch = !!(truck && geo && partnerName && geo.trailerKnown !== false && !hooked.some((t) => t.name.trim().toLowerCase() === partnerName.trim().toLowerCase()));
+  const bobtail = !!(truck && !trailer && geo?.trailerKnown && hooked.length === 0);
+  const driver = geoDriver ?? now?.driver ?? null;
+  const driverWord = geoDriver ? (geo?.driverName ? "Driver" : "Last driver") : now?.openTrip ? "Driver" : "Last driver";
+  const unit = lead;
   return (
-    <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", borderBottom: "1px solid rgba(255,255,255,0.1)", padding: "10px 0", marginBottom: 8 }}>
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: MUTED }}>Right now</div>
-      <div style={{ fontSize: 16, fontWeight: 900, marginTop: 4, color: unit.statusCode ? fleetStatusColor(unit.statusCode) : "#fff" }}>
-        ● {label}{unit.subStatus ? ` · ${unit.subStatus}` : ""}
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 13, color: MUTED }}>
+        <span>{holderLabel ?? ""}</span>
+        <span style={{ textAlign: "right" }}>
+          {driver ? <>{driverWord}: <b style={{ color: "#fff" }}>{driver}</b>{geoDriver ? " · Geotab" : ""}</>
+            : now == null && !geo ? "Looking up the last driver…" : "No driver on record"}
+        </span>
       </div>
-      {now?.openTrip && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4 }}>{now.openTrip}</div>}
+      {now?.openTrip && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{now.openTrip}</div>}
       {unit.statusLocation && <div style={{ fontSize: 13, marginTop: 4 }}>At <b>{unit.statusLocation}</b>{unit.statusUpdatedAt ? <span style={{ color: MUTED }}> · {storyLine("", { byName: null, at: unit.statusUpdatedAt, source: null })}</span> : null}</div>}
       {unit.statusNotes && <div style={{ fontSize: 13, marginTop: 4, color: "rgba(255,255,255,0.75)" }}>{unit.statusNotes}</div>}
       {geo && (geoPlace || geo.lat != null) && <div style={{ fontSize: 13, marginTop: 4 }}>Now: <b>{geoPlace || "Position found"}</b><span style={{ color: MUTED }}> · Geotab {ageText(geo.at)}</span></div>}
-      {kind === "truck" && geo?.trailerKnown && hooked.length === 0 && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4, color: "#60a5fa" }}>Bobtail <span style={{ fontSize: 12, fontWeight: 500, color: MUTED }}>· Geotab shows no trailer hooked{partnerName ? `; ProTankr has it paired with ${partnerName}` : ""}</span></div>}
+      {bobtail && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4, color: "#60a5fa" }}>Bobtail</div>}
       {mismatch && hooked.length > 0 && <div style={{ fontSize: 12, color: "#fb923c", marginTop: 4 }}>Geotab shows {hooked.map((t) => t.name).join(", ")} hooked to this truck, not {partnerName}.</div>}
-      <div style={{ fontSize: 13, marginTop: 6, color: MUTED }}>
-        {geoDriver
-          ? <>{geo?.driverName ? "Driver" : "Last driver"}: <b style={{ color: "#fff" }}>{geoDriver}</b> · Geotab</>
-          : now == null ? "Looking up the last driver…" : now.driver ? <>{now.openTrip ? "Driver" : "Last driver"}: <b style={{ color: "#fff" }}>{now.driver}</b>{now.driverAt ? ` · ${new Date(now.driverAt).toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}` : ""}</> : "No driver on record."}
-      </div>
     </div>
   );
 }
 
-function UnitSection({ kind, unit, companyId, onOpenFile, partnerName }: { kind: "truck" | "trailer"; unit: TrackUnit; companyId: string; onOpenFile: () => void; partnerName?: string | null }) {
+function UnitSection({ kind, unit, companyId, onOpenFile }: { kind: "truck" | "trailer"; unit: TrackUnit; companyId: string; onOpenFile: () => void }) {
   const info = useUnitInfo(kind, unit.id, companyId);
   const alerts = useUnitAlerts(kind, unit.id, companyId);
   const permits = alerts.alerts.filter((a) => a.kind === "permit");
@@ -150,8 +164,7 @@ function UnitSection({ kind, unit, companyId, onOpenFile, partnerName }: { kind:
   return (
     <div style={card}>
       <div style={label}>{kind === "truck" ? "Truck" : "Trailer"}</div>
-      <div style={{ fontSize: 24, fontWeight: 900, margin: "6px 0 8px" }}>{unit.name}</div>
-      <RightNow kind={kind} unit={unit} partnerName={partnerName} />
+      <div style={{ fontSize: 24, fontWeight: 900, margin: "6px 0 10px" }}>{unit.name}</div>
       {!info ? <div style={{ fontSize: 13, color: MUTED }}>Loading…</div> : (
         <>
           {row("Year / make / model", ymm || <span style={{ color: MUTED }}>Not on file</span>)}
@@ -196,11 +209,13 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
   onDocCaptured: (kind: "truck" | "trailer", files: File[]) => void;
 }) {
   const [chooseUnit, setChooseUnit] = useState(false);
+  const st = statusText(truck, trailer);
   const docBtn = { ...secondaryBtn, padding: "14px 4px", fontSize: 13, display: "block", textAlign: "center" as const, boxSizing: "border-box" as const };
   return (
-    <FullscreenModal open={open} onClose={onClose} title={[truck?.name, trailer?.name].filter(Boolean).join(" / ")} footer={null}>
-      {holderLabel && <div style={{ fontSize: 13, color: MUTED, marginBottom: 10 }}>{holderLabel}</div>}
-      {truck && <UnitSection kind="truck" unit={truck} companyId={companyId} onOpenFile={() => onOpenFile("truck")} partnerName={trailer?.name ?? null} />}
+    <FullscreenModal open={open} onClose={onClose} title={[truck?.name, trailer?.name].filter(Boolean).join(" / ")} footer={null}
+      headerRight={st.text ? <span style={{ fontSize: 13, fontWeight: 900, color: st.color, whiteSpace: "nowrap" }}>● {st.text}</span> : undefined}>
+      {(truck || trailer) && <NowRow truck={truck} trailer={trailer} holderLabel={holderLabel} />}
+      {truck && <UnitSection kind="truck" unit={truck} companyId={companyId} onOpenFile={() => onOpenFile("truck")} />}
       {trailer && <UnitSection kind="trailer" unit={trailer} companyId={companyId} onOpenFile={() => onOpenFile("trailer")} />}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 4 }}>
         <button type="button" onClick={onDropSwap} style={{ ...primaryBtn, padding: "14px 4px", fontSize: 13 }}>{primaryLabel}</button>
