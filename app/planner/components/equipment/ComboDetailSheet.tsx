@@ -1,17 +1,14 @@
 "use client";
 // app/planner/components/equipment/ComboDetailSheet.tsx
 //
-// The pop-out for a tapped combo. Truck first (unit, year/make/model, VIN, plate, anything
-// expiring, a link to the file, service due), then the trailer (the same plus its compartment
-// sizes). Three buttons at the bottom: Drop/Swap, STUD, + New Doc. The buttons are the host's
+// The pop-out for a tapped combo. Truck first (unit number with its file link, anything expiring, the
+// Geotab link), then the trailer, then the pair's tare and target. Three buttons at the bottom: Drop/Swap, STUD, + New Doc. The buttons are the host's
 // to wire, since what they do depends on where the board is opened.
 
 import React, { useEffect, useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { supabase } from "@/lib/supabase/client";
 import { useUnitAlerts } from "../../hooks/useDashboardCards";
-import { computeUnitServiceDue, type ServiceRecordLite } from "../../modals/SoloEquipmentModal";
-import type { ServiceType } from "../../modals/ServiceTypeManager";
 import { DARK_EXP_COLOR } from "../../cards/cardTheme";
 import type { TrackUnit } from "@/lib/equipment/trackList";
 import { PRIMARY_BTN as primaryBtn, SECONDARY_BTN as secondaryBtn } from "@/lib/ui/look";
@@ -25,45 +22,6 @@ import { ageText } from "@/lib/equipment/trackFormat";
 const MUTED = "rgba(255,255,255,0.5)";
 const card: React.CSSProperties = { border: "1px solid rgba(255,255,255,0.14)", padding: 14, marginBottom: 12 };
 const label: React.CSSProperties = { fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: MUTED };
-
-type Info = {
-  year: number | null; make: string | null; model: string | null; vin: string | null; plate: string | null;
-  comps: { comp: number; max: number | null; cap: number | null }[];
-  service: string | null;
-};
-
-function useUnitInfo(kind: "truck" | "trailer", id: string, companyId: string): Info | null {
-  const [info, setInfo] = useState<Info | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setInfo(null);
-    void (async () => {
-      try {
-        const table = kind === "truck" ? "trucks" : "trailers";
-        const col = `${kind}_id`;
-        const [u, comps, recs, types] = await Promise.all([
-          supabase.from(table).select("year, make, model, vin_number, plate_number").eq(col, id).maybeSingle(),
-          kind === "trailer"
-            ? supabase.from("trailer_compartments").select("comp_number, max_gallons, cap_gallons").eq("trailer_id", id).order("comp_number")
-            : Promise.resolve({ data: [] as unknown[] }),
-          supabase.from("service_records").select("service_type_id, date, reading_value, created_at").eq(col, id),
-          supabase.from("service_types").select("service_type_id, name, interval_kind, interval_value, applies_to, is_active").eq("company_id", companyId),
-        ]);
-        const r = (u.data ?? {}) as Record<string, any>;
-        const due = computeUnitServiceDue(kind === "truck" ? "Truck" : "Trailer", (recs.data ?? []) as ServiceRecordLite[], (types.data ?? []) as ServiceType[]);
-        const service = due.typeName ? `${due.typeName} · ${due.display}` : null;
-        if (alive) setInfo({
-          year: r.year ?? null, make: r.make ?? null, model: r.model ?? null, vin: r.vin_number ?? null, plate: r.plate_number ?? null,
-          comps: ((comps.data ?? []) as { comp_number: number; max_gallons: number | null; cap_gallons: number | null }[])
-            .map((c) => ({ comp: Number(c.comp_number), max: c.max_gallons == null ? null : Number(c.max_gallons), cap: c.cap_gallons == null ? null : Number(c.cap_gallons) })),
-          service,
-        });
-      } catch { if (alive) setInfo({ year: null, make: null, model: null, vin: null, plate: null, comps: [], service: null }); }
-    })();
-    return () => { alive = false; };
-  }, [kind, id, companyId]);
-  return info;
-}
 
 type NowInfo = { driver: string | null; driverAt: string | null; openTrip: string | null };
 const OPEN_TRIP: Record<string, string> = { draft: "On a trip, not started loading", loading: "Loading", in_transit: "En route", delivering: "Delivering", parked: "Parked preloaded" };
@@ -135,7 +93,7 @@ function NowRow({ truck, trailer, holderLabel }: { truck: TrackUnit | null; trai
   return (
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 13, color: MUTED }}>
-        <span>{holderLabel ?? ""}</span>
+        <span>{holderLabel ?? unit.statusNotes ?? ""}</span>
         <span style={{ textAlign: "right" }}>
           {driver ? <>{driverWord}: <b style={{ color: "#fff" }}>{driver}</b>{geoDriver ? " · Geotab" : ""}</>
             : now == null && !geo ? "Looking up the last driver…" : "No driver on record"}
@@ -143,7 +101,7 @@ function NowRow({ truck, trailer, holderLabel }: { truck: TrackUnit | null; trai
       </div>
       {now?.openTrip && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{now.openTrip}</div>}
       {unit.statusLocation && <div style={{ fontSize: 13, marginTop: 4 }}>At <b>{unit.statusLocation}</b>{unit.statusUpdatedAt ? <span style={{ color: MUTED }}> · {storyLine("", { byName: null, at: unit.statusUpdatedAt, source: null })}</span> : null}</div>}
-      {unit.statusNotes && <div style={{ fontSize: 13, marginTop: 4, color: "rgba(255,255,255,0.75)" }}>{unit.statusNotes}</div>}
+      {holderLabel && unit.statusNotes && <div style={{ fontSize: 13, marginTop: 4, color: "rgba(255,255,255,0.75)" }}>{unit.statusNotes}</div>}
       {geo && (geoPlace || geo.lat != null) && <div style={{ fontSize: 13, marginTop: 4 }}>Now: <b>{geoPlace || "Position found"}</b><span style={{ color: MUTED }}> · Geotab {ageText(geo.at)}</span></div>}
       {bobtail && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4, color: "#60a5fa" }}>Bobtail</div>}
       {mismatch && hooked.length > 0 && <div style={{ fontSize: 12, color: "#fb923c", marginTop: 4 }}>Geotab shows {hooked.map((t) => t.name).join(", ")} hooked to this truck, not {partnerName}.</div>}
@@ -152,31 +110,18 @@ function NowRow({ truck, trailer, holderLabel }: { truck: TrackUnit | null; trai
 }
 
 function UnitSection({ kind, unit, companyId, onOpenFile }: { kind: "truck" | "trailer"; unit: TrackUnit; companyId: string; onOpenFile: () => void }) {
-  const info = useUnitInfo(kind, unit.id, companyId);
   const alerts = useUnitAlerts(kind, unit.id, companyId);
   const permits = alerts.alerts.filter((a) => a.kind === "permit");
-  const ymm = info ? [info.year, info.make, info.model].filter(Boolean).join(" ") : "";
-  const row = (k: string, v: React.ReactNode) => (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "4px 0", fontSize: 14 }}>
-      <span style={{ color: MUTED }}>{k}</span><span style={{ fontWeight: 700, textAlign: "right", wordBreak: "break-all" }}>{v}</span>
-    </div>
-  );
   return (
     <div style={card}>
       <div style={label}>{kind === "truck" ? "Truck" : "Trailer"}</div>
-      <div style={{ fontSize: 24, fontWeight: 900, margin: "6px 0 10px" }}>{unit.name}</div>
-      {!info ? <div style={{ fontSize: 13, color: MUTED }}>Loading…</div> : (
-        <>
-          {row("Year / make / model", ymm || <span style={{ color: MUTED }}>Not on file</span>)}
-          {row("VIN", info.vin || <span style={{ color: MUTED }}>Not on file</span>)}
-          {row("Plate", info.plate || <span style={{ color: MUTED }}>Not on file</span>)}
-          {kind === "trailer" && row("Compartments", info.comps.length
-            ? info.comps.map((c) => `C${c.comp} ${c.max != null ? c.max.toLocaleString() : "?"}${c.cap != null && c.cap !== c.max ? ` (cap ${c.cap.toLocaleString()})` : ""}`).join(" · ")
-            : <span style={{ color: MUTED }}>None set</span>)}
-          {row("Service", info.service || <span style={{ color: MUTED }}>No service recorded</span>)}
-        </>
-      )}
-      <div style={{ ...label, marginTop: 10 }}>Expiring</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, margin: "6px 0 10px" }}>
+        <div style={{ fontSize: 24, fontWeight: 900 }}>{unit.name}</div>
+        <button type="button" onClick={onOpenFile} style={{ background: "none", border: "none", padding: 0, color: "#93c5fd", fontWeight: 800, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+          Open {kind} file ›
+        </button>
+      </div>
+      <div style={label}>Expiring</div>
       {permits.length === 0 ? (
         <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>Nothing expiring in the next 30 days.</div>
       ) : permits.map((a, i) => (
@@ -184,14 +129,31 @@ function UnitSection({ kind, unit, companyId, onOpenFile }: { kind: "truck" | "t
           <span style={{ fontWeight: 800 }}>{a.name}</span><span>{a.detail}</span>
         </div>
       ))}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <button type="button" onClick={onOpenFile} style={{ background: "none", border: "none", padding: "10px 0 0", color: "#93c5fd", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
-          Open {kind} file ›
-        </button>
-        {kind === "truck" && <TelematicsLink companyId={companyId} truckId={unit.id} truckName={unit.name} />}
-      </div>
+      {kind === "truck" && (
+        <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10 }}>
+          <TelematicsLink companyId={companyId} truckId={unit.id} truckName={unit.name} />
+        </div>
+      )}
     </div>
   );
+}
+
+/** Tare and target of the coupled pair: the weights the Planner works from. */
+function useComboWeights(truckId: string | null, trailerId: string | null): { tare: number | null; target: number | null } | null {
+  const [w, setW] = useState<{ tare: number | null; target: number | null } | null>(null);
+  useEffect(() => {
+    if (!truckId || !trailerId) { setW(null); return; }
+    let alive = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.from("equipment_combos").select("tare_lbs, target_weight, active, created_at").eq("truck_id", truckId).eq("trailer_id", trailerId).order("active", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const r = data as { tare_lbs: number | null; target_weight: number | null } | null;
+        if (alive) setW(r ? { tare: r.tare_lbs == null ? null : Number(r.tare_lbs), target: r.target_weight == null ? null : Number(r.target_weight) } : null);
+      } catch { if (alive) setW(null); }
+    })();
+    return () => { alive = false; };
+  }, [truckId, trailerId]);
+  return w;
 }
 
 export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, holderLabel, onOpenFile, onDropSwap, onStud, onDocCaptured, primaryLabel = "Drop / Swap", secondSeat }: {
@@ -210,6 +172,7 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
 }) {
   const [chooseUnit, setChooseUnit] = useState(false);
   const st = statusText(truck, trailer);
+  const weights = useComboWeights(truck?.id ?? null, trailer?.id ?? null);
   const docBtn = { ...secondaryBtn, padding: "14px 4px", fontSize: 13, display: "block", textAlign: "center" as const, boxSizing: "border-box" as const };
   return (
     <FullscreenModal open={open} onClose={onClose} title={[truck?.name, trailer?.name].filter(Boolean).join(" / ")} footer={null}
@@ -217,6 +180,14 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
       {(truck || trailer) && <NowRow truck={truck} trailer={trailer} holderLabel={holderLabel} />}
       {truck && <UnitSection kind="truck" unit={truck} companyId={companyId} onOpenFile={() => onOpenFile("truck")} />}
       {trailer && <UnitSection kind="trailer" unit={trailer} companyId={companyId} onOpenFile={() => onOpenFile("trailer")} />}
+      {truck && trailer && weights && (weights.tare != null || weights.target != null) && (
+        <div style={{ ...card, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 12 }}>
+          <span style={label}>Tare / Target</span>
+          <span style={{ fontSize: 16, fontWeight: 900 }}>
+            {weights.tare != null ? weights.tare.toLocaleString() : "—"} / {weights.target != null ? weights.target.toLocaleString() : "—"} <span style={{ fontSize: 12, fontWeight: 600, color: MUTED }}>lbs</span>
+          </span>
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 4 }}>
         <button type="button" onClick={onDropSwap} style={{ ...primaryBtn, padding: "14px 4px", fontSize: 13 }}>{primaryLabel}</button>
         <button type="button" onClick={onStud} style={{ ...secondaryBtn, padding: "14px 4px", fontSize: 13 }}>STUD</button>
