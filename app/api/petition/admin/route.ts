@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { approvedEmail, approvePilotMember, sendEmail } from "@/lib/pilot/onboard";
+import { removedEquipmentEmail } from "@/lib/pilot/removedEquipment";
 
 export const runtime = "nodejs";
 
@@ -52,14 +53,22 @@ export async function POST(req: NextRequest) {
     const action = String(b.action ?? "");
 
     if (action === "approve") {
-      const { data: sig } = await admin.from("petition_signatures").select("email").eq("signature_id", id).maybeSingle();
+      const { data: sig } = await admin.from("petition_signatures").select("email, name").eq("signature_id", id).maybeSingle();
       const email = ((sig as { email: string | null } | null)?.email ?? "").toLowerCase();
       if (!email) return NextResponse.json({ error: "That signer has no email." }, { status: 400 });
       const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
       const u = users?.users?.find((x) => x.email?.toLowerCase() === email);
       const { data: pm } = u ? await admin.from("pilot_members").select("user_id").eq("user_id", u.id).maybeSingle() : { data: null };
       if (!u || !pm) return NextResponse.json({ error: "They haven't asked for the app yet." }, { status: 409 });
-      await approvePilotMember(admin, u.id);
+      const approved = await approvePilotMember(admin, u.id);
+      // What was removed with their own company, so any unit not yet in the fleet can be added without asking the driver.
+      try {
+        const note = removedEquipmentEmail((u.user_metadata?.full_name as string | undefined) || (sig as { name?: string } | null)?.name || email, approved.removed);
+        if (note) {
+          const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          await sendEmail({ to: "sethnperry@gmail.com", subject: note.subject, text: note.lines.join("\n"), html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#111">${note.lines.map((l) => `<div style="min-height:1em;white-space:pre-wrap">${esc(l)}</div>`).join("")}</div>` });
+        }
+      } catch (e) { console.warn("[petition] removed-equipment email failed (non-fatal):", e); }
       try { const m = approvedEmail(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "https://protankr.com"); await sendEmail({ to: email, ...m }); } catch (e) { console.warn("[petition] approval email failed:", (e as Error).message); }
       return NextResponse.json({ ok: true });
     }

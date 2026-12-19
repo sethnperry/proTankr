@@ -9,6 +9,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPilotCompanyId } from "./server";
 import { buildPilotEmail, codeThrottled } from "./onboardEmail";
+import { removeOwnSoloCompanies } from "./removeSolo";
+import type { RemovedSolo } from "./removedEquipment";
 
 export class OnboardError extends Error {
   constructor(public code: "no_pilot_company" | "link" | "email", message: string) { super(message); }
@@ -82,7 +84,7 @@ export async function onboardPilotDriver(admin: SupabaseClient, o: { email: stri
  * The owner's approval: the driver joins Gemini Motor Transport as a driver and sees its equipment. Their active company
  * becomes Gemini unless they belong to another real (non-solo) company, which stays as it is.
  */
-export async function approvePilotMember(admin: SupabaseClient, userId: string, nowMs = Date.now()): Promise<{ companyId: string }> {
+export async function approvePilotMember(admin: SupabaseClient, userId: string, nowMs = Date.now()): Promise<{ companyId: string; removed: RemovedSolo[] }> {
   const companyId = await loadPilotCompanyId(admin);
   if (!companyId) throw new OnboardError("no_pilot_company", "The Gemini Motor Transport company was not found.");
   const nowIso = new Date(nowMs).toISOString();
@@ -93,7 +95,10 @@ export async function approvePilotMember(admin: SupabaseClient, userId: string, 
   const hasRealOther = ((others ?? []) as { is_solo: boolean }[]).some((c) => !c.is_solo);
   if (!hasRealOther) await admin.from("user_settings").upsert({ user_id: userId, active_company_id: companyId, updated_at: nowIso }, { onConflict: "user_id" });
   await admin.from("pilot_members").update({ approved_at: nowIso }).eq("user_id", userId);
-  return { companyId };
+  // Only once they are in the fleet and it is their active company, so the solo one they signed in with can go.
+  let removed: RemovedSolo[] = [];
+  if (!hasRealOther) { try { removed = (await removeOwnSoloCompanies(admin, userId, companyId)).snapshots; } catch { /* the approval stands; the leftover can be removed by hand */ } }
+  return { companyId, removed };
 }
 
 export function approvedEmail(origin: string): { subject: string; html: string; text: string } {
