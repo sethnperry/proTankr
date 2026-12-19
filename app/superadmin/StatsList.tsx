@@ -34,20 +34,34 @@ export function StatsList({ kind, companies, trialIds, onPick, onClose }: { kind
       setMembers(rows.map((r) => ({ ...r, name: names.get(r.user_id) ?? "Unknown" })).sort((a, b) => a.name.localeCompare(b.name)));
     })();
   }, [kind, members]);
+  // One row per person, with every company they belong to.
+  const people = React.useMemo(() => {
+    if (!members) return null;
+    const by = new Map<string, { user_id: string; name: string; memberships: Member[] }>();
+    for (const m of members) {
+      const p = by.get(m.user_id) ?? { user_id: m.user_id, name: m.name, memberships: [] };
+      p.memberships.push(m);
+      by.set(m.user_id, p);
+    }
+    return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [members]);
   const co = (id: string) => companies.find((c) => c.company_id === id);
   const list = kind === "solo" ? companies.filter((c) => c.is_solo) : kind === "fleet" ? companies.filter((c) => !c.is_solo) : kind === "trials" ? companies.filter((c) => trialIds?.has(c.company_id)) : companies;
   return (
-    <FullscreenModal open={!!kind} title={kind ? `${TITLES[kind]}${kind === "members" ? (members ? ` (${members.length})` : "") : ` (${list.length})`}` : ""} onClose={onClose} footer={null}>
+    <FullscreenModal open={!!kind} title={kind ? `${TITLES[kind]}${kind === "members" ? (people ? ` (${people.length})` : "") : ` (${list.length})`}` : ""} onClose={onClose} footer={null}>
       {err && <div style={{ color: "#f87171", fontSize: 13, marginBottom: 8 }}>{err}</div>}
       {kind === "members" ? (
-        !members ? <div style={{ color: muted, fontSize: 14 }}>Loading…</div> : members.map((m) => (
-          <button key={`${m.user_id}|${m.company_id}`} type="button" className="dash-press" style={row} onClick={() => onPick(m.company_id)}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontWeight: 800, fontSize: 15 }}>{m.name}</span>
-              <span style={{ display: "block", fontSize: 12, color: muted }}>{co(m.company_id)?.company_name ?? "Company"}</span>
-            </span>
-            <span style={{ fontSize: 12, color: muted, textTransform: "capitalize" }}>{m.role}</span>
-          </button>
+        !people ? <div style={{ color: muted, fontSize: 14 }}>Loading…</div> : people.map((p) => (
+          <div key={p.user_id} style={{ ...row, display: "block", cursor: "default" }}>
+            <span style={{ display: "block", fontWeight: 800, fontSize: 15, marginBottom: 6 }}>{p.name}</span>
+            {p.memberships.map((m) => (
+              <button key={m.company_id} type="button" className="dash-press" onClick={() => onPick(m.company_id)}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, width: "100%", padding: "7px 0", background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.08)", color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                <span style={{ fontSize: 13, color: "rgba(255,255,255,0.75)" }}>{co(m.company_id)?.company_name ?? "Company"}{co(m.company_id)?.is_solo ? " · solo" : ""}</span>
+                <span style={{ fontSize: 12, color: muted, textTransform: "capitalize" }}>{m.role}</span>
+              </button>
+            ))}
+          </div>
         ))
       ) : (
         list.map((c) => (

@@ -69,6 +69,8 @@ export default function ProTankrDashPage() {
   const [deskOpen, setDeskOpen] = useState(false);
   const [squawkOpen, setSquawkOpen] = useState(false);
   const [statKind, setStatKind] = useState<StatKind | null>(null);
+  // People, not memberships: one person in two companies is still one person.
+  const [peopleCount, setPeopleCount] = useState<number | null>(null);
   const [sheet, setSheet] = useState<"company" | "solo" | "campaigns" | "hey" | "settings" | null>(null);
   const sharedTools = useSharedToolItems();
   const [issuesOpen, setIssuesOpen] = useState(false);
@@ -166,7 +168,7 @@ export default function ProTankrDashPage() {
     try {
       const [{ data: co, error: coErr }, { data: memberships, error: memErr }, { data: { user } }] = await Promise.all([
         supabase.from("companies").select("company_id, company_name, is_solo, owner_user_id, created_at").order("created_at"),
-        supabase.from("user_companies").select("company_id"),
+        supabase.from("user_companies").select("company_id, user_id"),
         supabase.auth.getUser(),
       ]);
       if (coErr) throw coErr;
@@ -180,6 +182,7 @@ export default function ProTankrDashPage() {
       setActiveCompanyId(active);
 
       const counts: Record<string, number> = {};
+      setPeopleCount(new Set((memberships ?? []).map((m: any) => String(m.user_id))).size);
       for (const m of memberships ?? []) {
         const cid = String((m as any).company_id);
         counts[cid] = (counts[cid] ?? 0) + 1;
@@ -230,7 +233,7 @@ export default function ProTankrDashPage() {
 
   const stats = useMemo(() => ({
     companies: companies.length,
-    members: companies.reduce((s, c) => s + c.memberCount, 0),
+    members: peopleCount ?? companies.reduce((s, c) => s + c.memberCount, 0),
     solo: companies.filter((c) => c.is_solo).length,
     fleet: companies.filter((c) => !c.is_solo).length,
   }), [companies]);
@@ -647,8 +650,6 @@ export default function ProTankrDashPage() {
           </div>
         )}
         footer={<ConnectedDashFooter />}>
-        <StatsList kind={statKind} companies={companies} trialIds={trialIds} onClose={() => setStatKind(null)}
-          onPick={(id) => { setSelectedId(id); setStatKind(null); setSheet("company"); }} />
         <IssuesModal open={issuesOpen} onClose={() => setIssuesOpen(false)} all companyId={null} rows={issues.rows} hours={issues.hours} refresh={() => void issues.refresh()} names={reporterNames} companies={companyNames} />
         <PipelineModal open={pipelineOpen} onClose={() => { setPipelineOpen(false); setFocusAcct(null); }} crm={crm} focusId={focusAcct} />
         <PilotModal open={pilotOpen} onClose={() => setPilotOpen(false)} />
@@ -661,6 +662,9 @@ export default function ProTankrDashPage() {
         <FullscreenModal open={!!sheet} title={sheet ? sheetTitle[sheet] : ""} onClose={() => setSheet(null)} footer={null}>
           {sheetBody(sheet)}
         </FullscreenModal>
+        {/* After the sheet, so a list opened from a chip in the sheet is drawn on top of it. */}
+        <StatsList kind={statKind} companies={companies} trialIds={trialIds} onClose={() => setStatKind(null)}
+          onPick={(id) => { setSelectedId(id); setStatKind(null); setSheet("company"); }} />
       </DashboardShell>
     </div>
   );
