@@ -5,6 +5,7 @@
 // holding the truck up: pick why (the list depends on the leg), and a small
 // timer runs until the driver taps it again or taps Arrive (at the rack: until Begin Loading in Plan Review). See lib/trips/delays.ts.
 
+import { Dot } from "@/lib/ui/Dot";
 import React, { useEffect, useState } from "react";
 import { DELAY_REASONS, LEG_LABEL, OTHER_CODE, delayReasonLabel, type DelayLeg, type RunningDelay } from "@/lib/trips/delays";
 import { fieldInput, muted } from "./tripUi";
@@ -55,7 +56,7 @@ function DelayCore({ leg, running, onStart, onEnd, rackActions, flush }: {
     return (
       <div style={{ marginTop: flush ? 0 : 8, padding: "10px 12px", borderRadius: 2, background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.55)", color: "#fff", display: "flex", alignItems: "center", gap: 10 }}>
         <span className="dash-num" style={{ fontSize: 18, fontWeight: 800, color: "#fbbf24", fontVariantNumeric: "tabular-nums" }}>{mmss(now - Date.parse(running.startedAt))}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Delay · {delayReasonLabel(running.code, running.note)}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Delay<Dot />{delayReasonLabel(running.code, running.note)}</span>
       </div>
     );
   }
@@ -67,7 +68,7 @@ function DelayCore({ leg, running, onStart, onEnd, rackActions, flush }: {
           background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.55)", color: "#fff", display: "flex", alignItems: "center", gap: 10 }}>
         <span className="dash-num" style={{ fontSize: 18, fontWeight: 800, color: "#fbbf24", fontVariantNumeric: "tabular-nums" }}>{mmss(now - Date.parse(running.startedAt))}</span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          Delay · {delayReasonLabel(running.code, running.note)}
+          Delay<Dot />{delayReasonLabel(running.code, running.note)}
         </span>
         <span style={{ fontSize: 12, fontWeight: 800, color: "#fbbf24" }}>End</span>
       </button>

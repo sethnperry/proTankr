@@ -8,6 +8,7 @@
 // Each card is collapsed to a line or two; tap the header to expand.
 
 import { parseTicker, TICKER_TONE_COLOR } from "../../utils/tickerMarkup";
+import { Dot as SepDot } from "@/lib/ui/Dot";
 import React, { useState } from "react";
 import { TrailerHeader, SideView, segsFor, useTrailerHeaderData } from "../TrailerViews";
 import { CardBusy, Spinner, busyProps } from "@/lib/ui/pending";
@@ -188,7 +189,7 @@ export function TerminalStatusCard({ placeLabel, terminalName, rackName, product
           onClick={onOpenReports}
           style={{ ...rowStyle, width: "100%", display: "block", background: "transparent", border: "none", borderTop: "1px solid rgba(255,255,255,0.06)", color: "#fff", fontWeight: 700, textAlign: "left", cursor: "pointer" }}
         >
-          {reports.map((r, i) => (<React.Fragment key={r.reportId}>{i ? " · " : ""}{parseTicker(r.tickerText).map((t, j) => (t.tone === "base" ? t.text : <span key={j} style={{ color: TICKER_TONE_COLOR[t.tone] }}>{t.text}</span>))}</React.Fragment>))} ›
+          {reports.map((r, i) => (<React.Fragment key={r.reportId}>{i ? <SepDot /> : null}{parseTicker(r.tickerText).map((t, j) => (t.tone === "base" ? t.text : t.tone === "sep" ? <SepDot key={j} /> : <span key={j} style={{ color: TICKER_TONE_COLOR[t.tone] }}>{t.text}</span>))}</React.Fragment>))} ›
         </button>
       )}
       {open && (

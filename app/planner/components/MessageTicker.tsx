@@ -22,6 +22,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { parseTicker, TICKER_TONE_COLOR } from "../utils/tickerMarkup";
+import { DOT_STYLE } from "@/lib/ui/Dot";
 
 const SPEED_PX_PER_SEC = 55;
 const PAUSE_MS = 1400;
@@ -32,6 +33,13 @@ function setRich(el: HTMLElement, text: string) {
   el.textContent = "";
   for (const part of parseTicker(text)) {
     if (part.tone === "base") { el.appendChild(document.createTextNode(part.text)); continue; }
+    if (part.tone === "sep") {
+      const dot = document.createElement("span");
+      dot.textContent = "·";
+      Object.assign(dot.style, { display: DOT_STYLE.display, margin: DOT_STYLE.margin, fontSize: DOT_STYLE.fontSize, fontWeight: String(DOT_STYLE.fontWeight), lineHeight: String(DOT_STYLE.lineHeight), verticalAlign: DOT_STYLE.verticalAlign, opacity: String(DOT_STYLE.opacity) });
+      el.appendChild(dot);
+      continue;
+    }
     const span = document.createElement("span");
     span.textContent = part.text;
     span.style.color = TICKER_TONE_COLOR[part.tone];

@@ -20,7 +20,7 @@ const labelColor = (tone: CardRow["tone"]) => (tone === "done" ? "#4ade80" : ton
 
 export function TripCardView(p: {
   bar?: React.ReactNode;
-  heading: string;
+  heading: React.ReactNode;
   right?: React.ReactNode;
   route?: string | null;
   plan?: CardPlan | null;

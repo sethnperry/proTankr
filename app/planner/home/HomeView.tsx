@@ -31,6 +31,7 @@ import { Spinner, busyProps, busyText } from "@/lib/ui/pending";
 // Arrived → Finish Delivery. The load itself is begun in the Planner, which
 // attaches it to this trip (useLoadWorkflow -> linkLoadToOpenTrip).
 
+import { Dot } from "@/lib/ui/Dot";
 import React from "react";
 import { BackArrow } from "@/lib/ui/BackArrow";
 import { StandbySheet } from "../components/standby/StandbySheet";
@@ -950,7 +951,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         <TripCardView
           style={{ ...card, marginBottom: 14 }}
           bar={trailerBar}
-          heading={`Current trip · ${STATUS_LABEL[openTrip.status]}`}
+          heading={<>Current trip<Dot />{STATUS_LABEL[openTrip.status]}</>}
           right={trailerLabel}
           route={(openTrip.shipper || openTrip.customer) ? [openTrip.shipper, openTrip.customer].filter(Boolean).join(" → ") : null}
           plan={planLine ? { label: planLine.label, comps: planLine.comps.map(chipFor), splash: splashComps.length > 0 && ["draft", "loading", "in_transit"].includes(openTrip.status) && !anyDelivered && !pickups.some((p) => p.load_id) ? { text: Object.keys(tripSplash).length ? "Splash ✓" : "Splash", on: Object.keys(tripSplash).length > 0, onTap: openSplash } : null } : null}

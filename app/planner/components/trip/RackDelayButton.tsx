@@ -4,6 +4,7 @@
 // "Rack Delay" under STUD in the rack window, the same button Plan Review has: tap it to pick why the truck is held up;
 // once a delay is running it shows the clock instead.
 
+import { Dot } from "@/lib/ui/Dot";
 import React, { useEffect, useState } from "react";
 import type { RunningDelay } from "@/lib/trips/delays";
 
@@ -27,7 +28,7 @@ export function RackDelayButton({ running, onClick }: { running: RunningDelay | 
   return (
     <button type="button" className="dash-press" onClick={onClick} disabled={live}
       style={{ width: "100%", marginTop: 8, padding: "13px 0", fontSize: 14, fontWeight: 700, background: "transparent", border: "1px solid rgba(255,255,255,0.2)", color: live ? "#fbbf24" : "#fff", cursor: live ? "default" : "pointer" }}>
-      {live ? <>Rack Delay · <span style={{ fontVariantNumeric: "tabular-nums" }}>{mmss(now - Date.parse(running!.startedAt))}</span></> : "Rack Delay"}
+      {live ? <>Rack Delay<Dot /><span style={{ fontVariantNumeric: "tabular-nums" }}>{mmss(now - Date.parse(running!.startedAt))}</span></> : "Rack Delay"}
     </button>
   );
 }
