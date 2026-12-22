@@ -960,6 +960,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           pickups={pickupRows(pickups, {
             currentId: snap ? activePickup(snap.pickups)?.pickup_id ?? null : null,
             noLoadReason: (c) => noLoadReasonLabel(c) ?? "",
+            name: (p) => { const t = p.terminal_id ? terminalCatalog.find((x) => String(x.terminal_id) === String(p.terminal_id)) : null; return t?.terminal_name ?? null; },
             place: (p) => { const t = p.terminal_id ? terminalCatalog.find((x) => String(x.terminal_id) === String(p.terminal_id)) : null; return t ? [t.city, t.state].filter(Boolean).join(", ") : [p.city, p.state].filter(Boolean).join(", "); },
           })}
           deliveries={deliveryRows(liveDeliveries, {
@@ -1044,6 +1045,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
             pickups={pickupRows(parkedSnap.pickups, {
               currentId: null,
               noLoadReason: (c) => noLoadReasonLabel(c) ?? "",
+              name: (p) => { const t = p.terminal_id ? terminalCatalog.find((x) => String(x.terminal_id) === String(p.terminal_id)) : null; return t?.terminal_name ?? null; },
               place: (p) => { const t = p.terminal_id ? terminalCatalog.find((x) => String(x.terminal_id) === String(p.terminal_id)) : null; return t ? [t.city, t.state].filter(Boolean).join(", ") : [p.city, p.state].filter(Boolean).join(", "); },
             })}
             deliveries={deliveryRows(dels, {

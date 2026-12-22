@@ -20,18 +20,20 @@ export type CardRow = {
 
 export function pickupRows(
   pickups: TripPickupRow[],
-  o: { place: (p: TripPickupRow) => string; noLoadReason: (code: string | null | undefined) => string; currentId: string | null },
+  o: { place: (p: TripPickupRow) => string; noLoadReason: (code: string | null | undefined) => string; currentId: string | null;
+    /** The terminal's name as it is now (a renamed terminal shows its new name); the name saved on the stop is the fallback. */
+    name?: (p: TripPickupRow) => string | null },
 ): CardRow[] {
   return [...pickups].sort((a, b) => a.seq - b.seq).map((p) => {
     if (p.outcome === "no_load") {
-      return { key: p.pickup_id, label: "Tried", tone: "tried", place: o.place(p), name: p.name ?? "Not set", reason: o.noLoadReason(p.no_load_reason) || "Other", placeBright: false, nameBright: false };
+      return { key: p.pickup_id, label: "Tried", tone: "tried", place: o.place(p), name: o.name?.(p) ?? p.name ?? "Not set", reason: o.noLoadReason(p.no_load_reason) || "Other", placeBright: false, nameBright: false };
     }
     const loaded = p.outcome === "loaded" || (!!p.left_at && !!p.load_id);
     const current = !loaded && o.currentId === p.pickup_id;
     return {
       key: p.pickup_id, label: loaded ? "Loaded" : p.arrived_at ? "Arrived" : "Pickup",
       tone: loaded ? "done" : p.arrived_at ? "here" : "idle",
-      place: o.place(p), name: p.name ?? "Not set",
+      place: o.place(p), name: o.name?.(p) ?? p.name ?? "Not set",
       placeBright: current && !p.arrived_at, nameBright: current && !!p.arrived_at,
     };
   });
