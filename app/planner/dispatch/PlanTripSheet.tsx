@@ -66,8 +66,9 @@ export function PlanTripSheet({ driverId, driverName, equipmentLabel, onChangeEq
   const first = dp.presets[0]?.slot;
   useEffect(() => { if (dp.ready && first != null) setSel((x) => x ?? { slot: first, n: 0 }); }, [dp.ready, first]);
   const [wide, setWide] = useState(false); // show every delivery location, not only those in range
-  // Shipper and customer start as the last ones entered here.
-  const memKey = `proTankr:dispatchLastShipCust:${userId || "anon"}`;
+  // Shipper and customer start as the last ones used for THIS driver, whoever is planning the load: a lead or dispatcher planning loads
+  // for several drivers must not carry one driver's customer into another's (it used to be remembered per planner, not per driver).
+  const memKey = `proTankr:planShipCust:${driverId || "anon"}`;
   const [last] = useState<{ shipper: string; customer: string }>(() => {
     try { const r = JSON.parse(localStorage.getItem(memKey) || "null"); return { shipper: String(r?.shipper ?? ""), customer: String(r?.customer ?? "") }; } catch { return { shipper: "", customer: "" }; }
   });
