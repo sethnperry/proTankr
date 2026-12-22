@@ -1031,18 +1031,24 @@ function TerminalModal({ terminal, companyId, allProducts, onClose, onDone }: {
         // this legacy form has no way to know which one the admin means
         // (the Products section below is hidden/disabled for that case, so
         // `assigned` should never have been touched, but guard here too).
-        // Delete-then-reinsert, same as this screen's terminal_products
-        // behavior before it -- note this does wipe last_api/last_temp_f
-        // for this rack's products on every save, not just product-list
-        // edits; that's pre-existing behavior carried over, not new.
+        // Only the difference is written: a product that stays keeps its row, and with it the last API, temperature and lowest API
+        // seen at this rack. (This used to delete every row and insert blank ones, so any save here, even a rename, wiped them.)
         if (targetRackId) {
-          await supabase.from("rack_product_status").delete().eq("rack_id", targetRackId);
-          if (assigned.length > 0) {
-            const { error: pErr } = await supabase.from("rack_product_status").insert(
-              assigned.map(productId => ({ rack_id: targetRackId, product_id: productId, active: true }))
-            );
+          const { data: have } = await supabase.from("rack_product_status").select("product_id").eq("rack_id", targetRackId);
+          const haveIds = new Set(((have ?? []) as { product_id: string }[]).map((r) => r.product_id));
+          const want = new Set(assigned);
+          const gone = [...haveIds].filter((id) => !want.has(id));
+          const fresh = assigned.filter((id) => !haveIds.has(id));
+          if (gone.length) {
+            const { error: dErr } = await supabase.from("rack_product_status").delete().eq("rack_id", targetRackId).in("product_id", gone);
+            if (dErr) throw dErr;
+          }
+          if (fresh.length) {
+            const { error: pErr } = await supabase.from("rack_product_status").insert(fresh.map((productId) => ({ rack_id: targetRackId, product_id: productId, active: true })));
             if (pErr) throw pErr;
           }
+          const keep = assigned.filter((id) => haveIds.has(id));
+          if (keep.length) await supabase.from("rack_product_status").update({ active: true }).eq("rack_id", targetRackId).in("product_id", keep);
         }
       }
       await queryClient.invalidateQueries({ queryKey: TERMINALS_CATALOG_QUERY_KEY });
