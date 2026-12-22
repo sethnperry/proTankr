@@ -16,6 +16,8 @@ import type { TripEventRow } from "./types.ts";
 export type DelayLeg = "pre_trip" | "to_rack" | "at_rack" | "to_drop" | "at_drop";
 
 export const DELAY_EVENT = "delay_logged";
+/** Saved the moment a delay begins, so the PTD and dispatch see it while it runs. The "delay_logged" at its end closes it. */
+export const DELAY_START_EVENT = "delay_started";
 
 export const LEG_LABEL: Record<DelayLeg, string> = {
   pre_trip: "Before the trip",
@@ -137,6 +139,8 @@ export type RunningDelay = {
   // The pickup or delivery the delay belongs to.
   pickupId: string | null;
   deliveryId: string | null;
+  /** The "delay_started" event saved when it began, so its end can close it. */
+  startEventId?: string;
 };
 
 const key = (userId: string) => `proTankr:u:${userId}:delay`;
@@ -192,7 +196,57 @@ export function delayEventPayload(d: RunningDelay, endedAtIso: string) {
     minutes,
     started_at: d.startedAt,
     ended_at: endedAtIso,
+    ...(d.startEventId ? { start_event_id: d.startEventId } : {}),
   };
+}
+
+type EventStore = { put: (table: "trip_events", row: TripEventRow) => unknown };
+
+/** A delay begins on a trip: save it right away. Returns the delay carrying its start event's id. */
+export function recordDelayStart(store: EventStore, userId: string, d: RunningDelay): RunningDelay {
+  if (!d.tripId) return d;
+  const startEventId = newId();
+  store.put("trip_events", {
+    event_id: startEventId, trip_id: d.tripId, event_type: DELAY_START_EVENT, occurred_at: d.startedAt, actor_id: userId,
+    pickup_id: d.pickupId, delivery_id: d.deliveryId,
+    payload: { leg: d.leg, code: d.code, label: delayReasonLabel(d.code, d.note), note: d.note, started_at: d.startedAt },
+  });
+  return { ...d, startEventId };
+}
+
+const ONGOING_MAX_MS = 12 * 3600_000;
+
+/**
+ * Delays that have started and not ended: a "delay_started" with no "delay_logged" closing it. Only on a trip still running, and
+ * only for 12 hours, so one whose end was never saved (the app was cleared) doesn't run forever.
+ */
+export function ongoingDelays(events: TripEventRow[], tripStatus: string, nowMs: number): LoggedDelay[] {
+  if (tripStatus === "complete" || tripStatus === "cancelled") return [];
+  const closedIds = new Set<string>();
+  const closedKeys = new Set<string>();
+  for (const e of events) {
+    if (e.event_type !== DELAY_EVENT) continue;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.start_event_id === "string") closedIds.add(p.start_event_id);
+    closedKeys.add(`${String(p.started_at ?? "")}|${String(p.code ?? "")}`);
+  }
+  const out: LoggedDelay[] = [];
+  for (const e of events) {
+    if (e.event_type !== DELAY_START_EVENT || closedIds.has(e.event_id)) continue;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    const startedAt = String(p.started_at ?? e.occurred_at);
+    if (closedKeys.has(`${startedAt}|${String(p.code ?? "")}`)) continue;
+    const t = Date.parse(startedAt);
+    if (!Number.isFinite(t) || nowMs - t > ONGOING_MAX_MS) continue;
+    out.push({
+      leg: String(p.leg) as DelayLeg, code: String(p.code ?? ""),
+      label: typeof p.label === "string" && p.label ? p.label : delayReasonLabel(String(p.code ?? ""), null),
+      note: typeof p.note === "string" && p.note ? p.note : null,
+      minutes: Math.max(0, Math.floor((nowMs - t) / 60000)), startedAt, endedAt: new Date(nowMs).toISOString(),
+      pickupId: e.pickup_id ?? null, deliveryId: e.delivery_id ?? null, ongoing: true,
+    });
+  }
+  return out;
 }
 
 export function loggedDelays(events: TripEventRow[]): LoggedDelay[] {

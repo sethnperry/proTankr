@@ -178,3 +178,32 @@ test("a running delay on another trip is not shown", () => {
   );
   assert.equal(ptd.delays.length, 0);
 });
+
+test("a delay saved as it started shows as running for everyone, and its end closes it", async () => {
+  const { ongoingDelays, DELAY_START_EVENT, DELAY_EVENT } = await import("./delays.ts");
+  const startedAt = "2026-10-10T11:02:00Z";
+  const ev = (o: any) => ({ trip_id: trip.trip_id, occurred_at: startedAt, actor_id: "u1", pickup_id: "p1", delivery_id: null, ...o });
+  const start = ev({ event_id: "s1", event_type: DELAY_START_EVENT, payload: { leg: "at_rack", code: "long_line", label: "Long Line", note: null, started_at: startedAt } });
+  const now = Date.parse("2026-10-10T11:26:00Z");
+  assert.equal(ongoingDelays([start] as any, "loading", now)[0]?.minutes, 24);
+  // Closed by its end event, whether it names the start event or (an older end) matches by start time and reason.
+  const endA = ev({ event_id: "e1", event_type: DELAY_EVENT, payload: { code: "long_line", started_at: startedAt, ended_at: "2026-10-10T11:30:00Z", minutes: 28, start_event_id: "s1" } });
+  const endB = ev({ event_id: "e2", event_type: DELAY_EVENT, payload: { code: "long_line", started_at: startedAt, ended_at: "2026-10-10T11:30:00Z", minutes: 28 } });
+  assert.equal(ongoingDelays([start, endA] as any, "loading", now).length, 0);
+  assert.equal(ongoingDelays([start, endB] as any, "loading", now).length, 0);
+  // Not on a finished trip, and not forever.
+  assert.equal(ongoingDelays([start] as any, "complete", now).length, 0);
+  assert.equal(ongoingDelays([start] as any, "loading", now + 13 * 3600_000).length, 0);
+});
+
+test("the document shows the saved running delay once, even when the phone also has it", () => {
+  const startedAt = "2026-10-10T11:02:00Z";
+  const ptd = buildPtd(
+    { trip: { ...trip, status: "loading", completed_at: null }, orders: [], pickups: [], deliveries: [], compLoads: [], tanks: [],
+      events: [{ event_id: "s1", trip_id: trip.trip_id, event_type: "delay_started", occurred_at: startedAt, actor_id: "u1", pickup_id: null, delivery_id: null, payload: { leg: "at_rack", code: "long_line", label: "Long Line", started_at: startedAt } } as any],
+      ongoingDelay: { tripId: trip.trip_id, leg: "at_rack", code: "long_line", note: null, startedAt, pickupId: null, deliveryId: null, startEventId: "s1" },
+      nowMs: Date.parse("2026-10-10T11:26:00Z") },
+    { product: () => "P", delivery: () => "D", driver: () => "Driver", delayReason: () => null },
+  );
+  assert.equal(ptd.delays.length, 1);
+});

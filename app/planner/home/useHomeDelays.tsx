@@ -29,7 +29,7 @@ import { playChirp, useMyArea, useSquawkAlerts } from "@/lib/squawk/useSquawk";
 
 import { dropFuelStops, STOP_GRACE_MS } from "@/lib/push/stopAlertCore";
 import { markStopHandled, pendingStop, readHandledStops } from "@/lib/trips/stopPrompt";
-import { delayIssueCode, legForStep, loggedDelays, readRunningDelay, writeRunningDelay, type RunningDelay, endRunningDelay, attachPendingDelays, INSTANT_CODES, logInstantDelay, SHOP_CODE } from "@/lib/trips/delays";
+import { recordDelayStart, delayIssueCode, legForStep, loggedDelays, readRunningDelay, writeRunningDelay, type RunningDelay, endRunningDelay, attachPendingDelays, INSTANT_CODES, logInstantDelay, SHOP_CODE } from "@/lib/trips/delays";
 
 import { rememberTanks, useDeliveryLocationList, useDriverSignature, useTripSettings } from "@/lib/trips/useTripData";
 import { type LatLon } from "@/lib/trips/deliveryLocations";
@@ -153,8 +153,11 @@ export function useHomeDelays(p: ReturnType<typeof useHomeBase>) {
       void syncNow();
       return;
     }
-    writeRunningDelay(userId, d);
-    setRunningDelay(d);
+    // Saved on the trip as it begins, so the PTD (and dispatch) show it while it runs.
+    const started = store && d.tripId ? recordDelayStart(store, userId, d) : d;
+    writeRunningDelay(userId, started);
+    setRunningDelay(started);
+    void syncNow();
     // Long line / rack down / terminal issue at the rack also warn other drivers heading there.
     const issue = delayIssueCode(code);
     const pk = "pickup" in step ? step.pickup : null;

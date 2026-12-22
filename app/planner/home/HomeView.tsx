@@ -49,7 +49,7 @@ import { DashboardTour, markDashTourSeen } from "../components/tour/DashboardTou
 import { ConsigneeSignSheet } from "../components/trip/ConsigneeSignSheet";
 import { DutyStopCard } from "./DutyStopCard";
 
-import { readRunningDelay, writeRunningDelay, dropDelayMinutes, type RunningDelay } from "@/lib/trips/delays";
+import { readRunningDelay, writeRunningDelay, recordDelayStart, dropDelayMinutes, type RunningDelay } from "@/lib/trips/delays";
 
 import { locationPlace, locationTitle } from "@/lib/trips/deliveryLocations";
 import { DispatchedMovesCard } from "../components/moves/DispatchedMovesCard";
@@ -1436,8 +1436,10 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           if (!userId || !pk) return "No rack arrival to delay.";
           if (!readRunningDelay(userId)) {
             const d: RunningDelay = { tripId: pk.trip_id, leg: "at_rack", code, note: null, startedAt: new Date().toISOString(), pickupId: pk.pickup_id, deliveryId: null };
-            writeRunningDelay(userId, d);
-            setRunningDelay(d);
+            const started = store ? recordDelayStart(store, userId, d) : d;
+            writeRunningDelay(userId, started);
+            setRunningDelay(started);
+            void syncNow();
           }
           if (pk.terminal_id && companyId) {
             const r = await submitOutageReport({ terminalId: String(pk.terminal_id), selectedRackId: pk.rack_id ?? null, productIds, reportType: code as OutageReportType, companyId, userId, truckLabel: equipment.currentTruckName ?? "" });

@@ -6,7 +6,7 @@
 import { partialsOf } from "./partialDrops.ts";
 import { ptdCode } from "./code39.ts";
 import { delayMinutes, parkRecords } from "./tripFlow.ts";
-import { loggedDelays, ongoingAsLogged, type RunningDelay } from "./delays.ts";
+import { loggedDelays, ongoingAsLogged, ongoingDelays, type RunningDelay } from "./delays.ts";
 import { editedNetFlag } from "./netGallons.ts";
 import { billingTime } from "./billingTime.ts";
 import { noLoadReasonLabel, terminalIssueLabel } from "./terminalIssues.ts";
@@ -268,7 +268,14 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
     customer: trip.customer,
     date: trip.started_at ?? input.pickups[0]?.arrived_at ?? null,
     startedAt: trip.started_at,
-    delays: [...loggedDelays(input.events), ...(input.ongoingDelay && input.ongoingDelay.tripId === trip.trip_id ? [ongoingAsLogged(input.ongoingDelay, input.nowMs ?? Date.now())] : [])],
+    delays: (() => {
+      const nowMs = input.nowMs ?? Date.now();
+      const ongoing = ongoingDelays(input.events, trip.status, nowMs);
+      // A delay started before it was saved as it began (older app) is still shown from the driver's phone.
+      const phone = input.ongoingDelay && input.ongoingDelay.tripId === trip.trip_id && !input.ongoingDelay.startEventId
+        && !ongoing.some((o) => o.startedAt === input.ongoingDelay!.startedAt) ? [ongoingAsLogged(input.ongoingDelay, nowMs)] : [];
+      return [...loggedDelays(input.events), ...ongoing, ...phone].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    })(),
     offDuty: offDutyWork(input.shiftEvents ?? [], trip.started_at, trip.completed_at ?? null),
     fuelStops: fuelStopsFor(input.fuelStops ?? [], trip.started_at, trip.completed_at ?? null),
     completedAt: trip.completed_at,
