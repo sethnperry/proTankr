@@ -168,7 +168,19 @@ export type LoggedDelay = {
   endedAt: string;
   pickupId: string | null;
   deliveryId: string | null;
+  /** Still running: minutes are so far, and it has no end yet. */
+  ongoing?: boolean;
 };
+
+/** A delay still running, in the shape of a logged one (minutes so far), so a document can show it as it happens. */
+export function ongoingAsLogged(d: RunningDelay, nowMs: number): LoggedDelay {
+  const started = Date.parse(d.startedAt);
+  return {
+    leg: d.leg, code: d.code, label: delayReasonLabel(d.code, d.note), note: d.note,
+    minutes: Number.isFinite(started) ? Math.max(0, Math.floor((nowMs - started) / 60000)) : 0,
+    startedAt: d.startedAt, endedAt: new Date(nowMs).toISOString(), pickupId: d.pickupId, deliveryId: d.deliveryId, ongoing: true,
+  };
+}
 
 export function delayEventPayload(d: RunningDelay, endedAtIso: string) {
   const minutes = Math.max(0, Math.round((Date.parse(endedAtIso) - Date.parse(d.startedAt)) / 60000));

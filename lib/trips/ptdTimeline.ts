@@ -31,7 +31,9 @@ export function buildTimeline(ptd: Ptd): TimelineEntry[] {
   for (const s of ptd.loadingSigs) add(s.at, "pickup", `${s.name} signed as loading driver`, "Signed electronically");
 
   for (const d of ptd.delays) {
-    add(d.startedAt, "delay", `Delay · ${d.label}`, `${mins(d.minutes)}${d.note ? ` · ${d.note}` : ""} (ended ${new Date(d.endedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false })})`);
+    add(d.startedAt, "delay", `Delay · ${d.label}`, d.ongoing
+      ? `${mins(d.minutes) || "Just started"}${d.minutes ? " so far" : ""}${d.note ? ` · ${d.note}` : ""} · still running`
+      : `${mins(d.minutes)}${d.note ? ` · ${d.note}` : ""} (ended ${new Date(d.endedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false })})`);
   }
 
   for (const f of ptd.fuelStops ?? []) {

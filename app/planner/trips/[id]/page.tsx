@@ -16,6 +16,7 @@ import { useDriverSignature, useTripSettings } from "@/lib/trips/useTripData";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
 import { locationTitle } from "@/lib/trips/deliveryLocations";
 import { buildPtd } from "@/lib/trips/ptd";
+import { readRunningDelay, type RunningDelay } from "@/lib/trips/delays";
 import type {
   TripCompartmentLoadRow,
   TripDeliveryRow,
@@ -54,6 +55,16 @@ export default function TripPtdPage() {
   const { data: products } = useProductsCatalog();
 
   const [loading, setLoading] = useState(true);
+  // A delay still running on this phone shows on the document as it happens, and its minutes keep counting.
+  const [runningDelay, setRunningDelay] = useState<RunningDelay | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!userId) return;
+    const read = () => { setRunningDelay(readRunningDelay(userId)); setNowTick(Date.now()); };
+    read();
+    const id = window.setInterval(read, 20_000);
+    return () => window.clearInterval(id);
+  }, [userId]);
   const [pkgOpen, setPkgOpen] = useState(false);
   const [drOpen, setDrOpen] = useState(false);
   const emailPkg = useEmailTripPackage(userId);
@@ -243,13 +254,13 @@ export default function TripPtdPage() {
       const p = products.find((x) => x.product_id === id);
       return p ? String(p.display_name || p.product_name || "Product") : "Product";
     };
-    return buildPtd({ ...data, shiftEvents, fuelStops }, {
+    return buildPtd({ ...data, shiftEvents, fuelStops, ongoingDelay: runningDelay, nowMs: nowTick }, {
       product: productName,
       delivery: (d) => (d.location_id && locNames[d.location_id]) || d.one_off_name || "Delivery",
       driver: (id) => (id && names[id]) || "Driver",
       delayReason: (id) => (id ? reasons.find((r) => r.reason_id === id)?.label ?? null : null),
     });
-  }, [data, products, locNames, names, reasons, shiftEvents, fuelStops]);
+  }, [data, products, locNames, names, reasons, shiftEvents, fuelStops, runningDelay, nowTick]);
 
   // The admin layer: empty segments and their billable flags (company admins only; never printed).
   const segments = useMemo(() => (data && isAdmin ? tripSegments(data.trip, data.pickups, data.deliveries, (d) => ({ name: (d.location_id && locNames[d.location_id]) || d.one_off_name || "Delivery", city: (d.location_id && locPlaces[d.location_id]?.city) || null, state: (d.location_id && locPlaces[d.location_id]?.state) || null })) : []), [data, isAdmin, locNames, locPlaces]);

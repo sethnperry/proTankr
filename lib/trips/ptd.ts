@@ -6,7 +6,7 @@
 import { partialsOf } from "./partialDrops.ts";
 import { ptdCode } from "./code39.ts";
 import { delayMinutes, parkRecords } from "./tripFlow.ts";
-import { loggedDelays } from "./delays.ts";
+import { loggedDelays, ongoingAsLogged, type RunningDelay } from "./delays.ts";
 import { editedNetFlag } from "./netGallons.ts";
 import { billingTime } from "./billingTime.ts";
 import { noLoadReasonLabel, terminalIssueLabel } from "./terminalIssues.ts";
@@ -55,6 +55,9 @@ export type PtdInput = {
   shiftEvents?: { event_type: string; occurred_at: string; payload: Record<string, unknown> }[];
   /** The driver's fuel stops during the trip (company-wide readable), for the timeline. */
   fuelStops?: FuelStopInput[];
+  /** A delay still running on the driver's phone: it is on the document now, not only once it ends. */
+  ongoingDelay?: RunningDelay | null;
+  nowMs?: number;
 };
 
 export type FuelStopInput = { started_at: string; finished_at: string | null; completed_at: string | null; status: string; store_name: string | null; store_number: string | null; city: string | null; state: string | null; diesel_gallons: number | string | null; odometer: number | string | null; pay_kind: string | null;
@@ -152,7 +155,8 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
 
   const pickups = [...input.pickups]
     .sort((a, b) => a.seq - b.seq)
-    .filter((p) => p.left_at || loads.some((c) => c.pickup_id === p.pickup_id))
+    // A rack the driver has arrived at is on the document as it happens, not only once they have left or loaded.
+    .filter((p) => p.arrived_at || p.left_at || loads.some((c) => c.pickup_id === p.pickup_id))
     .map((p) => ({
       pickupId: p.pickup_id,
       ...stop(p, [p.name, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "Pickup"),
@@ -264,7 +268,7 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
     customer: trip.customer,
     date: trip.started_at ?? input.pickups[0]?.arrived_at ?? null,
     startedAt: trip.started_at,
-    delays: loggedDelays(input.events),
+    delays: [...loggedDelays(input.events), ...(input.ongoingDelay && input.ongoingDelay.tripId === trip.trip_id ? [ongoingAsLogged(input.ongoingDelay, input.nowMs ?? Date.now())] : [])],
     offDuty: offDutyWork(input.shiftEvents ?? [], trip.started_at, trip.completed_at ?? null),
     fuelStops: fuelStopsFor(input.fuelStops ?? [], trip.started_at, trip.completed_at ?? null),
     completedAt: trip.completed_at,

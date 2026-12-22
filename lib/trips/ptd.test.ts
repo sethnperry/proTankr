@@ -148,3 +148,33 @@ test("driver stints: oldest first, miles only where both ends are known", () => 
   assert.equal(lines[1].endOdometer, 1500, "the last stint ends at the trip's end miles");
   assert.deepEqual(driverStints([], { begin_miles: 1, end_miles: 2, status: "complete" }, () => ""), []);
 });
+
+test("a rack the driver has arrived at is on the document before they load or leave, and a running delay shows as still running", async () => {
+  const { buildTimeline } = await import("./ptdTimeline.ts");
+  const ptd = buildPtd(
+    {
+      trip: { ...trip, status: "loading", completed_at: null },
+      orders: [],
+      pickups: [{ pickup_id: "p1", trip_id: trip.trip_id, seq: 1, pickup_type: "terminal", terminal_id: null, rack_id: null,
+        name: "Buckeye South", city: "Tampa", state: "FL", odometer: null, arrived_at: "2026-10-10T11:00:00Z",
+        begin_at: null, left_at: null, load_id: null } as any],
+      deliveries: [], compLoads: [], tanks: [], events: [],
+      ongoingDelay: { tripId: trip.trip_id, leg: "at_rack", code: "long_line", note: null, startedAt: "2026-10-10T11:02:00Z", pickupId: "p1", deliveryId: null },
+      nowMs: Date.parse("2026-10-10T11:26:00Z"),
+    },
+    { product: () => "P", delivery: () => "D", driver: () => "Driver", delayReason: () => null },
+  );
+  const t = buildTimeline(ptd);
+  assert.ok(t.some((e) => e.text === "Arrived at Buckeye South · Tampa, FL"));
+  const d = t.find((e) => e.kind === "delay")!;
+  assert.match(d.detail ?? "", /24 min so far .* still running/);
+});
+
+test("a running delay on another trip is not shown", () => {
+  const ptd = buildPtd(
+    { trip, orders: [], pickups: [], deliveries: [], compLoads: [], tanks: [], events: [],
+      ongoingDelay: { tripId: "someone-else", leg: "at_rack", code: "long_line", note: null, startedAt: "2026-10-10T11:02:00Z", pickupId: null, deliveryId: null }, nowMs: Date.parse("2026-10-10T11:26:00Z") },
+    { product: () => "P", delivery: () => "D", driver: () => "Driver", delayReason: () => null },
+  );
+  assert.equal(ptd.delays.length, 0);
+});
