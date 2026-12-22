@@ -176,6 +176,15 @@ test("shipper/customer prefill from the driver's last trip that had them", () =>
   assert.deepEqual(lastShipperCustomer(trips, ME), { shipper: "New", customer: "Cust" });
 });
 
+test("another driver's customer never becomes my prefill, whenever they changed it", () => {
+  const trips = [
+    trip({ shipper: "Mine", customer: "Loves", started_at: "2026-10-01T00:00:00Z" }),
+    trip({ shipper: "Theirs", customer: "FPL", driver_id: "someone", started_at: "2026-10-09T00:00:00Z" }),
+  ];
+  assert.deepEqual(lastShipperCustomer(trips, ME), { shipper: "Mine", customer: "Loves" });
+  assert.deepEqual(lastShipperCustomer(trips, "someone"), { shipper: "Theirs", customer: "FPL" });
+});
+
 test("a Planner load attaches to the open trip and a cancel puts it back", () => {
   const s = createTripStore({ storageKey: "k" });
   const newId = ids();
