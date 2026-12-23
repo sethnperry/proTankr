@@ -214,6 +214,8 @@ export type LoadingModalProps = {
   terminalLabel?: string | null;
   // The supplier and its loading steps, shown once loading has begun.
   supplierSection?: React.ReactNode;
+  // The Sourcing button on the loading screen that opens once Begin Loading is tapped (shows the picked source).
+  sourcingButton?: React.ReactNode;
   // One header line under the terminal (arrival time, waiting, average load time) and extra buttons under Begin Loading.
   headerExtra?: React.ReactNode;
   footerExtras?: React.ReactNode;

@@ -12,6 +12,7 @@ import { newId } from "@/lib/trips/tripStore";
 import { StampQuestion, stampClock } from "../components/StampQuestion";
 import { useEffect, useState } from "react";
 import { ArrivalLine, RackExtras } from "../components/rack/RackExtras";
+import SourcingButton from "../components/rack/SourcingButton";
 import { useRouter } from "next/navigation";
 import RackDelaySheet from "../components/RackDelaySheet";
 import { endRunningDelay, readRunningDelay, writeRunningDelay, type RunningDelay } from "@/lib/trips/delays";
@@ -131,6 +132,7 @@ export default function PlanReviewFlow() {
       onUndoFinishStamp={() => { if (livePickup) clearFinishLoading(livePickup.pickup_id); }}
       headerExtra={<ArrivalLine />}
       footerExtras={<RackExtras />}
+      sourcingButton={<SourcingButton />}
       open={loadWorkflow.loadingOpen}
       onClose={() => {
         /* no accidental dismissal -- exits are the explicit buttons */

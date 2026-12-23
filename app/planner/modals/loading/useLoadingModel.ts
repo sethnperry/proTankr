@@ -3,7 +3,7 @@
 //
 // The Plan Review / load report model: composes the basics and the finish sequence and adds the report sums.
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { delayReasonOk, numOrNull } from "../../components/trip/tripUi";
 import { delayMinutes, needsDelayReason, timesProblem } from "@/lib/trips/tripFlow";
 import type { LoadingModalProps } from "./types";
@@ -115,9 +115,18 @@ export function useLoadingModel(props: LoadingModalProps) {
 
   const busy = Boolean(loadedDisabled);
 
+  // Begin Loading opens the loading screen (big gallons, Sourcing, Finish Loading). It closes with the window, or if the
+  // begin time is undone.
+  const [startScreen, setStartScreen] = useState(false);
+  const { open: modalOpen, loadingBegun } = b;
+  useEffect(() => { if (!modalOpen || loadingBegun === false) setStartScreen(false); }, [modalOpen, loadingBegun]);
+  const beginAndShow = props.onBeginLoading ? () => { props.onBeginLoading?.(); setStartScreen(true); } : undefined;
+
   return {
     ...b,
     ...s,
+    onBeginLoading: beginAndShow,
+    startScreen: startScreen && !report,
     showLivePreview,
     totalPlannedGallons,
     reportLinesSorted,
