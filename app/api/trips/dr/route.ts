@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
 import { loadDrBundle } from "@/lib/trips/drServer";
 import { buildDrs, drHtml } from "@/lib/trips/dr";
+import { signaturePng } from "@/lib/trips/signaturesServer";
 
 export const runtime = "nodejs";
 const STAFF = new Set(["owner", "admin", "lead", "dispatch"]);
@@ -46,9 +47,16 @@ export async function POST(req: NextRequest) {
     if (!apiKey) return NextResponse.json({ error: "Email isn't set up." }, { status: 500 });
     const from = process.env.INVITE_FROM_EMAIL ?? "noreply@protankr.com";
     for (const dr of drs) {
+      // Mail clients don't show inline SVG, so each drawn signature rides along as a small PNG the receipt points at.
+      const attachments: { filename: string; content: string; content_id: string }[] = [];
+      const cid: { consignee?: string; driver?: string } = {};
+      try {
+        if (dr.consigneeSignature) { attachments.push({ filename: "consignee-signature.png", content: await signaturePng(dr.consigneeSignature), content_id: "sig-consignee" }); cid.consignee = "cid:sig-consignee"; }
+        if (dr.driverSignature) { attachments.push({ filename: "driver-signature.png", content: await signaturePng(dr.driverSignature), content_id: "sig-driver" }); cid.driver = "cid:sig-driver"; }
+      } catch { /* the receipt still goes, with "(signed)" as before */ }
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ from: `${b.carrier.name ?? "ProTankr"} <${from}>`, to: [to], reply_to: b.carrier.email ?? undefined, subject: `Delivery Receipt${dr.orderNumber ? ` - Order ${dr.orderNumber}` : ""} - ${dr.site}`, html: drHtml(dr) }),
+        body: JSON.stringify({ from: `${b.carrier.name ?? "ProTankr"} <${from}>`, to: [to], reply_to: b.carrier.email ?? undefined, subject: `Delivery Receipt${dr.orderNumber ? ` - Order ${dr.orderNumber}` : ""} - ${dr.site}`, html: drHtml(dr, undefined, cid), ...(attachments.length ? { attachments } : {}) }),
       });
       if (!res.ok) return NextResponse.json({ error: `Couldn't send the email (${res.status}).` }, { status: 502 });
       await admin.from("delivery_receipt_sends").insert({ delivery_id: deliveryId, trip_id: tripId, order_id: dr.orderId, sent_by: me.id, sent_to: to, copy_type: "customer" });

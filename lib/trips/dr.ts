@@ -24,7 +24,11 @@ export type DrInput = {
   trip: TripRow; orders: TripOrderRow[]; deliveries: TripDeliveryRow[]; compLoads: TripCompartmentLoadRow[];
   lines: TripDeliveryLineRow[]; events: TripEventRow[];
 };
-export type DrNames = { product: (id: string | null) => string; delivery: (d: TripDeliveryRow) => string; driver: (id: string | null) => string };
+export type DrNames = {
+  product: (id: string | null) => string; delivery: (d: TripDeliveryRow) => string; driver: (id: string | null) => string;
+  /** A driver's saved signature (path), for a delivery signed before the signature was kept on the trip. */
+  signature?: (id: string | null) => string | null;
+};
 
 export type DrLine = { label: string; gallons: number | null; kind: string | null; bol: string | null; supplier: string | null };
 export type DrProduct = { name: string; lines: DrLine[]; total: number; api: number | null; apiNote: string | null; temp: number | null };
@@ -45,11 +49,21 @@ export type Dr = {
   products: DrProduct[];
   bio: string[]; additives: string[]; issues: string[];
   consigneeName: string | null; consigneeSigned: boolean;
+  /** Drawn signatures (SVG path data), when there are any. */
+  consigneeSignature: string | null; driverSignature: string | null;
   unaccountedMin: number | null;
 };
 
 const num = (x: unknown): number | null => { if (x == null || x === "") return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** The delivering driver's drawn signature: the one kept on the trip when they signed, else their saved one (if they signed). */
+function driverSig(events: DrInput["events"], d: TripDeliveryRow, names: DrNames): string | null {
+  const kept = events.filter((e) => e.event_type === "signature_accepted" && e.delivery_id === d.delivery_id && (e.payload as { role?: string; signature?: string } | null)?.signature)
+    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0];
+  if (kept) return (kept.payload as { signature: string }).signature;
+  return d.driver_signed_at && names.signature ? names.signature(d.delivering_driver_id ?? null) : null;
+}
 
 /** The lines to use for a delivery: the recorded ones, or (a trip from before lines existed) worked out from its compartments. */
 function linesFor(input: DrInput, d: TripDeliveryRow): (BuiltLine & { compartment_load_id: string | null })[] {
@@ -115,6 +129,8 @@ export function buildDrs(input: DrInput, names: DrNames, carrier: Carrier, audie
         additives: det ? [...det.additives.map(additiveLabel), ...(det.additiveNote ? [det.additiveNote] : [])] : [],
         issues: det ? [...det.issues.map(issueLabel), ...(det.issueNote ? [det.issueNote] : [])] : [],
         consigneeName: d.consignee_name ?? null, consigneeSigned: !!d.consignee_signature,
+        consigneeSignature: d.consignee_signature ?? null,
+        driverSignature: driverSig(input.events, d, names),
         unaccountedMin: audience === "admin" ? num(d.unaccounted_delay_min) : null,
       });
     }
@@ -127,7 +143,13 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 const fmt = (iso: string | null, tz?: string) => (iso ? new Date(iso).toLocaleString("en-US", { month: "numeric", day: "numeric", year: "2-digit", hour: "numeric", minute: "2-digit", ...(tz ? { timeZone: tz } : {}) }) : "");
 const gal = (n: number | null) => (n == null ? "" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })} gal`);
 
-export function drHtml(dr: Dr, tz?: string): string {
+/** An <img> source for a signature path: an SVG data URI (shows in the app; an email passes its own PNG instead). */
+export const sigSrc = (path: string | null): string | null =>
+  path ? `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><path d="${path.replace(/"/g, "")}" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`)}` : null;
+const sigBlock = (label: string, src: string | null | undefined) => src
+  ? `<div style="margin-top:12px"><div style="color:#666;font-size:11px">${label}</div><img alt="" src="${src}" width="180" height="60" style="display:block;border-bottom:1px solid #999;background:#fff"></div>` : "";
+
+export function drHtml(dr: Dr, tz?: string, sig: { consignee?: string | null; driver?: string | null } = {}): string {
   const row = (a: string, b: string) => (b ? `<tr><td style="color:#666;padding:2px 12px 2px 0;vertical-align:top">${esc(a)}</td><td style="padding:2px 0">${b}</td></tr>` : "");
   const c = dr.carrier;
   const delay = (x: { label: string; minutes: number }) => `${esc(x.label)}${x.minutes ? ` (${x.minutes} min)` : ""}`;
@@ -151,5 +173,7 @@ export function drHtml(dr: Dr, tz?: string): string {
     ${dr.issues.length ? `<div style="margin-top:6px"><b>Notes</b>: ${dr.issues.map(esc).join("; ")}</div>` : ""}
     ${dr.unaccountedMin ? `<div style="margin-top:6px;color:#a00">Unaccounted time: ${dr.unaccountedMin} min</div>` : ""}
     ${dr.consigneeName ? `<div style="margin-top:10px"><b>Received by</b>: ${esc(dr.consigneeName)}${dr.consigneeSigned ? " (signed)" : ""}</div>` : ""}
+    ${sigBlock("Consignee signature", sig.consignee ?? sigSrc(dr.consigneeSignature))}
+    ${sigBlock(`Driver signature${dr.driver ? `: ${esc(dr.driver)}` : ""}`, sig.driver ?? sigSrc(dr.driverSignature))}
   </div>`;
 }

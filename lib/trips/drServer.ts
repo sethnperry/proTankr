@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { locationTitle } from "./deliveryLocations.ts";
 import type { Carrier, DrInput, DrNames } from "./dr.ts";
+import { savedSignatures } from "./signaturesServer.ts";
 import type { TripCompartmentLoadRow, TripDeliveryLineRow, TripDeliveryRow, TripEventRow, TripOrderRow, TripRow } from "./types.ts";
 
 const rows = async <T>(p: PromiseLike<{ data: unknown }>): Promise<T[]> => ((await p).data ?? []) as T[];
@@ -24,6 +25,7 @@ export async function loadDrBundle(admin: SupabaseClient, tripId: string): Promi
     rows<TripEventRow>(admin.from("trip_events").select("*").eq("trip_id", tripId)),
     admin.from("company_carrier_profile").select("*").eq("company_id", trip.company_id).maybeSingle(),
   ]);
+  const saved = await savedSignatures(admin, deliveries.filter((d) => d.driver_signed_at).map((d) => d.delivering_driver_id ?? ""));
   const productIds = [...new Set([...compLoads.map((c) => c.product_id), ...lines.map((l) => l.product_id)].filter(Boolean) as string[])];
   const driverIds = [...new Set(deliveries.map((d) => d.delivering_driver_id).filter(Boolean) as string[])];
   const locIds = [...new Set(deliveries.map((d) => d.location_id).filter(Boolean) as string[])];
@@ -45,6 +47,7 @@ export async function loadDrBundle(admin: SupabaseClient, tripId: string): Promi
       product: (id) => (id && pn.get(id)) || "Product",
       delivery: (d) => (d.location_id && ln.get(d.location_id)) || d.one_off_name || "Delivery",
       driver: (id) => (id && dn.get(id)) || "Driver",
+      signature: (id) => (id ? saved[id] ?? null : null),
     },
     carrier: { name: p?.legal_name || companyName, address: p?.address ?? null, phone: p?.phone ?? null, email: p?.email ?? null, dot: p?.dot_number ?? null, mc: p?.mc_number ?? null },
     packetRecipients: p?.packet_recipients ?? [],

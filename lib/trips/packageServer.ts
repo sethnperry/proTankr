@@ -4,6 +4,8 @@
 // screens use) and everything captured while the trip was open. Uses the service client, so callers check who
 // may see the trip first. Fails soft per piece: a missing photo never blocks the package.
 
+import { driversNeedingSignature, withSignatures } from "./ptdSignatures.ts";
+import { savedSignatures } from "./signaturesServer.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { buildPtd } from "./ptd.ts";
@@ -63,12 +65,15 @@ export async function loadPtdBundle(admin: SupabaseClient, tripId: string): Prom
   const ln = new Map(locs.map((l) => [l.location_id, locationTitle(l)]));
   const rl = new Map(reasons.map((r) => [r.reason_id, r.label]));
 
-  const ptd = buildPtd({ trip, orders, pickups, deliveries, compLoads, tanks, events }, {
+  const ptd0 = buildPtd({ trip, orders, pickups, deliveries, compLoads, tanks, events }, {
     product: (id) => (id && pn.get(id)) || "Product",
     delivery: (d) => (d.location_id && ln.get(d.location_id)) || d.one_off_name || "Delivery",
     driver: (id) => (id && dn.get(id)) || "Driver",
     delayReason: (id) => (id ? rl.get(id) ?? null : null),
   });
+  // Drawn signatures kept on the trip; an older trip borrows each signer's current saved one.
+  const need = driversNeedingSignature(ptd0);
+  const ptd = need.length ? withSignatures(ptd0, await savedSignatures(admin, need)) : ptd0;
   const deliveryPlaces: PtdBundle["deliveryPlaces"] = {};
   for (const d of deliveries) {
     const l = d.location_id ? locs.find((x) => x.location_id === d.location_id) : null;

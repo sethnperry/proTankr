@@ -95,21 +95,16 @@ function Item({ label, value }: { label: string; value: React.ReactNode }) {
 const box: React.CSSProperties = { border: line, padding: 8, marginBottom: 8, breakInside: "avoid" };
 const sigLabel: React.CSSProperties = { fontSize: 9, color: faint, textTransform: "uppercase", marginTop: 6 };
 
-export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSignature, print = false }: {
+export function PtdDocument({ ptd, truckName, trailerName, print = false }: {
   ptd: Ptd;
   truckName: string | null;
   trailerName: string | null;
-  viewerId: string | null;
-  viewerSignature: string | null;
   /** The paper version: a fixed US Letter layout with tables, whatever the phone's width. */
   print?: boolean;
 }) {
-  // Signatures are private per driver (RLS); only the viewer's own drawing can
-  // be shown. Anyone else's acceptance prints as an electronic signature line.
-  const sig = (driverId: string | null) =>
-    driverId && driverId === viewerId && viewerSignature
-      ? <div style={{ width: 150, maxWidth: "100%", color: ink }}><SignatureView path={viewerSignature} height={36} /></div>
-      : null;
+  // A drawn signature, if there is one for this line (kept on the trip, or the driver's saved one).
+  const sig = (path: string | null | undefined) =>
+    path ? <div style={{ width: 150, maxWidth: "100%", color: ink }}><SignatureView path={path} height={36} /></div> : null;
 
   const truckText = ptd.truckChanges.length
     ? [ptd.truckChanges[0].fromName, ...ptd.truckChanges.map((c, i) => (i === ptd.truckChanges.length - 1 ? (truckName ?? c.toName) : c.toName))].map((n) => n ?? "?").join(" → ")
@@ -133,7 +128,7 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
         <div style={sigLabel}>Loading driver</div>
         {(loadersFor(d).length ? loadersFor(d) : [null]).map((loader, i) => (
           <div key={i}>
-            <div style={{ minHeight: 38 }}>{sig(loader?.driverId ?? null)}</div>
+            <div style={{ minHeight: 38 }}>{sig(loader?.signature)}</div>
             <div style={{ borderTop: line, fontWeight: 700 }}>{loader?.name ?? ""}</div>
             {loader && <div style={{ fontSize: 9, color: faint }}>Signed electronically</div>}
           </div>
@@ -146,7 +141,7 @@ export function PtdDocument({ ptd, truckName, trailerName, viewerId, viewerSigna
       </div>
       <div>
         <div style={sigLabel}>Delivering driver</div>
-        <div style={{ minHeight: 38 }}>{d ? sig(d.driverId) : null}</div>
+        <div style={{ minHeight: 38 }}>{d ? sig(d.driverSignature) : null}</div>
         <div style={{ borderTop: line, fontWeight: 700 }}>{d?.driver ?? ""}</div>
         {d?.driverSignedAt && <div style={{ fontSize: 9, color: faint }}>Signed electronically</div>}
       </div>

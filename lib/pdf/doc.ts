@@ -42,6 +42,11 @@ export class PdfDoc {
   }
   rule(th = 0.7, color = LINE) { this.page.drawLine({ start: { x: M, y: this.y }, end: { x: W - M, y: this.y }, thickness: th, color }); }
   gap(n: number) { this.y -= n; }
+  /** A drawn signature (SVG path from the signature pad, 300x100) with its top-left at (x, topY). */
+  sig(path: string, x: number, topY: number, w = 130) {
+    const k = w / 300;
+    try { this.page.drawSvgPath(path, { x, y: topY, scale: k, borderColor: INK, borderWidth: 1.2 }); } catch { /* a bad path just leaves the line blank */ }
+  }
   title(t: string, right?: string) {
     this.text(t.toUpperCase(), M, 17, this.bold);
     if (right) this.text(right, W - M, 10, this.reg, MUTE, true);

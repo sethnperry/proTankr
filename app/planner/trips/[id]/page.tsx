@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase/client";
 import { useCalculatorShell } from "../../CalculatorShellContext";
 import { useTripStore } from "@/lib/trips/useTripStore";
 import { useDriverSignature, useTripSettings } from "@/lib/trips/useTripData";
+import { driversNeedingSignature, withSignatures } from "@/lib/trips/ptdSignatures";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
 import { locationTitle } from "@/lib/trips/deliveryLocations";
 import { buildPtd } from "@/lib/trips/ptd";
@@ -262,6 +263,25 @@ export default function TripPtdPage() {
     });
   }, [data, products, locNames, names, reasons, shiftEvents, fuelStops, runningDelay, nowTick]);
 
+  // Drawn signatures: kept on the trip when signed. A trip signed before that borrows each driver's current saved one.
+  const [savedSigs, setSavedSigs] = useState<Record<string, string>>({});
+  const needSigs = ptd ? driversNeedingSignature(ptd).join(",") : "";
+  useEffect(() => {
+    if (!needSigs || !tripId) return;
+    let off = false;
+    void (async () => {
+      try {
+        const token = (await supabase.auth.getSession()).data.session?.access_token;
+        if (!token) return;
+        const r = await fetch("/api/trips/signatures", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ tripId }) });
+        const j = await r.json().catch(() => ({}));
+        if (!off && r.ok && j.signatures) setSavedSigs(j.signatures);
+      } catch { /* the lines print as signed electronically, as before */ }
+    })();
+    return () => { off = true; };
+  }, [needSigs, tripId]);
+  const ptdSigned = useMemo(() => (ptd ? withSignatures(ptd, { ...(userId && signature.svg ? { [userId]: signature.svg } : {}), ...savedSigs }) : null), [ptd, savedSigs, userId, signature.svg]);
+
   // The admin layer: empty segments and their billable flags (company admins only; never printed).
   const segments = useMemo(() => (data && isAdmin ? tripSegments(data.trip, data.pickups, data.deliveries, (d) => ({ name: (d.location_id && locNames[d.location_id]) || d.one_off_name || "Delivery", city: (d.location_id && locPlaces[d.location_id]?.city) || null, state: (d.location_id && locPlaces[d.location_id]?.state) || null })) : []), [data, isAdmin, locNames, locPlaces]);
   useEffect(() => {
@@ -315,11 +335,11 @@ export default function TripPtdPage() {
         <>
           {data && <PlannedVsActualCard diffs={plannedVsActual(data.pickups, data.compLoads, (id) => (id ? (products.find((x) => x.product_id === id)?.display_name || products.find((x) => x.product_id === id)?.product_name || "Product") : "Product") as string)} />}
           <div style={{ overflowX: "auto" }}>
-            <PtdDocument ptd={ptd} truckName={equip.truck} trailerName={equip.trailer} viewerId={userId} viewerSignature={signature.svg} />
+            <PtdDocument ptd={ptdSigned ?? ptd} truckName={equip.truck} trailerName={equip.trailer} />
           </div>
           {isAdmin && <DeadheadLayer segments={segments} flags={flags} onSet={(k, b) => void setFlag(k, b)} busyKey={flagBusy} />}
           <PrintPortal>
-            <PtdDocument print ptd={ptd} truckName={equip.truck} trailerName={equip.trailer} viewerId={userId} viewerSignature={signature.svg} />
+            <PtdDocument print ptd={ptdSigned ?? ptd} truckName={equip.truck} trailerName={equip.trailer} />
           </PrintPortal>
         </>
       )}

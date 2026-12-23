@@ -72,10 +72,23 @@ export function drawPtd(d: PdfDoc, ptd: Ptd, o: { truckName?: string | null; tra
       del.issues.length ? `Issues: ${del.issues.join(", ")}` : null,
     ].filter(Boolean) as string[];
     for (const n of notes) d.para(n, 9);
-    d.kv("Signed:", `${del.driver ?? "-"}${del.driverSignedAt ? ` electronically ${when(del.driverSignedAt, tz)}` : " (not signed)"}${del.consigneeName ? `. Consignee: ${del.consigneeName}${del.consigneeSignature ? " (signature on file)" : ""}` : ""}`);
+    d.kv("Signed:", `${del.driver ?? "-"}${del.driverSignedAt ? ` electronically ${when(del.driverSignedAt, tz)}` : " (not signed)"}${del.consigneeName ? `. Consignee: ${del.consigneeName}${del.consigneeSignature ? " (signature below)" : ""}` : ""}`);
+    if (del.driverSignature || del.consigneeSignature) {
+      d.need(58);
+      const top = d.y - 4;
+      if (del.driverSignature) { d.sig(del.driverSignature, M, top, 120); }
+      if (del.consigneeSignature) { d.sig(del.consigneeSignature, M + 200, top, 120); }
+      d.gap(40); d.text("Delivering driver", M, 7.5, d.reg, MUTE); d.text("Consignee", M + 200, 7.5, d.reg, MUTE); d.gap(4);
+    }
   }
 
-  if (ptd.loadingSigs.length) { d.heading("Loading drivers"); for (const s of ptd.loadingSigs) d.para(`${s.name}  signed electronically ${when(s.at, tz)}`); }
+  if (ptd.loadingSigs.length) {
+    d.heading("Loading drivers");
+    for (const s of ptd.loadingSigs) {
+      d.para(`${s.name}  signed electronically ${when(s.at, tz)}`);
+      if (s.signature) { d.need(46); d.sig(s.signature, M, d.y - 2, 120); d.gap(40); }
+    }
+  }
   if (ptd.drivers.length > 1) { d.heading("Drivers"); for (const x of ptd.drivers) d.para(`${x.name}: ${when(x.startedAt, tz)} to ${x.endedAt ? when(x.endedAt, tz) : "now"}${x.miles != null ? `, ${x.miles.toLocaleString("en-US")} mi` : ""}`); }
   if (ptd.parks.length) { d.heading("Parked loads"); for (const p of ptd.parks) d.para(`Parked ${when(p.parkedAt, tz)}${p.where ? ` at ${p.where}` : ""}${p.resumedAt ? `, resumed ${when(p.resumedAt, tz)}` : ""}${p.note ? `. ${p.note}` : ""}`); }
 

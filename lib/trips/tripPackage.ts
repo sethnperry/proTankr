@@ -86,6 +86,13 @@ export async function renderTripPackage(inp: PackageInput): Promise<Uint8Array> 
     if (dr.unaccountedMin) d.para(`Unaccounted time: ${dr.unaccountedMin} min`, 9, d.reg, AMBER);
     d.para("Gallons are gross gallons (meter), not temperature corrected.", 8.5, d.ital, MUTE);
     if (dr.consigneeName) d.kv("Received by:", `${dr.consigneeName}${dr.consigneeSigned ? " (signed)" : ""}`);
+    if (dr.consigneeSignature || dr.driverSignature) {
+      d.need(66);
+      const top = d.y - 6;
+      if (dr.consigneeSignature) d.sig(dr.consigneeSignature, M, top, 130);
+      if (dr.driverSignature) d.sig(dr.driverSignature, M + 220, top, 130);
+      d.gap(46); d.text("Consignee", M, 7.5, d.reg, MUTE); d.text(`Driver${dr.driver ? `: ${dr.driver}` : ""}`, M + 220, 7.5, d.reg, MUTE); d.gap(4);
+    }
   }
   };
   drawDrs(inp.drs ?? []);

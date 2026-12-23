@@ -325,6 +325,8 @@ export function confirmLoaded(
     odometer: number | null;
     compartments: LoadedCompartmentEdit[];
     signed: boolean;
+    /** The driver's saved signature (path) as it was when they signed, kept on the event so the PTD can draw it. */
+    signatureSvg?: string | null;
   } & Clock,
 ) {
   const p = args.pickup;
@@ -376,7 +378,7 @@ export function confirmLoaded(
   if (args.signed) {
     logEvent(store, args.newId, {
       trip_id: p.trip_id, event_type: "signature_accepted", occurred_at: at, actor_id: args.userId,
-      pickup_id: p.pickup_id, payload: { role: "loading_driver" },
+      pickup_id: p.pickup_id, payload: { role: "loading_driver", ...(args.signatureSvg ? { signature: args.signatureSvg } : {}) },
     });
   }
 }
@@ -624,6 +626,7 @@ export function finishDelivery(
     consigneeName: string | null;
     consigneeSignature: string | null;
     signed: boolean;
+    signatureSvg?: string | null;
     endMiles: number | null;
     // Kept aboard for the next leg of this same trip (Retain on the delivery
     // screen). They come off this delivery and the trip stays open.
@@ -776,7 +779,7 @@ export function finishDelivery(
   if (args.signed) {
     logEvent(store, args.newId, {
       trip_id: d.trip_id, event_type: "signature_accepted", occurred_at: at, actor_id: args.userId,
-      delivery_id: d.delivery_id, payload: { role: "delivering_driver" },
+      delivery_id: d.delivery_id, payload: { role: "delivering_driver", ...(args.signatureSvg ? { signature: args.signatureSvg } : {}) },
     });
   }
   return { tripComplete, leftAboard: leftAboard.map((c) => c.comp_number) };

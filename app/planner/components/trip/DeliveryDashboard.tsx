@@ -113,6 +113,8 @@ export type FinishDeliverySubmit = {
   consigneeName: string | null;
   consigneeSignature: string | null;
   signed: boolean;
+  /** The driver's saved signature as signed, kept on the trip so the PTD can draw it. */
+  signatureSvg?: string | null;
   endMiles: number | null;
   /** Optional copy of the Delivery Receipt to the customer. Off unless the driver turns it on. */
   drCopy?: { on: boolean; to: string };
@@ -1020,6 +1022,7 @@ export function DeliveryDashboard({
       consigneeName: consigneeName.trim() || null,
       consigneeSignature: consigneeSig,
       signed: !!signature || signedMine,
+      signatureSvg: signature,
       endMiles: miles,
       units: { kinds: unitKinds, skipped: unitRows.filter((u) => unitSkips[u.tank]).map((u) => ({ tank_number: u.tank, kind: u.kind, label: u.label, clear: !!unitSkips[u.tank]?.clear && !u.added })), fueled: unitRows.filter((u) => unitGallons(u.tank) > 0 && !u.added).map((u) => u.tank) },
       drCopy: { on: drOn && /^\S+@\S+\.\S+$/.test(drTo.trim()), to: drTo.trim() },

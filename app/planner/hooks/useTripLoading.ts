@@ -205,6 +205,7 @@ export function useTripLoading(a: Args) {
         odometer: extras.odometer ?? null,
         compartments: edits,
         signed: !!extras.signed,
+        signatureSvg: extras.signed ? tripSignature.svg : null,
         now: new Date(),
         newId: newTripId,
       });

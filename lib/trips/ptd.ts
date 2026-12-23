@@ -242,6 +242,9 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
       loadingPickupIds: [...new Set(input.compLoads.filter((l) => l.delivery_id === d.delivery_id && l.pickup_id).map((l) => String(l.pickup_id)))],
       driver: d.delivering_driver_id ? names.driver(d.delivering_driver_id) : null,
       driverSignedAt: d.driver_signed_at,
+      // The delivering driver's drawn signature as it was when they signed (newest signature_accepted for this stop).
+      driverSignature: (input.events.filter((e) => e.event_type === "signature_accepted" && e.delivery_id === d.delivery_id && (e.payload as any)?.role === "delivering_driver" && (e.payload as any)?.signature)
+        .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0]?.payload as any)?.signature as string | undefined ?? null,
       consigneeName: d.consignee_name,
       consigneeSignature: d.consignee_signature,
       ...deliveryDrops(d),
@@ -251,7 +254,7 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
   // Loading drivers, with when they accepted (signature_accepted events).
   const loadingSigs = input.events
     .filter((e) => e.event_type === "signature_accepted" && (e.payload as any)?.role === "loading_driver")
-    .map((e) => ({ driverId: e.actor_id, name: names.driver(e.actor_id), at: e.occurred_at, pickupId: e.pickup_id ?? null }));
+    .map((e) => ({ driverId: e.actor_id, name: names.driver(e.actor_id), at: e.occurred_at, pickupId: e.pickup_id ?? null, signature: ((e.payload as any)?.signature as string | undefined) ?? null }));
 
   const time = billingTime(
     trip.started_at,

@@ -57,3 +57,14 @@ test("a blend of two loads is labelled as an estimate", () => {
   assert.equal(a.products[0].apiNote, "blended estimate");
   assert.equal(a.products[0].api, 35);
 });
+
+test("a receipt shows the consignee's and the driver's drawn signatures", async () => {
+  const { drHtml } = await import("./dr.ts");
+  const dr: any = { audience: "customer", carrier: {}, customer: null, site: "S", address: null, orderNumber: null, driver: "Ben", delaysEnRoute: [], delaysAtSite: [], products: [], bio: [], additives: [], issues: [], consigneeName: "Sam", consigneeSigned: true, consigneeSignature: "M 1 1 L 5 5", driverSignature: "M 2 2 L 9 9", unaccountedMin: null };
+  const html = drHtml(dr);
+  assert.equal((html.match(/<img /g) ?? []).length, 2);
+  assert.match(html, /Consignee signature/);
+  assert.match(html, /Driver signature: Ben/);
+  assert.equal((drHtml({ ...dr, consigneeSignature: null, driverSignature: null }).match(/<img /g) ?? []).length, 0);
+  assert.match(drHtml(dr, undefined, { consignee: "cid:sig-consignee" }), /src="cid:sig-consignee"/);
+});
