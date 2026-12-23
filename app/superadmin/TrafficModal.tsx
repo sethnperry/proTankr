@@ -9,13 +9,16 @@ import React, { useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { useDashLook } from "@/app/planner/home/dashLook";
 import { funnelRows, trafficSummary } from "@/lib/platform/crm";
-import { useFunnel, useTraffic } from "@/lib/platform/usePlatform";
+import { accountState } from "@/lib/accounts/newAccounts";
+import { useFunnel, useNewAccounts, useTraffic } from "@/lib/platform/usePlatform";
 
 export function TrafficModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const L = useDashLook();
   const [days, setDays] = useState(30);
   const t = trafficSummary(useTraffic(days, open));
   const f = funnelRows(useFunnel(days, open));
+  const [showAccounts, setShowAccounts] = useState(false);
+  const accounts = useNewAccounts(days, open && showAccounts).data ?? [];
   const have = new Map(t.days.map((d) => [d.day, d.visitors] as [string, number]));
   const series = Array.from({ length: days }, (_, i) => { const day = new Date(Date.now() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10); return { day, visitors: have.get(day) ?? 0 }; });
   const max = Math.max(1, ...series.map((d) => d.visitors)), top = Math.max(1, f[0]?.n ?? 1, ...f.map((x) => x.n));
@@ -37,12 +40,32 @@ export function TrafficModal({ open, onClose }: { open: boolean; onClose: () => 
         </>
       )}
       <div style={label}>Funnel</div>
-      {f.map((r) => (
+      {f.map((r) => {
+        const tappable = r.step === "accounts" && r.n > 0;
+        return (
         <div key={r.step} style={{ marginBottom: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{r.label}</span><span><b>{r.n}</b>{r.pct != null && <span style={{ color: L.muted }}> · {r.pct}%</span>}</span></div>
+          <div role={tappable ? "button" : undefined} onClick={tappable ? () => setShowAccounts((v) => !v) : undefined} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, cursor: tappable ? "pointer" : "default" }}>
+            <span>{r.label}{tappable && <span style={{ color: L.muted }}> {showAccounts ? "▾" : "›"} who</span>}</span>
+            <span><b>{r.n}</b>{r.pct != null && <span style={{ color: L.muted }}> · {r.pct}%</span>}</span>
+          </div>
           <div style={{ height: 6, background: "rgba(255,255,255,0.08)", marginTop: 3 }}><div style={{ height: "100%", width: `${Math.max(2, (r.n / top) * 100)}%`, background: r.n ? "#60a5fa" : "transparent" }} /></div>
+          {tappable && showAccounts && (
+            <div style={{ marginTop: 6, border: `1px solid ${L.hairline}` }}>
+              {accounts.length === 0 ? <div style={{ padding: 10, fontSize: 13, color: L.muted }}>Loading…</div> : accounts.map((a) => (
+                <div key={a.user_id} style={{ padding: "9px 10px", borderTop: `1px solid ${L.hairline}`, fontSize: 13 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <b style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name || a.email || "Unknown"}</b>
+                    <span style={{ color: L.muted, flexShrink: 0 }}>{a.created_at.slice(5, 10)} · {a.kind}</span>
+                  </div>
+                  {a.name && a.email && <div style={{ color: L.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.email}</div>}
+                  <div style={{ color: a.last_sign_in_at ? "#fff" : "#fbbf24" }}>{accountState(a)}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      ))}
+        );
+      })}
       <div style={{ fontSize: 12, color: L.muted }}>Visits to the request form come from page views; accounts, first open, first load and subscribed come from the app itself.</div>
       <div style={label}>Top pages</div>{list(t.pages)}
       <div style={label}>Where visitors came from</div>{list(t.sources)}

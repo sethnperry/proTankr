@@ -44,6 +44,8 @@ export default function LoginPage() {
 
   const [sendingLink, setSendingLink] = useState(false);
   const [linkSent, setLinkSent] = useState(false);
+  // The magic link creates an account for whatever address is typed, so it asks once to check the spelling first.
+  const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const [sendingCode, setSendingCode] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -71,6 +73,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null); setNotice(null); setLinkSent(false);
     const trimmed = validEmail(); if (!trimmed) return;
+    if (confirmFor !== trimmed.toLowerCase()) { setConfirmFor(trimmed.toLowerCase()); return; }
     setSendingLink(true);
     try {
       const siteUrl =
@@ -192,12 +195,18 @@ export default function LoginPage() {
 
       {linkSent ? (
         <div style={banner("rgba(60,200,120,0.10)", "#7ee2a8")}>
-          Magic link sent. Open it on this device to finish signing in.
+          Magic link sent to {email.trim()}. Open it on this device to finish signing in.
+          <button type="button" onClick={() => { setLinkSent(false); setConfirmFor(null); }} style={{ display: "block", marginTop: 8, background: "none", border: "none", padding: 0, color: "#7ee2a8", textDecoration: "underline", cursor: "pointer", fontSize: 14 }}>Wrong address? Start over</button>
         </div>
       ) : (
         <form onSubmit={sendMagicLink}>
+          {confirmFor === email.trim().toLowerCase() && (
+            <div style={{ marginBottom: 10, fontSize: 14, color: "rgba(255,255,255,0.8)", lineHeight: 1.4 }}>
+              This creates a new account for <b style={{ color: "#fff" }}>{email.trim()}</b>. Check the spelling.
+            </div>
+          )}
           <button aria-busy={!!(sendingLink)} type="submit" disabled={sendingLink} style={secondaryBtn(sendingLink)}>
-            {sendingLink ? "Sending…" : "New here? Email me a magic link"}
+            {sendingLink ? "Sending…" : confirmFor === email.trim().toLowerCase() ? "Yes, email the link" : "New here? Email me a magic link"}
           </button>
         </form>
       )}

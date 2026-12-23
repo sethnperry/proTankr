@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendPush, type StoredSub } from "@/lib/push/send";
 import { petitionPushText, pilotPendingPushText } from "./pushText";
 
-async function ownerSubs(admin: SupabaseClient): Promise<StoredSub[]> {
+export async function ownerSubs(admin: SupabaseClient): Promise<StoredSub[]> {
   const { data: owners } = await admin.from("super_admins").select("user_id");
   const ids = ((owners ?? []) as { user_id: string }[]).map((o) => o.user_id);
   if (!ids.length) return [];

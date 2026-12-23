@@ -22,6 +22,7 @@ import { runWeeklyRecaps } from "@/lib/recap/recapServer";
 import { runAutoEndShifts } from "@/lib/shifts/autoEndServer";
 import { runSquawkCleanup } from "@/lib/squawk/cleanupServer";
 import { runAbandonedTrips } from "@/lib/trips/abandonedServer";
+import { runNewAccountAlerts } from "@/lib/accounts/newAccountAlerts";
 import { runAccountRules } from "@/lib/accounts/server";
 import type { Level } from "@/lib/telematics/hosTripNotify";
 
@@ -191,6 +192,7 @@ async function handle(req: NextRequest) {
   try { worklogs = await runWorklogs(); } catch (e) { console.warn("[cron] worklogs failed:", (e as Error).message); }
   // Scheduled reminders and recaps (notification_schedules) ride the same five-minute tick.
   let notifications: unknown = null;
+  try { await runNewAccountAlerts(); } catch (e) { console.warn("[cron] new account alerts failed:", (e as Error).message); }
   try { await runAccountRules(); } catch (e) { console.warn("[cron] account rules failed:", (e as Error).message); }
   try { notifications = await runNotifications(); } catch (e) { console.warn("[cron] notifications failed:", (e as Error).message); }
   try { await runSquawkCleanup(); } catch (e) { console.warn("[cron] squawk cleanup failed:", (e as Error).message); }

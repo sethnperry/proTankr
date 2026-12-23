@@ -5,6 +5,7 @@
 // fails open to an empty list so one broken source never blanks the dashboard. Writes go straight to the tables (only
 // ProTankr admins pass row-level security) and leave a line in the audit log.
 
+import type { NewAccount } from "@/lib/accounts/newAccounts";
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
@@ -71,6 +72,9 @@ export function useAccountDetail(accountId: string | null) {
 
 export function useFunnel(days: number, enabled: boolean) {
   return q<{ step: string; n: number }[]>(["funnel", days], enabled, async () => ((await supabase.rpc("platform_funnel", { p_days: days })).data ?? []) as { step: string; n: number }[], 5 * 60_000).data ?? [];
+}
+export function useNewAccounts(days: number, enabled: boolean) {
+  return q<NewAccount[]>(["newAccounts", days], enabled, async () => ((await supabase.rpc("platform_new_accounts", { p_days: days })).data ?? []) as NewAccount[], 60_000);
 }
 export function useTraffic(days: number, enabled: boolean) {
   return q<SiteEvent[]>(["traffic", days], enabled, async () => ((await supabase.from("site_events").select("at, session_id, event, path, referrer, utm").gte("at", new Date(Date.now() - days * 86_400_000).toISOString()).order("at", { ascending: false }).limit(5000)).data ?? []) as SiteEvent[], 5 * 60_000).data ?? [];
