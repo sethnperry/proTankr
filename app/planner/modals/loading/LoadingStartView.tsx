@@ -11,7 +11,7 @@ import type { LoadingModel } from "./useLoadingModel";
 const MUTED = "rgba(255,255,255,0.5)";
 
 export function LoadingStartView({ m }: { m: LoadingModel }) {
-  const { plannedLines, totalPlannedGallons, productHexCodeById, productNameById, sourcingButton, busy, loadedDisabled, loadedLabel, startLogSequence, logLoadButtonRef, styles } = m;
+  const { plannedLines, totalPlannedGallons, productHexCodeById, sourcingButton, busy, loadedDisabled, loadedLabel, startLogSequence, logLoadButtonRef, styles } = m;
   const lines = [...plannedLines].sort((a, b) => a.comp - b.comp);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -28,9 +28,6 @@ export function LoadingStartView({ m }: { m: LoadingModel }) {
                 <span style={{ fontSize: 18, fontWeight: 800, color: MUTED }}>C{x.comp}</span>
                 <span style={{ fontSize: 18, color: MUTED }}>-</span>
                 <span className="dash-num" style={{ fontSize: 56, fontWeight: 800, lineHeight: 1.05, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{Math.round(x.gallons)}</span>
-                <span style={{ fontSize: 12, color: MUTED, minWidth: 0, maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {productNameById.get(x.productId) ?? ""}
-                </span>
               </div>
             );
           })}
