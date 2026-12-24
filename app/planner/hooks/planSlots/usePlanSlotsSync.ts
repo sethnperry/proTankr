@@ -48,10 +48,16 @@ export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlots
         presetsReadyForComboRef.current = planScopeId;
         setPresetsReady(true);
       }
+      // A pull that has not come back by now may never (a request the phone dropped): let go of it and ask once more,
+      // so cross-device plans still arrive without a reload.
+      if (serverLastPulledScopeRef.current !== planScopeKey) {
+        serverSyncInFlightRef.current = false;
+        setSlotBump((v) => v + 1);
+      }
     }, PRESETS_READY_AFTER_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedComboId, selectedTerminalId, planScopeId]);
+  }, [selectedComboId, selectedTerminalId, planScopeId, planScopeKey]);
 
   // ── Server pull (once per scope) ──────────────────────────────────────────
 
