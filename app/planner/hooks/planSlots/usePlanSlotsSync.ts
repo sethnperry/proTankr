@@ -12,6 +12,9 @@ import { MAX_PLAN_SLOTS, PLAN_SLOT_NUMBERS } from "@/lib/planSlotLimit";
 
 import type { usePlanSlotsCore } from "./usePlanSlotsCore";
 
+/** How long the server pull gets before the plans on the phone are treated as ready. */
+const PRESETS_READY_AFTER_MS = 3500;
+
 export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlotsCore>) {
   const {
     selectedComboId,
@@ -34,6 +37,22 @@ export function usePlanSlotsSync(props: Props, k: ReturnType<typeof usePlanSlots
     serverFetchSlots,
     applySnapshot,
   } = k;
+  // ── Ready without the server ──────────────────────────────────────────────
+  // The plans on this phone are usable the moment they are read. "Ready" used to wait for the server pull, so a phone on bad
+  // signal (a rack's wifi with no internet, say) sat on "Plans still loading" forever, because the pull never answered.
+  // After a few seconds it is ready on what the phone has; if the pull lands later it applies as usual.
+  useEffect(() => {
+    if (!selectedComboId || !selectedTerminalId || !planScopeId) return;
+    const t = window.setTimeout(() => {
+      if (presetsReadyForComboRef.current !== planScopeId) {
+        presetsReadyForComboRef.current = planScopeId;
+        setPresetsReady(true);
+      }
+    }, PRESETS_READY_AFTER_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedComboId, selectedTerminalId, planScopeId]);
+
   // ── Server pull (once per scope) ──────────────────────────────────────────
 
   useEffect(() => {
