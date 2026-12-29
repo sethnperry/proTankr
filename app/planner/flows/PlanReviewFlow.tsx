@@ -21,6 +21,7 @@ import LoadingModal from "../modals/LoadingModal";
 import { styles } from "../ui/styles";
 import { usePlanner } from "../PlannerContext";
 import { useTripSettings } from "@/lib/trips/useTripData";
+import { useDefEntryMode } from "../hooks/useDefEntryMode";
 import { DEFAULT_SOP_TERMINAL } from "@/lib/sites/siteStats";
 
 export default function PlanReviewFlow() {
@@ -63,6 +64,7 @@ export default function PlanReviewFlow() {
     tripStoreHook,
   } = usePlanner();
   const sopSettings = useTripSettings(shell.companyId ?? null);
+  const defEntry = useDefEntryMode(shell.location.selectedTerminalId ? String(shell.location.selectedTerminalId) : null, effectiveUserId || null);
   const router = useRouter();
 
   // ── Rack Delay: a reason starts the running delay (same one the dashboard's Delay button shows) and warns
@@ -204,6 +206,7 @@ export default function PlanReviewFlow() {
       errorMessage={loadWorkflow.completeError}
       allPlannedUnavailable={unavailableComps.length > 0}
       tuneRows={tuneRows}
+      defEntry={defEntry}
       onTuneProduct={onTuneProduct}
       tuneTempColor={tuneTempColor}
       ambientTempF={fuelTempAmbientF}

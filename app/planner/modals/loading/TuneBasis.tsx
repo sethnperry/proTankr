@@ -10,6 +10,7 @@ import type { LoadingModel } from "./useLoadingModel";
 export function TuneBasis({ m }: { m: LoadingModel }) {
   const {
     ambientTempF,
+    defEntry,
     locationLabel,
     onTuneProduct,
     productHexCodeById,
@@ -34,6 +35,7 @@ export function TuneBasis({ m }: { m: LoadingModel }) {
             tempColor={tuneTempColor || "#ffffff"}
             onTune={onTuneProduct}
             ambientTempF={ambientTempF}
+            defEntry={defEntry}
             cityLabel={locationLabel ? locationLabel.split(",")[0] : null}
           />
         )

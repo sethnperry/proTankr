@@ -4,6 +4,9 @@
 // The per-product Finish Loading / Edit Load window (BOL, supplier, API, temp, gross, net).
 
 import ValueEntryOverlay from "../../components/ValueEntryOverlay";
+import { isDefName } from "@/lib/def/gravity";
+import { DefModeNote } from "./DefModeNote";
+import { useGravityField } from "./useGravityField";
 import type { LoadingModel } from "./useLoadingModel";
 
 export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
@@ -42,7 +45,13 @@ export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
     setSeqTemp,
     splitProductId,
     trip,
+    defEntry,
+    productNameById,
   } = m;
+  // DEF: the BOL prints specific gravity, so the API box takes that (the terminal's last choice) and converts.
+  const isDef = !!defEntry && !!seqGroup && isDefName(productNameById.get(seqGroup.productId));
+  const sgMode = isDef && defEntry!.mode === "sg";
+  const apiField = useGravityField(seqApi, setSeqApi, `${seqGroup?.productId ?? ""}|${compSeqIndex ?? ""}`, sgMode);
   return (
     <>
       {/* Finish Loading / Edit Load: one window per product (per BOL after
@@ -141,14 +150,15 @@ export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
             : []),
           {
             key: "api",
-            label: "API",
-            value: seqApi,
+            label: apiField.label,
+            value: apiField.value,
             onChange: (v: string) => {
-              setSeqApi(v);
+              apiField.onChange(v);
               setSeqError(null);
             },
             decimal: true,
-            signed: true,
+            signed: apiField.signed,
+            suffix: apiField.suffix,
           },
           {
             key: "temp",
@@ -189,8 +199,9 @@ export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
             : []),
         ]}
         footer={
-          seqProductCompCount > 1 ? (
-            <button
+          seqProductCompCount > 1 || isDef ? (
+            <>
+            {seqProductCompCount > 1 && <button
               type="button"
               onClick={openSplit}
               style={{
@@ -206,7 +217,9 @@ export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
               }}
             >
               {seqGroup && seqGroup.bolCount > 1 ? "Change Split" : "Split Load"}
-            </button>
+            </button>}
+            {isDef && <DefModeNote mode={defEntry!.mode} onSet={defEntry!.setMode} />}
+            </>
           ) : undefined
         }
         hint={
@@ -238,7 +251,7 @@ export function ProductEntryOverlay({ m }: { m: LoadingModel }) {
                 Calculated net {seqCalc} · use it
               </button>
             )}
-            <span>If the BOL shows more than one, use the lowest API and the coldest temperature.</span>
+            <span>{sgMode ? "If the BOL shows more than one, use the highest gravity and the coldest temperature." : "If the BOL shows more than one, use the lowest API and the coldest temperature."}</span>
           </div>
         }
         onCancel={compSeqIndex != null && compSeqIndex > 0 ? goToPreviousCompStep : m.askLeaveFinish}

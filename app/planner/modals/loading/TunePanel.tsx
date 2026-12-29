@@ -10,6 +10,9 @@ import ValueEntryOverlay from "../../components/ValueEntryOverlay";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../../cards/cardTheme";
 
 import type { TuneRow } from "./types";
+import { isDefProduct } from "@/lib/def/gravity";
+import { DefModeNote } from "./DefModeNote";
+import { useGravityField } from "./useGravityField";
 
 // The Tune panel: shows the density basis (code · temp · API · lbs/gal · date)
 // per product and lets the driver correct it with a fresh gauge/BOL reading.
@@ -27,12 +30,14 @@ export function TunePanel({
   onTune,
   ambientTempF,
   cityLabel,
+  defEntry,
 }: {
   rows: TuneRow[];
   tempColor: string;
   onTune: (productId: string, api: number, tempF: number) => void;
   ambientTempF?: number | null;
   cityLabel?: string | null;
+  defEntry?: { mode: "sg" | "api"; setMode: (m: "sg" | "api") => void };
 }) {
   const [editing, setEditing] = useState<TuneRow | null>(null);
   const [apiStr, setApiStr] = useState("");
@@ -40,6 +45,9 @@ export function TunePanel({
   const [tuneErr, setTuneErr] = useState<string | null>(null);
   const warned = useRef<string | null>(null);
   const catalog = useProductsCatalog().data;
+  const isDef = !!defEntry && !!editing && isDefProduct(catalog.find((p) => p.product_id === editing.productId));
+  const sgMode = isDef && defEntry!.mode === "sg";
+  const apiField = useGravityField(apiStr, setApiStr, editing?.productId ?? "", sgMode);
 
   if (!rows || rows.length === 0) return null;
 
@@ -130,7 +138,7 @@ export function TunePanel({
         dotColor={editing?.dotColor}
         fields={[
           { key: "temp", label: "Temp °F", value: tempStr, onChange: setTempStr, decimal: true, suffix: "°F" },
-          { key: "api", label: "API", value: apiStr, onChange: setApiStr, decimal: true, signed: true, suffix: "API" },
+          { key: "api", label: apiField.label, value: apiField.value, onChange: apiField.onChange, decimal: true, signed: apiField.signed, suffix: apiField.suffix ?? "API" },
         ]}
         hint={
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, textAlign: "center" as const }}>
@@ -156,6 +164,7 @@ export function TunePanel({
             <span>Adjust basis for known product condition. Adjust with caution.</span>
           </div>
         }
+        footer={isDef ? <DefModeNote mode={defEntry!.mode} onSet={defEntry!.setMode} /> : undefined}
         onCancel={() => setEditing(null)}
         onSubmit={commit}
         submitLabel="Set"

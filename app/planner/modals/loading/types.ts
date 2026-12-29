@@ -240,6 +240,8 @@ export type LoadingModalProps = {
   allPlannedUnavailable?: boolean;
   // "Load basis" / Tune panel: the density basis (temp/API/lbs-gal/date) behind
   // the planned gallons, per product, editable to recompute gallons live.
+  // DEF only: this terminal's BOL shows specific gravity (the default) or API. One setting per terminal, shared by every driver.
+  defEntry?: { mode: "sg" | "api"; setMode: (m: "sg" | "api") => void };
   tuneRows?: TuneRow[];
   onTuneProduct?: (productId: string, api: number, tempF: number) => void;
   tuneTempColor?: string;
