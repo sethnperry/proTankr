@@ -7,7 +7,8 @@ import { TripsMenuSheet, type TripsMenuRow } from "../components/trip/TripsMenuS
 import { EditMoveSheet } from "../components/trip/EditMoveSheet";
 import { CancelDispatchedSheet } from "../components/trip/CancelDispatchedSheet";
 import { FixShiftSheet } from "../components/shift/FixShiftSheet";
-import { unendedShifts } from "@/lib/shifts/unended";
+import { mergeShiftEvents, unendedShifts } from "@/lib/shifts/unended";
+import { useShiftHistory } from "../hooks/useShiftHistory";
 import { RunTripSheet } from "../components/trip/RunTripSheet";
 import { SetBuilderSheet } from "../components/equipment/SetBuilderSheet";
 import { ReceiveTransferSheet } from "../components/trip/ReceiveTransferSheet";
@@ -617,6 +618,11 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       + emptyMoves.moves.filter((m) => m.driver_id === userId && done(m.ended_at)).length;
   })();
   const myShiftEvents = store && userId ? store.list("shift_events", (e) => e.user_id === userId) : [];
+  // Fix a shift reads the server's copy too: the phone alone misses ends recorded elsewhere.
+  const shiftHistory = useShiftHistory(userId);
+  const shiftFixEvents = React.useMemo(() => mergeShiftEvents(myShiftEvents, shiftHistory.data ?? []), [myShiftEvents, shiftHistory.data]);
+  const refetchShiftHistory = shiftHistory.refetch;
+  React.useEffect(() => { if (fixShiftOpen) void refetchShiftHistory(); }, [fixShiftOpen, refetchShiftHistory]);
   return (
     <DashLookProvider value={L}>
     <DashStyles />
@@ -826,7 +832,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         };
         const tankCheckItems = shell.isSolo === false ? [A.tankCheck] : [];
         const fleetWorkSub = openSafety ? "Sign in needed" : null;
-        const fixShiftCount = myShiftEvents.length ? unendedShifts(myShiftEvents).length : 0;
+        const fixShiftCount = shiftFixEvents.length ? unendedShifts(shiftFixEvents).length : 0;
         const tools: ToolItem[] = [
           { icon: "fuel", label: "Fuel", sub: fuel.active ? "In progress" : null, subColor: fuel.active ? "#fbbf24" : undefined, onClick: () => void tapFuel() },
           { icon: "plan", label: "Planner", sub: "Set up load plans", onClick: () => nav.go("plan", "/planner?plan=1"), busy: nav.is("plan") },
@@ -1549,7 +1555,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         coupledTrailer={equipment.currentTrailerId ? { id: equipment.currentTrailerId, name: equipment.currentTrailerName ?? "Trailer" } : null}
         liveOdometer={truckReading?.odometerMi ?? null} loads={freight.loads} stopsOf={freight.stopsOf}
         onBegin={freight.begin} onDeliver={freight.deliver} onEndEmpty={freight.endEmpty} onCancel={freight.cancel} />
-      <FixShiftSheet open={fixShiftOpen} onClose={() => setFixShiftOpen(false)} events={myShiftEvents}
+      <FixShiftSheet open={fixShiftOpen} onClose={() => setFixShiftOpen(false)} events={shiftFixEvents}
         onFix={(startIso, endIso) => { if (companyId && userId) { recordShiftEvent(getTripStore(userId), { companyId, userId, actorId: userId, type: "shift_end", at: endIso, payload: { corrected: true, corrects_start: startIso } }); void syncNow(); } }} />
       <TripsMenuSheet open={tripsMenuOpen} onClose={() => setTripsMenuOpen(false)} rows={tripsMenuRows} finishedToday={finishedToday} onSeeFinished={() => nav.go("trips", "/planner/trips")} onAddLoad={() => runTrip("add")} />
       <EditMoveSheet open={!!editMove} move={editMove} onClose={() => setEditMoveId(null)} companyId={companyId} userId={userId ?? ""}

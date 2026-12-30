@@ -19,7 +19,7 @@ export function FixShiftSheet({ open, onClose, events, onFix }: {
   const list = useMemo(() => unendedShifts(events), [events, open]);
   const [pick, setPick] = useState<string | null>(null);
   const [endMs, setEndMs] = useState<Record<string, number>>({});
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<{ key: string; msg: string } | null>(null); // the message belongs to one shift
   const cur = list.find((s) => s.startIso === pick) ?? null;
   return (
     <FullscreenModal open={open} title="Fix a shift" onClose={onClose} footer={null}>
@@ -31,16 +31,17 @@ export function FixShiftSheet({ open, onClose, events, onFix }: {
           return (
             <div key={s.startIso} style={{ border: `1px solid ${HAIR}`, background: "#121213", padding: 12, marginBottom: 8 }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>Started {formatDateTime(Date.parse(s.startIso))}</div>
-              <div style={{ fontSize: 13, color: MUTE, margin: "3px 0 8px" }}>Ended: {endMs[s.startIso] ? formatDateTime(ms) : "not set"}</div>
+              <div style={{ fontSize: 13, color: MUTE, margin: "3px 0 2px" }}>Ended: {endMs[s.startIso] ? formatDateTime(ms) : "not set"}</div>
+              <div style={{ fontSize: 12, color: MUTE, margin: "0 0 8px" }}>Latest it can end: {formatDateTime(Date.parse(s.limitIso))}</div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" onClick={() => { setErr(null); setPick(s.startIso); }} style={{ flex: 1, padding: "11px 0", background: "transparent", color: "#fff", border: `1px solid ${HAIR}`, fontWeight: 800, cursor: "pointer" }}>Set end time</button>
-                <button type="button" disabled={!endMs[s.startIso]} onClick={() => { const e = new Date(endMs[s.startIso]).toISOString(); const p = endProblem(s.startIso, s.limitIso, e); if (p) setErr(p); else { setErr(null); onFix(s.startIso, e); } }}
+                <button type="button" disabled={!endMs[s.startIso]} onClick={() => { const e = new Date(endMs[s.startIso]).toISOString(); const p = endProblem(s.startIso, s.limitIso, e, formatDateTime); if (p) setErr({ key: s.startIso, msg: p }); else { setErr(null); onFix(s.startIso, e); } }}
                   style={{ flex: 1, padding: "11px 0", background: "#fff", color: "#000", border: "none", fontWeight: 900, cursor: "pointer", opacity: endMs[s.startIso] ? 1 : 0.4 }}>Save</button>
               </div>
+              {err?.key === s.startIso && <div style={{ color: "#f87171", fontSize: 14, marginTop: 8 }}>{err.msg}</div>}
             </div>
           );
         })}
-        {err && <div style={{ color: "#f87171", fontSize: 14, marginTop: 6 }}>{err}</div>}
       </div>
       {cur && <DateTimePopout open title="When did the shift end?" valueMs={endMs[cur.startIso] ?? Date.parse(cur.limitIso)} onCancel={() => setPick(null)}
         onSet={(ms) => { setEndMs((m) => ({ ...m, [cur.startIso]: ms })); setPick(null); }} />}
