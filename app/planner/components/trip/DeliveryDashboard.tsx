@@ -389,6 +389,14 @@ export function DeliveryDashboard({
   // The BOL scan for this trip (scanned once in the close-out, or earlier from another stop).
   const [bolFor, setBolFor] = useState<string | null>(null); // the BOL number being scanned
   const [bolPages, setBolPages] = useState<Record<string, number>>({});
+  // The certificate of analysis for the trip (optional, one set of pages for the whole trip).
+  const [coaOpen, setCoaOpen] = useState(false);
+  const [coaCount, setCoaCount] = useState(0);
+  const loadCoaPages = React.useCallback(async () => {
+    const { data } = await supabase.from("form_captures").select("file_paths").eq("purpose", "coa").eq("ref_id", delivery.trip_id).eq("ref_type", "coa");
+    setCoaCount(((data ?? []) as { file_paths: string[] | null }[]).reduce((n, r) => n + (r.file_paths?.length ?? 0), 0));
+  }, [delivery.trip_id]);
+  useEffect(() => { if (open) void loadCoaPages(); }, [open, loadCoaPages]);
   const loadBolPages = React.useCallback(async () => {
     const { data } = await supabase.from("form_captures").select("ref_type, file_paths").eq("purpose", "bol").eq("ref_id", delivery.trip_id).like("ref_type", "bol:%");
     setBolPages(pagesByBol((data ?? []) as { ref_type: string | null; file_paths: string[] | null }[]));
@@ -1353,6 +1361,16 @@ export function DeliveryDashboard({
                 })}
               </Section>
             )}
+            {companyId && userId && isLast && (
+              <Section title="COA" summary={coaCount > 0 ? `${coaCount} page${coaCount === 1 ? "" : "s"} ✓` : "Optional"} summaryColor={coaCount > 0 ? "#4ade80" : undefined}
+                open={section === "coa"} onToggle={() => toggle("coa")}>
+                <div style={{ fontSize: 13, color: muted, marginBottom: 6 }}>Scan the certificate of analysis if the terminal gave you one. It goes in the trip package with the BOL.</div>
+                <button type="button" onClick={() => setCoaOpen(true)} style={{ ...rowBtn, padding: "11px 0", textAlign: "left" }}>
+                  <div style={{ minWidth: 0, flex: 1, fontWeight: 800 }}>Certificate of analysis</div>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: coaCount > 0 ? "#4ade80" : "#fbbf24", whiteSpace: "nowrap" }}>{coaCount > 0 ? "View ›" : "Scan ›"}</span>
+                </button>
+              </Section>
+            )}
             {delivery.location_id && (
               <Section title="Site notes" summary={siteNote.note?.note ? siteNote.note.note.split("\n")[0] : "None"}
                 open={section === "notes"} onToggle={() => toggle("notes")}>
@@ -1647,6 +1665,10 @@ export function DeliveryDashboard({
       {companyId && userId && (
         <BolPagesSheet open={!!bolFor} bol={bolFor} tripId={delivery.trip_id} companyId={companyId} userId={userId}
           onClose={() => setBolFor(null)} onChanged={() => void loadBolPages()} />
+      )}
+      {companyId && userId && (
+        <BolPagesSheet open={coaOpen} bol={null} purpose="coa" tripId={delivery.trip_id} companyId={companyId} userId={userId}
+          onClose={() => setCoaOpen(false)} onChanged={() => void loadCoaPages()} />
       )}
 
       {onTicketPhotos && (

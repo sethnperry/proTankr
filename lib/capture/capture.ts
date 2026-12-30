@@ -4,7 +4,7 @@
 // how a batch of photos moves from "taking" to "saved". Files live in the private form-captures bucket under
 // {company_id}/{user_id}/{capture_id}/, which is what the bucket's access rules read.
 
-export type CapturePurpose = "fuel_receipt" | "scale_ticket" | "tank_ticket" | "document" | "down_time" | "paper_log" | "inspection" | "manifest" | "bol";
+export type CapturePurpose = "fuel_receipt" | "scale_ticket" | "tank_ticket" | "document" | "down_time" | "paper_log" | "inspection" | "manifest" | "bol" | "coa";
 
 /** `scan`: taken with the document scanner (page found, flattened, light evened out) instead of a plain photo. */
 export const CAPTURE_PURPOSES: Record<CapturePurpose, { label: string; maxPhotos: number; scan?: boolean }> = {
@@ -17,6 +17,7 @@ export const CAPTURE_PURPOSES: Record<CapturePurpose, { label: string; maxPhotos
   inspection: { label: "Inspection", maxPhotos: 12 },
   manifest: { label: "Manifest", maxPhotos: 6, scan: true },
   bol: { label: "BOL", maxPhotos: 8, scan: true },
+  coa: { label: "COA", maxPhotos: 8, scan: true },
 };
 
 export const CAPTURE_BUCKET = "form-captures";

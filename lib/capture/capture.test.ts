@@ -22,6 +22,12 @@ test("each purpose caps its photos", () => {
   assert.ok(CAPTURE_PURPOSES.document.maxPhotos > CAPTURE_PURPOSES.fuel_receipt.maxPhotos);
 });
 
+test("a COA is scanned like a BOL: document scanner, several pages", () => {
+  assert.equal(CAPTURE_PURPOSES.coa.label, "COA");
+  assert.equal(CAPTURE_PURPOSES.coa.scan, true);
+  assert.ok(CAPTURE_PURPOSES.coa.maxPhotos >= 4);
+});
+
 test("Save is blocked until every photo is up", () => {
   assert.equal(saveBlock([]), "Take at least one photo.");
   assert.equal(saveBlock([photo("a", "done"), photo("b", "uploading")]), "Still uploading.");

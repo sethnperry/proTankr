@@ -117,8 +117,8 @@ async function photo(admin: SupabaseClient, bucket: string, path: string): Promi
   } catch { return { bytes: null, note: "photo could not be read" }; }
 }
 
-const DOC_PURPOSES = new Set(["document", "manifest", "bol"]);
-const PURPOSE_LABEL: Record<string, string> = { fuel_receipt: "Fuel receipt", scale_ticket: "Scale ticket", tank_ticket: "Tank ticket", document: "Document", manifest: "Manifest", bol: "BOL", inspection: "Inspection", down_time: "Down time", paper_log: "Paper log" };
+const DOC_PURPOSES = new Set(["document", "manifest", "bol", "coa"]);
+const PURPOSE_LABEL: Record<string, string> = { fuel_receipt: "Fuel receipt", scale_ticket: "Scale ticket", tank_ticket: "Tank ticket", document: "Document", manifest: "Manifest", bol: "BOL", inspection: "Inspection", coa: "COA", down_time: "Down time", paper_log: "Paper log" };
 
 /** Everything the driver collected while this trip was open: fuel stops, captured photos, repair requests. */
 export async function loadPackageItems(admin: SupabaseClient, trip: TripRow, bols: BolGroup[] = []): Promise<PackageItem[]> {
@@ -130,8 +130,8 @@ export async function loadPackageItems(admin: SupabaseClient, trip: TripRow, bol
   const [fuel, windowCaps, bolCaps, wos] = await Promise.all([
     rows<any>(admin.from("fuel_purchases").select("*").eq("driver_id", driver).eq("status", "complete").gte("started_at", from).lte("started_at", to).order("started_at")),
     rows<any>(admin.from("form_captures").select("*").eq("user_id", driver).gte("created_at", from).lte("created_at", to).order("created_at")),
-    // BOL scans belong to the trip itself: found by their link, whenever and by whoever scanned them (a BOL can be filed later from the document center).
-    rows<any>(admin.from("form_captures").select("*").eq("ref_id", trip.trip_id).like("ref_type", "bol:%").order("created_at")),
+    // BOL and COA scans belong to the trip itself: found by their link, whenever and by whoever scanned them (a BOL can be filed later from the document center).
+    rows<any>(admin.from("form_captures").select("*").eq("ref_id", trip.trip_id).or("ref_type.like.bol:*,ref_type.eq.coa").order("created_at")),
     rows<any>(admin.from("work_orders").select("*").eq("reported_by", driver).gte("created_at", from).lte("created_at", to).order("created_at")),
   ]);
   const caps = [...windowCaps, ...bolCaps.filter((b) => !windowCaps.some((w) => w.capture_id === b.capture_id))];
