@@ -840,7 +840,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           ] },
           { icon: "route", label: "Trips", sub: openTrip ? "Trip in progress" : null, subColor: openTrip ? "#4ade80" : undefined, group: [
             { icon: "route", label: "Trips & PTDs", sub: openTrip ? "Trip in progress" : "History & PTDs", onClick: () => nav.go("trips", "/planner/trips"), busy: nav.is("trips") },
-            ...(shell.role === "lead" ? [{ icon: "people" as const, label: "All drivers' trips", sub: "Everyone's loads & PTDs", onClick: () => setCompanyTripsOpen(true) }] : []),
+            ...((shell.role === "lead" || shell.isSuperAdmin) ? [{ icon: "people" as const, label: "All drivers' trips", sub: "Everyone's loads & PTDs", onClick: () => setCompanyTripsOpen(true) }] : []),
             A.emptyMove, A.freight,
             { icon: "truck" as const, label: "Receive transfer", sub: "Pumped trailer to trailer", onClick: () => setReceiveOpen(true) },
             { icon: "truck" as const, label: "Set builder", sub: "Double or pup from preloads", onClick: () => setSetBuilderOpen(true) },
@@ -1815,7 +1815,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         );
       })()}
 
-      {shell.role === "lead" && <CompanyTripsSheet open={companyTripsOpen} onClose={() => setCompanyTripsOpen(false)} userId={userId || null} companyId={companyId || null} />}
+      {(shell.role === "lead" || shell.isSuperAdmin) && <CompanyTripsSheet open={companyTripsOpen} onClose={() => setCompanyTripsOpen(false)} userId={userId || null} companyId={companyId || null} canForceCancel={!!shell.isSuperAdmin} />}
       <LocationsHub kind="deliveries" open={manageLocsOpen} onClose={() => setManageLocsOpen(false)} companyId={companyId} userId={userId} role={shell.role ?? null} isSuperAdmin={!!shell.isSuperAdmin} origin={origin} />
 
       <LocationPicker kinds={["store"]}
