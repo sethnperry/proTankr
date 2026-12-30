@@ -23,11 +23,13 @@ import { autoLinkAllDrivers, providerFor, rosterMembers } from "@/lib/telematics
 
 export const runtime = "nodejs";
 
-async function gate(req: NextRequest, companyId: string | null) {
+// `allowLead`: a lead may bring units in from the tracker (the equipment picker's Import), never connect it or change its links.
+async function gate(req: NextRequest, companyId: string | null, allowLead = false) {
   const uid = await callerId(req);
   if (!uid) return { err: NextResponse.json({ error: "Not signed in." }, { status: 401 }) };
   if (!companyId) return { err: NextResponse.json({ error: "companyId is required." }, { status: 400 }) };
-  if (!isCompanyAdmin(await companyRole(uid, companyId))) return { err: NextResponse.json({ error: "Admins only." }, { status: 403 }) };
+  const who = await companyRole(uid, companyId);
+  if (!isCompanyAdmin(who) && !(allowLead && who.role === "lead")) return { err: NextResponse.json({ error: "Admins only." }, { status: 403 }) };
   return { uid, companyId };
 }
 
@@ -131,7 +133,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body: any = await req.json().catch(() => ({}));
-  const g = await gate(req, body.companyId ?? null);
+  const g = await gate(req, body.companyId ?? null, Array.isArray(body.importPlan));
   if ("err" in g) return g.err;
   const admin = getServiceSupabase();
 

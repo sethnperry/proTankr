@@ -51,7 +51,7 @@ export function PickerDialog({ m }: { m: SoloModel }) {
     trucks,
   } = m;
   const [importOpen, setImportOpen] = useState(false);
-  const canImport = myRole === "admin";
+  const canImport = myRole === "admin" || myRole === "lead";
   // Leaving with the hookup unfinished is never silent: a truck alone is confirmed as a bobtail, and a trailer alone has to be
   // parked or given a truck (a trailer is never in use without power).
   const requestClose = () => {

@@ -1383,7 +1383,9 @@ export default function AdminPage() {
       setIsSolo(Boolean((memRow?.company as any)?.is_solo));
       const role = memRow?.role ?? "";
       setMyRole(role);
-      if (role !== "admin" && role !== "lead" && role !== "dispatch") { setErr("Admin access required."); return; }
+      // A lead works from the Driver Dashboard only (docs: lead parity); the Company Dashboard isn't theirs.
+      if (role === "lead") { window.location.replace("/planner/home"); return; }
+      if (role !== "admin" && role !== "dispatch") { setErr("Admin access required."); return; }
 
       // Members
       const { data: memberRows } = await supabase.from("user_companies").select("user_id, role").eq("company_id", cid);

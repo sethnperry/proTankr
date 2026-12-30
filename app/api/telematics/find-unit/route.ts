@@ -2,7 +2,7 @@
 //
 // GET ?companyId=&q=<unit number> -> the matching trucks and trailers in the company's telematics (Geotab), each with
 // the fields an import would bring over and whether ProTankr already has the unit (so the button reads Import or
-// Update). Company admins only. The vehicle list is cached by the provider layer, so this is cheap to repeat.
+// Update). Company admins and leads. The vehicle list is cached by the provider layer, so this is cheap to repeat.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/serviceClient";
@@ -27,7 +27,8 @@ export async function GET(req: NextRequest) {
   const companyId = req.nextUrl.searchParams.get("companyId");
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase();
   if (!companyId) return NextResponse.json({ error: "companyId is required." }, { status: 400 });
-  if (!isCompanyAdmin(await companyRole(uid, companyId))) return NextResponse.json({ error: "Admins only." }, { status: 403 });
+  const who = await companyRole(uid, companyId);
+  if (!isCompanyAdmin(who) && who.role !== "lead") return NextResponse.json({ error: "Admins and leads only." }, { status: 403 });
   if (q.length < 2) return NextResponse.json({ connected: true, units: [] });
   try {
     const p = await providerFor(companyId, { ignoreSwitch: true });

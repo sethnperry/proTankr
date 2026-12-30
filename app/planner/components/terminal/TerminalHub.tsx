@@ -122,7 +122,7 @@ function TerminalHubBody() {
 
   const staff = shell.isSuperAdmin || shell.role === "admin" || shell.role === "dispatch" || shell.role === "lead";
   const [walletOpen, setWalletOpen] = useState(false);
-  const manager = shell.isSuperAdmin || shell.role === "admin" || shell.role === "dispatch";
+  const manager = shell.isSuperAdmin || shell.role === "admin" || shell.role === "dispatch" || shell.role === "lead";
 
   const [studOpen, setStudOpen] = useState(false);
   const [suppliersOpen, setSuppliersOpen] = useState(false);

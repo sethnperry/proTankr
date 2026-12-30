@@ -52,13 +52,13 @@ async function verifyAdmin(req: NextRequest): Promise<{ adminUserId: string; com
   const companyId = (settings as any)?.active_company_id as string | null;
   if (!companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  // Check they are admin or lead in that specific company
+  // Check they are an admin in that specific company (a lead never uses this: it reads card numbers and PINs)
   const { data: membership } = await serviceSupabase
     .from("user_companies")
     .select("role")
     .eq("user_id", user.id)
     .eq("company_id", companyId)
-    .in("role", ["admin", "lead"])
+    .in("role", ["admin", "owner"])
     .maybeSingle();
 
   if (!membership) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

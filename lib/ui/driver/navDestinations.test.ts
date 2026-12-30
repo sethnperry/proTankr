@@ -34,7 +34,7 @@ import { reachableDashboards, dashboardForPath, homeDashboardHref } from "./dash
 test("each role reaches its own set of dashboards", () => {
   const ids = (r: Parameters<typeof reachableDashboards>[0], sa: boolean, solo: boolean) => reachableDashboards(r, sa, solo).map((d) => d.id);
   assert.deepEqual(ids("driver", false, false), ["driver"]);
-  assert.deepEqual(ids("lead", false, false), ["driver", "company"], "leads keep the Company Dashboard like the old menu");
+  assert.deepEqual(ids("lead", false, false), ["driver"], "a lead has the Driver Dashboard only; everything else they do lives there");
   assert.deepEqual(ids("admin", false, true), ["driver"], "solo driver");
   assert.deepEqual(ids("dispatch", false, false), ["dispatch", "company"]);
   assert.deepEqual(ids("admin", false, false), ["dispatch", "company"]);

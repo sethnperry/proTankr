@@ -20,7 +20,7 @@ export function reachableDashboards(role: Role | null, isSuperAdmin: boolean, is
   const out: DashboardLink[] = [];
   if (canReachDestination("home", role, isSuperAdmin, isSolo)) out.push({ id: "driver", label: DASHBOARD_TITLES.driver, href: "/planner/home" });
   if (canReachDestination("dispatch", role, isSuperAdmin, isSolo)) out.push({ id: "dispatch", label: DASHBOARD_TITLES.dispatch, href: "/planner/dispatch" });
-  if (!isSolo && (isSuperAdmin || role === "admin" || role === "lead" || role === "dispatch")) out.push({ id: "company", label: DASHBOARD_TITLES.company, href: "/admin" });
+  if (!isSolo && (isSuperAdmin || role === "admin" || role === "dispatch")) out.push({ id: "company", label: DASHBOARD_TITLES.company, href: "/admin" });
   if (isSuperAdmin) out.push({ id: "protankr", label: DASHBOARD_TITLES.protankr, href: "/superadmin" });
   return out;
 }
