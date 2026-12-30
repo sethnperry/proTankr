@@ -10,6 +10,7 @@ import { apiGate } from "./apiGate";
 import { useSequencePrefill } from "./useSequencePrefill";
 import { useSequenceState } from "./useSequenceState";
 import { numOrNull } from "../../components/trip/tripUi";
+import { isDefProduct } from "@/lib/def/gravity";
 import { calculateNetGallons, netMethodForProduct } from "@/lib/trips/netGallons";
 import { defaultStepTimes } from "@/lib/trips/tripFlow";
 import { normalizeRef } from "@/lib/trips/refs";
@@ -188,7 +189,7 @@ export function useFinishSequence(props: LoadingModalProps, b: ReturnType<typeof
     // Keep the window open on invalid input rather than advancing (or
     // completing) with garbage data.
     if (!Number.isFinite(gallonsN) || !Number.isFinite(apiN) || !Number.isFinite(tempN) || gallonsN < 0) {
-      setSeqError("Enter API, temp and gross.");
+      setSeqError(props.defEntry?.mode === "sg" && isDefProduct(catalog.find((p) => p.product_id === group.productId)) ? "Enter the specific gravity, temp and gross." : "Enter API, temp and gross.");
       return;
     }
 
