@@ -28,6 +28,10 @@ import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { TerminalRack, RackProductStatusRow, ProductLite } from "./rackProductTypes";
 import { submitOutageReport, clearOutageReportsForProduct } from "../hooks/useTerminalOutageReports";
+import { useDefEntryMode } from "../hooks/useDefEntryMode";
+import { isDefProduct } from "@/lib/def/gravity";
+import { DefModeNote } from "./loading/DefModeNote";
+import { useGravityField } from "./loading/useGravityField";
 
 export default function RackProductStatusModal({
   open,
@@ -83,6 +87,11 @@ export default function RackProductStatusModal({
   }, [productId, open, rackProducts]);
 
   const { data: catalog } = useProductsCatalog();
+  // DEF and stronger urea solutions: the BOL prints specific gravity, so this box takes that (the terminal's last choice).
+  const defEntry = useDefEntryMode((rack as { terminal_id?: string }).terminal_id ?? null, authUserId || null);
+  const isDef = isDefProduct(productsById[productId]);
+  const sgMode = isDef && defEntry.mode === "sg";
+  const apiField = useGravityField(api, setApi, productId, sgMode);
   async function save() {
     if (!productId) return;
     setSaving(true);
@@ -231,17 +240,17 @@ export default function RackProductStatusModal({
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.4)", marginBottom: 6, textTransform: "uppercase" as const }}>API</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.4)", marginBottom: 6, textTransform: "uppercase" as const }}>{sgMode ? "Specific gravity" : "API"}</div>
             <div style={{ position: "relative" }}>
               <input
-                type="text" inputMode="decimal" value={api} onChange={(e) => setApi(e.target.value.replace(/[^0-9.\-]/g, ""))}
+                type="text" inputMode="decimal" value={apiField.value} onChange={(e) => apiField.onChange(sgMode ? e.target.value.replace(/[^0-9.]/g, "") : e.target.value.replace(/[^0-9.\-]/g, ""))}
                 onFocus={(e) => e.currentTarget.select()}
-                placeholder="50.6"
+                placeholder={sgMode ? "1.090" : "50.6"}
                 style={{ width: "100%", boxSizing: "border-box" as const, padding: "10px 40px 10px 12px", borderRadius: 2, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)", color: "white", fontSize: 14 }}
               />
-              <button type="button" aria-label="Toggle minus sign" onMouseDown={(e) => e.preventDefault()}
+              {!sgMode && <button type="button" aria-label="Toggle minus sign" onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setApi((v) => (v.startsWith("-") ? v.slice(1) : `-${v}`))}
-                style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 30, height: 28, borderRadius: 2, border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>±</button>
+                style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 30, height: 28, borderRadius: 2, border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>±</button>}
             </div>
           </div>
           <div>
@@ -258,6 +267,7 @@ export default function RackProductStatusModal({
           API and temp are optional — supplying both updates this product's known reading for {rack.rack_name}, visible to any driver in any company, the same way completing a real load at this rack does.
         </div>
 
+        {isDef && <DefModeNote mode={defEntry.mode} onSet={defEntry.setMode} />}
         <button aria-busy={!!(saving)}
           onClick={save}
           disabled={saving || !productId}

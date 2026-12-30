@@ -20,6 +20,7 @@ test("stored API shows as a gravity", () => {
 });
 test("only DEF is DEF", () => {
   assert.equal(isDefProduct({ product_name: "Diesel Exhaust Fluid (DEF)", button_code: "DEF" }), true);
+  assert.equal(isDefProduct({ product_name: "Urea Solution 40%", button_code: "U40" }), true);
   assert.equal(isDefProduct({ product_name: "ULSD Diesel #2", button_code: "D2" }), false);
   assert.equal(isDefProduct({ product_name: "Undefined blend" }), false);
 });

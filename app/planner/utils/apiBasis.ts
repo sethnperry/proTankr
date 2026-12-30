@@ -48,7 +48,7 @@ export function isPlausibleApi(api: number | null | undefined, ref?: number | nu
   if (api == null || !Number.isFinite(api)) return false;
   const r = ref == null ? NaN : Number(ref);
   // DEF reads about -1.7 API; only a product whose own reference is that low may go below 5.
-  const lowest = Number.isFinite(r) && r < 5 ? -10 : 5;
+  const lowest = Number.isFinite(r) && r < 5 ? -20 : 5; // DEF and stronger urea solutions are heavier than water
   if (api < lowest || api > 90) return false;
   return Number.isFinite(r) ? Math.abs(api - r) <= 15 : true;
 }

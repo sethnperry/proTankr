@@ -2,10 +2,10 @@
 // DEF (diesel exhaust fluid) is heavier than water, so its BOL prints specific gravity (1.09), not API (-1.7). Drivers enter
 // what the BOL shows; the app converts to the API every calculation already uses. Pure.
 
-/** Is this product DEF? By its name ("Diesel Exhaust Fluid (DEF)") or its button code. */
+/** Is this product DEF, or a stronger urea solution sold the same way (40%, 50%)? Their BOLs print specific gravity too. */
 export function isDefProduct(p: { product_name?: string | null; display_name?: string | null; button_code?: string | null } | null | undefined): boolean {
   if (!p) return false;
-  return /\bdef\b|exhaust fluid/i.test(`${p.product_name ?? ""} ${p.display_name ?? ""}`) || String(p.button_code ?? "").trim().toUpperCase() === "DEF";
+  return /\bdef\b|exhaust fluid|urea/i.test(`${p.product_name ?? ""} ${p.display_name ?? ""}`) || String(p.button_code ?? "").trim().toUpperCase() === "DEF";
 }
 
 export const isDefName = (name: string | null | undefined) => isDefProduct({ product_name: name });

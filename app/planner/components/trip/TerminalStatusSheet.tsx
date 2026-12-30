@@ -22,6 +22,10 @@ import ValueEntryOverlay from "../ValueEntryOverlay";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
 import { useTerminalsCatalog } from "@/lib/queries/useTerminalsCatalog";
 import { saveProductReading } from "../../utils/productReading";
+import { useDefEntryMode } from "../../hooks/useDefEntryMode";
+import { isDefName } from "@/lib/def/gravity";
+import { DefModeNote } from "../../modals/loading/DefModeNote";
+import { useGravityField } from "../../modals/loading/useGravityField";
 
 const muted = "rgba(255,255,255,0.5)";
 const red = "#f87171";
@@ -78,6 +82,11 @@ export function TerminalStatusSheet({
   const [rErr, setRErr] = useState<string | null>(null);
   const [rOut, setROut] = useState(false);
   const warnedReading = React.useRef<string | null>(null);
+  // DEF and stronger urea solutions: the BOL prints specific gravity, so this box takes that (the terminal's last choice).
+  const defEntry = useDefEntryMode(terminalId, userId);
+  const isDef = !!reading && isDefName(reading.name);
+  const sgMode = isDef && defEntry.mode === "sg";
+  const apiField = useGravityField(rApi, setRApi, reading?.productId ?? "", sgMode);
   const openReading = (p: TerminalProductStatus) => {
     setReading(p); setRErr(null); setROut(p.isOut);
     setRApi(p.lastApi != null ? String(p.lastApi) : "");
@@ -251,16 +260,17 @@ export function TerminalStatusSheet({
         dotColor={reading?.hex ?? undefined}
         error={rErr}
         fields={[
-          { key: "api", label: "API", value: rApi, onChange: setRApi, decimal: true, signed: true, suffix: "API" },
+          { key: "api", label: apiField.label, value: apiField.value, onChange: apiField.onChange, decimal: true, signed: apiField.signed, suffix: apiField.suffix ?? "API" },
           { key: "temp", label: "Temp °F", value: rTemp, onChange: setRTemp, decimal: true, suffix: "°F" },
         ]}
-        footer={(
+        footer={(<>
+          {isDef && <div style={{ marginBottom: 8 }}><DefModeNote mode={defEntry.mode} onSet={defEntry.setMode} /></div>}
           <button type="button" onClick={() => setROut((v) => !v)}
             style={{ width: "100%", padding: "11px 12px", borderRadius: 2, fontSize: 14, fontWeight: 800, cursor: "pointer",
               border: `1px solid ${rOut ? red : "rgba(255,255,255,0.2)"}`, background: rOut ? "rgba(248,113,113,0.15)" : "transparent", color: rOut ? red : "#fff" }}>
             {rOut ? "Marked OUT at this rack · tap to mark available" : "Mark product OUT at this rack"}
           </button>
-        )}
+        </>)}
         hint={<span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Read it off the BOL or the rack. Shown to every driver at this rack. You don't have to load it.</span>}
         onCancel={() => setReading(null)}
         onSubmit={() => void submitReading()}
