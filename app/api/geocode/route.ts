@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { stateCode } from "@/lib/geo/usStates";
 import { countyFor, countyForPlace, zipForAddress } from "@/lib/geo/county";
+import { searchPlaces } from "@/lib/geo/placeSearch";
 
 export const runtime = "nodejs";
 
@@ -36,15 +37,14 @@ export async function GET(req: NextRequest) {
   const key = process.env.OPENWEATHER_API_KEY;
   if (!key) return NextResponse.json({ error: "OPENWEATHER_API_KEY not set." }, { status: 500 });
 
-  // Map search: ?search=text -> up to 5 places with coordinates and address parts.
+  // Map search: ?search=text[&near=lat,lon] -> up to 6 places (an address, a business, a landmark) with coordinates, each a
+  // name and a short address. `near` is where the person already is, so "Love's" finds the nearest one.
   if (search) {
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: search, format: "json", addressdetails: "1", limit: "5", countrycodes: "us" })}`,
-        { cache: "no-store", headers: { "User-Agent": "ProTankr/1.0 (support@protankr.com)" }, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) return NextResponse.json({ error: "Search unavailable." }, { status: 502 });
-      const arr = (await r.json()) as { lat: string; lon: string; display_name: string }[];
-      return NextResponse.json({ results: (arr ?? []).map((x) => ({ lat: Number(x.lat), lon: Number(x.lon), label: x.display_name })) });
-    } catch { return NextResponse.json({ error: "Search unavailable." }, { status: 502 }); }
+    const [nl, no] = (sp.get("near") ?? "").split(",").map(Number);
+    const near = Number.isFinite(nl) && Number.isFinite(no) ? { lat: nl, lon: no } : null;
+    const { hits, source } = await searchPlaces(search, near);
+    if (!hits.length && source === "none") return NextResponse.json({ results: [], source });
+    return NextResponse.json({ results: hits, source });
   }
 
   // A dropped pin: ?pin=1&lat=&lon= -> the address at that spot and its county (the pin is at the site, so it is trusted).

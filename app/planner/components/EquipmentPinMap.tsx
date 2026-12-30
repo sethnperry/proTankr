@@ -5,7 +5,7 @@
 // The pin is the unit's own label ("25184 / 3151"): drag it, tap the map to move it, or pan the map and
 // press "Put pin at map center". Tap the pin for make / model. Known places (saved locations, fuel stops
 // such as "Love's 495") show on the map; tap one to see it and move the pin there. Find an address with
-// street / city / state. Browser only (dynamic import).
+// the search box (address, business name or landmark, ranked near the unit). Browser only (dynamic import).
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
@@ -18,6 +18,8 @@ export type PinPick = { lat: number; lon: number; address: string | null; city: 
 type Known = { key: string; name: string; sub: string; lat: number; lon: number; kind: "place" | "fuel" };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+type Hit = { lat: number; lon: number; label: string; name?: string | null; sub?: string | null; saved?: boolean; mi?: number };
 
 async function api<T>(qs: string): Promise<T | null> {
   try {
@@ -62,10 +64,9 @@ export default function EquipmentPinMap({ open, start, initialQuery, unitLabel, 
   const [known, setKnown] = useState<Known[]>([]);
   const [card, setCard] = useState<"unit" | Known | null>(null);
   const [sat, setSat] = useState(false);
-  const [street, setStreet] = useState("");
-  const [city, setCity] = useState("");
-  const [st, setSt] = useState("");
-  const [results, setResults] = useState<{ lat: number; lon: number; label: string }[]>([]);
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<Hit[]>([]);
+  const [searched, setSearched] = useState(false); // a search finished for the text in the box
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const knownRef = useRef<Known[]>([]); knownRef.current = known;
@@ -130,7 +131,7 @@ export default function EquipmentPinMap({ open, start, initialQuery, unitLabel, 
       m.on("moveend", drawKnown);
       map.current = m;
       if (start) placePin(start.lat, start.lon);
-      else if (initialQuery.trim()) void find(initialQuery, true);
+      else if (initialQuery.trim()) { setQ(initialQuery); void find(initialQuery); }
       drawKnown();
     }, 60);
     return () => {
@@ -147,17 +148,50 @@ export default function EquipmentPinMap({ open, start, initialQuery, unitLabel, 
     if (sat) { m.removeLayer(t.street); t.sat.addTo(m); } else { m.removeLayer(t.sat); t.street.addTo(m); }
   }, [sat]);
 
-  const find = async (text: string, drop = true) => {
-    if (!text.trim()) { setErr("Enter a street, city or state."); return; }
-    setBusy(true); setErr(null);
-    const r = await api<{ results: { lat: number; lon: number; label: string }[] }>(`search=${encodeURIComponent(text.trim())}`);
-    setBusy(false);
-    const list = r?.results ?? [];
-    setResults(list);
-    if (!list.length) return setErr("Nothing found. Check the spelling, or pan the map and tap to place the pin.");
-    if (drop) placePin(list[0].lat, list[0].lon, 17); else map.current?.setView([list[0].lat, list[0].lon], 17);
+  // Where to rank results around: the pin, else where the unit was last seen, else the middle of the map.
+  const biasPoint = () => (pin ? pin : start ? start : map.current ? { lat: map.current.getCenter().lat, lon: map.current.getCenter().lng } : null);
+
+  // Saved places and fuel stops matching every word typed: instant, and they're the names the fleet already knows.
+  const savedMatches = (text: string): Hit[] => {
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return knownRef.current.filter((k) => { const hay = `${k.name} ${k.sub ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 4)
+      .map((k) => ({ lat: k.lat, lon: k.lon, label: k.name, name: k.name, sub: `${k.kind === "fuel" ? "Fuel stop" : "Saved place"}${k.sub ? ` · ${k.sub}` : ""}`, saved: true }));
   };
-  const findAddress = () => void find([street, city, st].map((x) => x.trim()).filter(Boolean).join(", "));
+
+  const searchSeq = useRef(0);
+  const runSearch = async (text: string): Promise<Hit[]> => {
+    const my = ++searchSeq.current;
+    const b = biasPoint();
+    const r = await api<{ results: Hit[] }>(`search=${encodeURIComponent(text)}${b ? `&near=${b.lat},${b.lon}` : ""}`);
+    if (my !== searchSeq.current) return []; // a newer search is already running
+    const list = [...savedMatches(text), ...(r?.results ?? [])];
+    setResults(list); setSearched(true);
+    return list;
+  };
+
+  // Search as you type: a short pause after the last key, so a slow typist isn't hammering the search.
+  useEffect(() => {
+    if (!open) return;
+    const text = q.trim();
+    if (text.length < 3) { searchSeq.current++; setResults(text ? savedMatches(text) : []); setSearched(false); return; }
+    setBusy(true);
+    const t = window.setTimeout(() => { void runSearch(text).finally(() => setBusy(false)); }, 450);
+    return () => { window.clearTimeout(t); setBusy(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, open]);
+
+  const choose = (h: Hit) => { placePin(h.lat, h.lon, 17); setResults([]); setSearched(false); setErr(null); };
+
+  // Find / Enter: drop the pin on the best match right away.
+  const find = async (text: string) => {
+    if (!text.trim()) { setErr("Type an address, a business or a landmark."); return; }
+    setBusy(true); setErr(null);
+    const list = await runSearch(text.trim());
+    setBusy(false);
+    if (!list.length) return setErr("Nothing found. Try the business name with its city, or pan the map and tap to place the pin.");
+    placePin(list[0].lat, list[0].lon, 17);
+  };
 
   const use = async () => {
     if (!pin) return;
@@ -194,24 +228,26 @@ export default function EquipmentPinMap({ open, start, initialQuery, unitLabel, 
 
   return (
     <FullscreenModal open={open} title="Fine-tune location" onClose={onClose} footer={null}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
-        <input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Street" style={input} />
-        <div style={{ display: "flex", gap: 6 }}>
-          <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" style={{ ...input, flex: 1 }} />
-          <input value={st} onChange={(e) => setSt(e.target.value.toUpperCase())} placeholder="ST" maxLength={2} style={{ ...input, width: 60 }} />
-          <button type="button" onClick={findAddress} disabled={busy} style={{ ...btn, background: "#fff", color: "#000", border: "none" }}>Find</button>
-        </div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void find(q); } }}
+          placeholder="Search an address, business or landmark" enterKeyHint="search" autoComplete="off" style={{ ...input, flex: 1 }} />
+        <button type="button" onClick={() => void find(q)} disabled={busy} aria-busy={busy} style={{ ...btn, background: "#fff", color: "#000", border: "none" }}>Find</button>
       </div>
-      {results.length > 1 && (
-        <div style={{ display: "flex", flexDirection: "column", marginBottom: 8 }}>
+      {results.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", marginBottom: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#121213" }}>
           {results.map((r, i) => (
-            <button key={i} type="button" onClick={() => placePin(r.lat, r.lon, 17)}
-              style={{ textAlign: "left", background: "transparent", border: "none", borderBottom: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.8)", fontSize: 12, padding: "7px 2px", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {r.label}
+            <button key={i} type="button" onClick={() => choose(r)}
+              style={{ textAlign: "left", background: "transparent", border: "none", borderBottom: i < results.length - 1 ? "1px solid rgba(255,255,255,0.08)" : "none", color: "#fff", padding: "9px 10px", cursor: "pointer", minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name ?? r.sub ?? r.label}</div>
+                {r.mi != null && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", flexShrink: 0 }}>{r.mi < 1 ? "<1" : r.mi} mi</div>}
+              </div>
+              {r.name && r.sub && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sub}</div>}
             </button>
           ))}
         </div>
       )}
+      {searched && results.length === 0 && !busy && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 8 }}>No match yet. Try the business name with its city.</div>}
       <div ref={box} style={{ height: "46dvh", minHeight: 260, border: "1px solid rgba(255,255,255,0.14)", background: "#161616" }} />
       <div style={{ display: "flex", gap: 6, margin: "8px 0" }}>
         <button type="button" style={{ ...btn, flex: 1 }} onClick={() => { const c = map.current?.getCenter(); if (c) placePin(c.lat, c.lng); }}>Put pin at map center</button>
@@ -219,7 +255,7 @@ export default function EquipmentPinMap({ open, start, initialQuery, unitLabel, 
       </div>
       {cardBody && <div style={{ border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.05)", padding: 10, marginBottom: 8 }}>{cardBody}</div>}
       <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 8 }}>
-        {pin ? "Drag the pin, tap the map, or pan and press Put pin at map center. Tap the pin for make and model." : "Find an address, tap a saved place, or tap the map to drop the pin."}
+        {pin ? "Drag the pin, tap the map, or pan and press Put pin at map center. Tap the pin for make and model." : "Search a name or address, tap a saved place, or tap the map to drop the pin."}
       </div>
       {err && <div style={{ color: "#f87171", fontSize: 13, marginBottom: 8 }}>{err}</div>}
       <button type="button" onClick={() => void use()} disabled={!pin || busy} aria-busy={busy}
