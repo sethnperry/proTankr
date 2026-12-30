@@ -10237,6 +10237,18 @@ longer existed. The >7-day stale prompt stays; its "Ignore" now pins the last
 reading explicitly (the default past 7 days is the terminal min). 13 basis
 tests. Not click-tested on a device.
 
+## DEF and urea solutions (2026-12-29)
+
+DEF's BOL prints specific gravity (1.1), not API (-1.7). Entry for DEF and the stronger urea solutions takes the BOL's gravity and converts it
+(`lib/def/gravity.ts`: API = 141.5 / SG - 131.5, two decimals); the rest of the app keeps working in API. It is the default in Finish
+Loading, the Tune panel and both STUD windows, with a small "This BOL shows API instead" line to switch. The choice is one row per terminal in
+`terminal_def_entry_mode` (migration `20261229000000`, applied), shared by every driver. Only products named DEF/urea show it.
+
+The catalog has three DEF products, all with chip code **DEF** and the same color: **DEF 32.5%** (API -1.7), **DEF 40%** (-4.25, range -5.16 to
+-3.33) and **DEF 50%** (-7.92, range -8.99 to -6.83). The 40% and 50% gravities are **estimates** (1.112 and 1.145, set slightly heavy) until
+checked against real BOLs. `product_code` stays unique (DEF, DEF40, DEF50); only `button_code` is shared. The API sanity check now allows
+down to -20 for products whose reference API is below 5. Add the new products to each rack's list through Edit Terminal.
+
 ## Pre-launch cleanup (before app store submission)
 Running list of known rough edges that aren't urgent but shouldn't ship as-is.
 Add to this as more turn up.
