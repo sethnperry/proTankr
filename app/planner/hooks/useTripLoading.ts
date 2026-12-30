@@ -7,6 +7,7 @@ import { useLoadWorkflow } from "./useLoadWorkflow";
 import { reportDelayIssue } from "./useTerminalOutageReports";
 import { delayIssueCode, loggedDelays } from "@/lib/trips/delays";
 import { isTerminalIssueCode, issueChoiceValue } from "@/lib/trips/terminalIssues";
+import { ARM_DOWN, laneNoteText } from "@/lib/trips/armDown";
 import { useTripStore } from "@/lib/trips/useTripStore";
 import { newId as newTripId } from "@/lib/trips/tripStore";
 import { useDriverSignature, useTripSettings } from "@/lib/trips/useTripData";
@@ -136,11 +137,11 @@ export function useTripLoading(a: Args) {
       existingDelayReasonId: tripPickup.delay_code && isTerminalIssueCode(tripPickup.delay_code)
         ? issueChoiceValue(tripPickup.delay_code)
         : tripPickup.delay_reason_id ?? (() => {
-            const hit = rackDelays.map((d) => delayIssueCode(d.code)).find(Boolean);
-            return hit ? issueChoiceValue(hit) : null;
+            const hit = rackDelays.map((d) => delayIssueCode(d.code) ?? (d.code === ARM_DOWN ? ARM_DOWN : null)).find(Boolean);
+            return hit ? issueChoiceValue(hit as "arm_down") : null;
           })(),
       // A delay already logged at this rack explains the wait, so Finish Loading doesn't ask again.
-      existingDelayNote: tripPickup.delay_note ?? (rackDelays.length && !rackDelays.some((d) => delayIssueCode(d.code)) ? rackDelays.map((d) => d.label).join(", ") : null),
+      existingDelayNote: tripPickup.delay_note ?? (rackDelays.find((d) => d.code === ARM_DOWN)?.note ?? (rackDelays.length && !rackDelays.some((d) => delayIssueCode(d.code)) ? rackDelays.map((d) => d.label).join(", ") : null)),
       needsOdometer: pickupNeedsOdometer(snap.pickups, tripPickup.pickup_id),
       existingOdometer: tripPickup.odometer,
       suppliers: tripSuppliers,
@@ -216,7 +217,9 @@ export function useTripLoading(a: Args) {
       void reportDelayIssue({
         delayChoice: extras.delayReasonId ?? null,
         terminalId: pickup.terminal_id, rackId: pickup.rack_id,
-        productIds: edits.map((c) => c.product_id).filter((x): x is string => !!x),
+        // An arm down names its own products (a split load asked which); the others report on the whole load.
+        productIds: extras.armDown?.productIds.length ? extras.armDown.productIds : edits.map((c) => c.product_id).filter((x): x is string => !!x),
+        lane: extras.armDown?.lane ?? null,
         companyId: shell.companyId, userId: effectiveUserId,
         truckLabel: equipment.truckNameById[equipment.selectedCombo?.truck_id ?? ""] ?? "",
       });

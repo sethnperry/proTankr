@@ -4,8 +4,9 @@
 // The Plan Review / load report model: composes the basics and the finish sequence and adds the report sums.
 
 import { useEffect, useMemo, useState } from "react";
-import { delayReasonOk, numOrNull } from "../../components/trip/tripUi";
-import { delayMinutes, needsDelayReason, timesProblem } from "@/lib/trips/tripFlow";
+import { ARM_CHOICE, delayReasonOk, numOrNull } from "../../components/trip/tripUi";
+import { minutesAtRack, needsDelayReason, timesProblem } from "@/lib/trips/tripFlow";
+import { laneNoteText, parseArmNote } from "@/lib/trips/armDown";
 import type { LoadingModalProps } from "./types";
 
 import { useLoadingBasics } from "./useLoadingBasics";
@@ -89,16 +90,19 @@ export function useLoadingModel(props: LoadingModalProps) {
   function finishSignStep() {
     if (!trip || !tripTimes) return;
     if (!tripSigned) return setTripStepError("Accept your signature to finish.");
+    // Asked on the total time at the rack (Arrive to Finish Loading), not just the wait before Begin.
     const delayNeeded = needsDelayReason(
-      delayMinutes(tripTimes.arrivedAt, tripTimes.beginAt),
+      minutesAtRack(tripTimes.arrivedAt, tripTimes.leftAt),
       trip.settings.loading_delay_threshold_minutes,
     );
+    const arm = delayNeeded && tripReasonId === ARM_CHOICE ? parseArmNote(tripNote) : null;
     setTripStep(null);
     onLoaded(compEntries, {
       byComp: tripExtras,
       times: tripTimes,
       delayReasonId: delayNeeded ? tripReasonId : null,
-      delayNote: delayNeeded && !tripReasonId ? tripNote.trim() || null : null,
+      delayNote: delayNeeded && !tripReasonId ? tripNote.trim() || null : arm ? laneNoteText(arm.lane) : null,
+      armDown: arm ?? undefined,
       odometer: trip.needsOdometer ? numOrNull(tripOdometer) : trip.existingOdometer,
       signed: tripSigned,
     });

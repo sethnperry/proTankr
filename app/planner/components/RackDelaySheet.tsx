@@ -3,18 +3,20 @@
 //
 // Plan Review: "Rack Delay". The driver is at the rack and something is holding the truck up: pick why. The
 // reason starts the same running delay timer the Delay button on the Driver Dashboard uses (logged to the trip
-// when it ends) and warns other drivers headed here: Long Line and Rack Down for the whole terminal, Allocation
-// and Out of Product for the products picked. Stays in Plan Review afterward.
+// when it ends) and warns other drivers headed here: Long Line and Rack Down for the whole terminal, Allocation,
+// Out of Product and Arm Down (which lane) for the products picked. Stays in Plan Review afterward.
 
 import React, { useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { TerminalIssueCode } from "@/lib/trips/terminalIssues";
+import { ArmDownSheet } from "./ArmDownSheet";
 
 export type RackDelayProduct = { productId: string; name: string };
 
 const REASONS: { code: TerminalIssueCode; label: string; scoped: boolean }[] = [
   { code: "long_line", label: "Long Line", scoped: false },
   { code: "rack_down", label: "Rack Down", scoped: false },
+  { code: "arm_down", label: "Arm Down", scoped: true },
   { code: "out_of_allocation", label: "Allocation", scoped: true },
   { code: "out_of_product", label: "Terminal Out Of Product", scoped: true },
   { code: "terminal_issue", label: "Other Terminal Issues", scoped: false },
@@ -28,8 +30,8 @@ export default function RackDelaySheet({ open, products, onClose, onSubmit }: {
   /** The products on this load (for Allocation and Out of Product). */
   products: RackDelayProduct[];
   onClose: () => void;
-  /** Starts the delay and posts the warning. Resolves with an error message, or null. */
-  onSubmit: (code: TerminalIssueCode, productIds: string[]) => Promise<string | null>;
+  /** Starts the delay and posts the warning (`lane` for an arm down). Resolves with an error message, or null. */
+  onSubmit: (code: TerminalIssueCode, productIds: string[], lane?: string) => Promise<string | null>;
 }) {
   const [step, setStep] = useState<"reasons" | "products">("reasons");
   const [code, setCode] = useState<TerminalIssueCode | null>(null);
@@ -40,15 +42,17 @@ export default function RackDelaySheet({ open, products, onClose, onSubmit }: {
   const reset = () => { setStep("reasons"); setCode(null); setPicked(new Set()); setBusy(false); setErr(null); };
   const close = () => { reset(); onClose(); };
 
-  const submit = async (c: TerminalIssueCode, ids: string[]) => {
+  const submit = async (c: TerminalIssueCode, ids: string[], lane?: string) => {
     setBusy(true); setErr(null);
-    const e = await onSubmit(c, ids);
+    const e = await onSubmit(c, ids, lane);
     setBusy(false);
     if (e) { setErr(e); return; }
     close();
   };
+  const [armOpen, setArmOpen] = useState(false);
   const choose = (r: (typeof REASONS)[number]) => {
     setCode(r.code);
+    if (r.code === "arm_down") return setArmOpen(true); // asks the lane (and the product on a split load)
     if (!r.scoped) return void submit(r.code, []);
     if (products.length <= 1) return void submit(r.code, products.map((p) => p.productId));
     setPicked(new Set(products.map((p) => p.productId)));
@@ -88,6 +92,8 @@ export default function RackDelaySheet({ open, products, onClose, onSubmit }: {
         </>
       )}
       {err && <div style={{ marginTop: 12, color: "#f87171", fontSize: 14 }}>{err}</div>}
+      <ArmDownSheet open={armOpen} products={products} onCancel={() => setArmOpen(false)}
+        onDone={(r) => { setArmOpen(false); void submit("arm_down", r.productIds, r.lane); }} />
     </FullscreenModal>
   );
 }

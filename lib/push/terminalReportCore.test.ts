@@ -23,3 +23,13 @@ test("text", () => {
   assert.equal(reportPushText(rep({}) as never, "ULSD"), "Out of ULSD");
   assert.equal(reportPushText(rep({ type: "out_of_allocation", supplierName: "Citgo" }) as never, "ULSD"), "No allocation · Citgo (ULSD)");
 });
+test("an arm down reaches only trucks loading that product, and the text names the lane", () => {
+  const r = rep({ type: "arm_down", lane: "4" });
+  assert.equal(planReportPushes([r], [truck({})]).length, 1);
+  assert.equal(planReportPushes([r], [truck({ products: ["Q"] })]).length, 0, "loading regular, the arm is diesel");
+  assert.equal(reportPushText(r as never, "ULSD"), "Arm down · Lane 4 · ULSD");
+});
+test("rack down is terminal-wide like long line", () => {
+  assert.equal(planReportPushes([rep({ type: "rack_down", productId: null })], [truck({ products: [] })]).length, 1);
+  assert.equal(reportPushText(rep({ type: "rack_down", productId: null }) as never, null), "Rack down");
+});

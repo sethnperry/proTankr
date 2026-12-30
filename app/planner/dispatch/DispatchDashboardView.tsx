@@ -66,6 +66,7 @@ export function reportText(r: ActiveReport, product: (id: string | null) => Boar
     case "long_line": return "Long line";
     case "terminal_issue": return "Terminal issue";
     case "rack_down": return "Rack down";
+    case "arm_down": return `Arm down${code ? ` · ${code}` : ""}`;
   }
 }
 

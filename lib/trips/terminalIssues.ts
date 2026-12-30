@@ -7,7 +7,7 @@
 // Long Line and Terminal Issue are terminal-wide. Out of Allocation only
 // warns the reporter's own company (RLS); the rest warn everyone.
 
-export type TerminalIssueCode = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down";
+export type TerminalIssueCode = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down" | "arm_down";
 
 export const TERMINAL_ISSUES: { code: TerminalIssueCode; label: string; productScoped: boolean }[] = [
   { code: "long_line", label: "Long Line", productScoped: false },
@@ -17,13 +17,17 @@ export const TERMINAL_ISSUES: { code: TerminalIssueCode; label: string; productS
   { code: "terminal_issue", label: "Terminal Issue", productScoped: false },
 ];
 
+// Arm Down asks for a lane (and a product on a split load), so it is offered only where that can be asked: the loading
+// delay picker and Rack Delay. The no-load, terminal-switch and report-after-loading lists stay as they are.
+export const ARM_DOWN_ISSUE = { code: "arm_down" as const, label: "Arm Down", productScoped: true };
+
 export function isTerminalIssueCode(v: unknown): v is TerminalIssueCode {
-  return typeof v === "string" && TERMINAL_ISSUES.some((t) => t.code === v);
+  return typeof v === "string" && (v === ARM_DOWN_ISSUE.code || TERMINAL_ISSUES.some((t) => t.code === v));
 }
 
 export function terminalIssueLabel(code: string | null | undefined): string | null {
   if (!code) return null;
-  return TERMINAL_ISSUES.find((t) => t.code === code)?.label ?? null;
+  return [...TERMINAL_ISSUES, ARM_DOWN_ISSUE].find((t) => t.code === code)?.label ?? null;
 }
 
 // The delay picker mixes these with the company's own reasons. A terminal

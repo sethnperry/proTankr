@@ -291,7 +291,8 @@ export function useHomeDelays(p: ReturnType<typeof useHomeBase>) {
   // headed to the drop while loaded with a delivery set.
   const meToRack = !!myPickup && !!rackTerminalId && String(myPickup.terminal_id ?? "") === rackTerminalId;
   const rackStatus = useTerminalStatus(rackTerminalId, myPickup?.rack_id && String(myPickup.terminal_id ?? "") === rackTerminalId ? myPickup.rack_id : null);
-  const rackAlerts = useActiveOutageBanner(rackTerminalId, userId || null, "all");
+  // An arm down shows only for the rack the driver is at and the products they plan to load.
+  const rackAlerts = useActiveOutageBanner(rackTerminalId, userId || null, "all", { rackId: myPickup?.rack_id ?? null, armProducts: shell.plannedProductIds });
   const rackName = useMemo(() => {
     const t = rackTerminalId ? terminalCatalog.find((x) => String(x.terminal_id) === rackTerminalId) : null;
     return t?.terminal_name ? String(t.terminal_name) : "Terminal";

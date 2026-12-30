@@ -17,13 +17,13 @@ export async function pushTerminalReports(): Promise<number> {
   const nowMs = Date.now();
   const since = new Date(nowMs - 8 * 3600_000).toISOString();
   const { data: rs0 } = await admin.from("terminal_outage_reports")
-    .select("report_id, terminal_id, report_type, product_id, supplier_name, company_id, reporter_user_id, created_at, last_activity_at").gte("created_at", since);
+    .select("report_id, terminal_id, report_type, product_id, supplier_name, company_id, reporter_user_id, created_at, last_activity_at, lane").gte("created_at", since);
   const tzRows = (rs0 ?? []).length ? (await admin.from("terminals").select("terminal_id, timezone").in("terminal_id", [...new Set(((rs0 ?? []) as any[]).map((r) => String(r.terminal_id)))])).data : [];
   const tzOf = new Map(((tzRows ?? []) as any[]).map((t) => [String(t.terminal_id), (t.timezone as string | null) || "America/New_York"]));
   const rs = ((rs0 ?? []) as any[]).filter((r) => outageIsActive(r.report_type, Date.parse(r.created_at), nowMs, tzOf.get(String(r.terminal_id)) ?? "America/New_York", r.last_activity_at ? Date.parse(r.last_activity_at) : null));
   const reports: NewReport[] = ((rs ?? []) as any[]).map((r) => ({
     reportId: r.report_id, terminalId: String(r.terminal_id), type: r.report_type, productId: r.product_id ?? null,
-    supplierName: r.supplier_name ?? null, companyId: r.company_id, reporterUserId: r.reporter_user_id ?? null,
+    supplierName: r.supplier_name ?? null, companyId: r.company_id, reporterUserId: r.reporter_user_id ?? null, lane: r.lane ?? null,
   }));
   if (!reports.length) return 0;
   const { data: ts } = await admin.from("trips")

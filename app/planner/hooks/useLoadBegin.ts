@@ -159,7 +159,7 @@ export function useLoadBegin(i: Inputs) {
   // existing behavior (report against the live current selection) is
   // completely unchanged.
   const handleSubmitOutageReport = useCallback(
-    async (reportType: OutageReportType, productIds: string[], overrideTerminalId?: string, overrideRackId?: string | null) => {
+    async (reportType: OutageReportType, productIds: string[], overrideTerminalId?: string, overrideRackId?: string | null, lane?: string) => {
       const truckId = equipment.selectedCombo?.truck_id ?? "";
       const truckLabel = equipment.truckNameById[truckId] ?? truckId;
       const base = {
@@ -188,7 +188,7 @@ export function useLoadBegin(i: Inputs) {
         }
         return { error: null };
       }
-      return submitOutageReport({ ...base, productIds });
+      return submitOutageReport({ ...base, productIds, ...(reportType === "arm_down" ? { lane: lane ?? null } : {}) });
     },
     [equipment.selectedCombo, equipment.truckNameById, location.selectedTerminalId, location.selectedRackId, shell.companyId, effectiveUserId]
   );

@@ -42,8 +42,9 @@ import { supabase } from "@/lib/supabase/client";
 import { resolveEffectiveRackId } from "../utils/rack";
 import { MANUAL_REPORT_CAP_MS, outageAge, outageExpiresAtMs, outageIsActive } from "../utils/dates";
 import { useProductsCatalog } from "@/lib/queries/useProductsCatalog";
+import { armDownKey, armDownMatters, armDownText } from "@/lib/trips/armDown";
 
-export type OutageReportType = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down";
+export type OutageReportType = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down" | "arm_down";
 
 // Long Line and Terminal Issue are about the whole terminal, not a product
 // (product_id is null), and show to every driver headed there.
@@ -65,6 +66,8 @@ type SubmitArgs = {
   truckLabel: string;
   // Out of Allocation on a named supplier ("No Allocation - Atlas - MO").
   supplier?: { supplier_id: string | null; name: string } | null;
+  // Arm Down: the lane number the driver typed.
+  lane?: string | null;
 };
 
 /**
@@ -78,7 +81,7 @@ type SubmitArgs = {
  * Terminal tab's own per-rack flag.
  */
 export async function submitOutageReport({
-  terminalId, selectedRackId, productIds, reportType, companyId, userId, truckLabel, supplier,
+  terminalId, selectedRackId, productIds, reportType, companyId, userId, truckLabel, supplier, lane,
 }: SubmitArgs): Promise<{ error: string | null }> {
   const wide = isTerminalWide(reportType);
   if (!terminalId || !companyId || !userId || (!wide && productIds.length === 0)) {
@@ -86,6 +89,8 @@ export async function submitOutageReport({
   }
 
   let rackId: string | null = null;
+  // An arm is down at one rack of the terminal, so it carries the rack (the driver's, or the terminal's only one).
+  if (reportType === "arm_down") rackId = await resolveEffectiveRackId(selectedRackId, terminalId);
   if (reportType === "out_of_product") {
     rackId = await resolveEffectiveRackId(selectedRackId, terminalId);
     if (rackId) {
@@ -108,6 +113,7 @@ export async function submitOutageReport({
     company_id: companyId,
     reporter_user_id: userId,
     truck_label: truckLabel || null,
+    ...(reportType === "arm_down" ? { lane: lane ?? null } : {}),
     ...(supplier && reportType === "out_of_allocation"
       ? { supplier_id: supplier.supplier_id, supplier_name: supplier.name }
       : {}),
@@ -139,6 +145,8 @@ type OutageRow = {
   supplier_id?: string | null;
   supplier_name?: string | null;
   last_activity_at?: string | null;
+  rack_id?: string | null;
+  lane?: string | null;
 };
 
 export type ComposedOutageReport = {
@@ -161,44 +169,12 @@ export type ComposedOutageReport = {
   supplierName: string | null;
   /** Long line only: average wait (minutes) drivers logged through the delay button. */
   avgWaitMin?: number | null;
+  /** Arm down only: the lane number, and the rack's name when the terminal has more than one. */
+  lane?: string | null;
+  rackName?: string | null;
 };
 
-/** Deletes one report early, instead of waiting for its natural checkpoint
- * expiry -- only succeeds for the reporter's own report (RLS-enforced, see
- * the 20260829000000 migration); a stray call for someone else's report
- * simply deletes 0 rows. */
-export async function clearOutageReport(reportId: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from("terminal_outage_reports").delete().eq("report_id", reportId);
-  return { error: error ? error.message : null };
-}
-
-/**
- * Clears every active out_of_product report for this terminal+product,
- * regardless of who filed it -- used by RackProductStatusModal.tsx's own
- * "Mark Available" (STUD represents the terminal's own current physical
- * status, not any one driver's personal claim, so it should be able to
- * clear a peer's report too). Relies on the broader
- * terminal_outage_reports_delete_product_any RLS policy (see the
- * 20260906000000 migration) -- clearOutageReport's own reporter-only
- * policy alone wouldn't reach a report someone else filed. Deliberately
- * restricted to "out_of_product" only, even though the parameter exists
- * for clarity -- out_of_allocation is company-specific, not something
- * STUD (a physical-terminal-status tool) has any business clearing; no
- * caller should ever pass anything else.
- */
-export async function clearOutageReportsForProduct(
-  terminalId: string,
-  productId: string,
-  reportType: OutageReportType = "out_of_product"
-): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from("terminal_outage_reports")
-    .delete()
-    .eq("terminal_id", terminalId)
-    .eq("product_id", productId)
-    .eq("report_type", reportType);
-  return { error: error ? error.message : null };
-}
+export { clearOutageReport, clearOutageReportsForProduct } from "./outageClears";
 
 /**
  * Polls (every OUTAGE_POLL_MS) for currently-active outage reports at
@@ -231,7 +207,10 @@ export function useActiveOutageBanner(
   terminalId: string | null,
   effectiveUserId: string | null,
   // "all" skips the product filter (the Driver Dashboard before a plan exists).
-  plannedProductIds: Set<string> | "all" | null | undefined
+  plannedProductIds: Set<string> | "all" | null | undefined,
+  // Arm Down is specific to a rack and a product: `rackId` is the driver's rack (when known) and `armProducts` the
+  // products they plan to load, used when `plannedProductIds` is "all". Neither known = show every arm down.
+  armOpts?: { rackId?: string | null; armProducts?: Set<string> | null }
 ): {
   tickerMessage: string | null;
   reports: ComposedOutageReport[];
@@ -282,7 +261,7 @@ export function useActiveOutageBanner(
 
     const { data, error } = await supabase
       .from("terminal_outage_reports")
-      .select("report_id, product_id, report_type, company_id, reporter_user_id, truck_label, created_at, supplier_id, supplier_name, last_activity_at")
+      .select("report_id, product_id, report_type, company_id, reporter_user_id, truck_label, created_at, supplier_id, supplier_name, last_activity_at, rack_id, lane")
       .eq("terminal_id", terminalId)
       .gte("created_at", new Date(cutoffMs).toISOString())
       .order("created_at", { ascending: false });
@@ -298,7 +277,8 @@ export function useActiveOutageBanner(
     for (const r of data as OutageRow[]) {
       if (!outageIsActive(r.report_type, new Date(r.created_at).getTime(), nowMs, tz, r.last_activity_at ? new Date(r.last_activity_at).getTime() : null)) continue;
       if (!allProducts && !isTerminalWide(r.report_type) && !(r.product_id && planned.has(r.product_id))) continue;
-      const key = `${r.report_type}:${r.product_id ?? ""}:${r.supplier_id ?? r.supplier_name ?? ""}`;
+      if (r.report_type === "arm_down" && !armDownMatters(r, { rackId: armOpts?.rackId ?? null, products: allProducts ? armOpts?.armProducts ?? null : planned })) continue;
+      const key = r.report_type === "arm_down" ? `arm:${armDownKey(r)}` : `${r.report_type}:${r.product_id ?? ""}:${r.supplier_id ?? r.supplier_name ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
       rows.push(r);
@@ -327,6 +307,12 @@ export function useActiveOutageBanner(
     const companyIds = Array.from(new Set(rows.filter((r) => r.report_type !== "out_of_allocation").map((r) => r.company_id)));
     const reporterIds = Array.from(new Set(rows.filter((r) => r.report_type === "out_of_allocation").map((r) => r.reporter_user_id)));
 
+    // An arm down names its rack when the terminal has more than one.
+    const armRows = rows.filter((r) => r.report_type === "arm_down" && r.rack_id);
+    const racksRes: any = armRows.length ? await supabase.from("terminal_racks").select("rack_id, rack_name").eq("terminal_id", terminalId) : { data: [] };
+    const rackList: { rack_id: string; rack_name: string | null }[] = racksRes.data ?? [];
+    const rackNameOf = (id: string | null | undefined) => (id && rackList.length > 1 ? rackList.find((x) => x.rack_id === id)?.rack_name ?? null : null);
+
     const [companiesRes, namesRes]: any[] = await Promise.all([
       companyIds.length ? supabase.from("companies").select("company_id, company_name").in("company_id", companyIds) : Promise.resolve({ data: [] }),
       reporterIds.length ? supabase.rpc("get_display_names_full", { p_user_ids: reporterIds }) : Promise.resolve({ data: [] }),
@@ -351,7 +337,9 @@ export function useActiveOutageBanner(
       // Colors ride in the text (utils/tickerMarkup.ts): everything white except "reported … ago", which is gray.
       const age = `⟨reported ${outageAge(createdAtMs, nowMs)} ago⟩`;
       const lineName = shortName;
-      const tickerText = wide ? `${lineName}${r.report_type === "long_line" && waitMin != null ? ` · avg wait ⟦${waitMin}m⟧` : ""} · ${age}`
+      const rackName = r.report_type === "arm_down" ? rackNameOf(r.rack_id) : null;
+      const tickerText = r.report_type === "arm_down" ? `${armDownText({ lane: r.lane, productName: shortName, rackName })} · ${age}`
+        : wide ? `${lineName}${r.report_type === "long_line" && waitMin != null ? ` · avg wait ⟦${waitMin}m⟧` : ""} · ${age}`
         : isProduct ? `Out of ${shortName} · ${age}`
         : supplierName ? `No Allocation - ${supplierName} (${shortName}) · ${age}`
         : `OOA ${shortName} · ${age}`;
@@ -369,6 +357,8 @@ export function useActiveOutageBanner(
         createdAtMs,
         expiresAtMs: outageExpiresAtMs(r.report_type, createdAtMs, tz, r.last_activity_at ? new Date(r.last_activity_at).getTime() : null),
         avgWaitMin: r.report_type === "long_line" ? waitMin : null,
+        lane: r.report_type === "arm_down" ? r.lane ?? null : null,
+        rackName,
         canClear: !!effectiveUserId && (r.reporter_user_id === effectiveUserId || r.report_type !== "out_of_allocation"),
         supplierName,
       };
@@ -381,10 +371,11 @@ export function useActiveOutageBanner(
     // joined by " - ", Out of Allocation entries joined by " - ", the two
     // groups (when both present) joined by a wider "   ---   " separator.
     const terminalPart = composed.filter((c) => isTerminalWide(c.reportType)).map((c) => c.tickerText).join(" - ");
+    const armPart = composed.filter((c) => c.reportType === "arm_down").map((c) => c.tickerText).join(" - ");
     const productPart = composed.filter((c) => c.reportType === "out_of_product").map((c) => c.tickerText).join(" - ");
     const allocationPart = composed.filter((c) => c.reportType === "out_of_allocation").map((c) => c.tickerText).join(" - ");
-    setTickerMessage([terminalPart, productPart, allocationPart].filter(Boolean).join("   ---   ") || null);
-  }, [terminalId, timeZone, effectiveUserId, plannedProductIds, productFullById, productShortById]);
+    setTickerMessage([terminalPart, armPart, productPart, allocationPart].filter(Boolean).join("   ---   ") || null);
+  }, [terminalId, timeZone, effectiveUserId, plannedProductIds, productFullById, productShortById, armOpts?.rackId, armOpts?.armProducts]);
 
   useEffect(() => {
     fetchAndCompose();
@@ -420,14 +411,16 @@ export async function reportDelayIssue(args: {
   companyId: string;
   userId: string;
   truckLabel: string;
+  lane?: string | null;
 }): Promise<void> {
   const choice = args.delayChoice ?? "";
   if (!choice.startsWith("issue:") || !args.terminalId) return;
   const code = choice.slice("issue:".length) as OutageReportType;
-  if (!["out_of_product", "out_of_allocation", "long_line", "terminal_issue", "rack_down"].includes(code)) return;
+  if (!["out_of_product", "out_of_allocation", "long_line", "terminal_issue", "rack_down", "arm_down"].includes(code)) return;
+  if (code === "arm_down" && !args.lane) return; // an arm down is only a warning with its lane
   const { error } = await submitOutageReport({
     terminalId: args.terminalId, selectedRackId: args.rackId, productIds: [...new Set(args.productIds)],
-    reportType: code, companyId: args.companyId, userId: args.userId, truckLabel: args.truckLabel,
+    reportType: code, companyId: args.companyId, userId: args.userId, truckLabel: args.truckLabel, lane: args.lane ?? null,
   });
   if (error) console.warn("[trips] delay issue report failed (non-fatal):", error);
 }

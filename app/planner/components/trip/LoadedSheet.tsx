@@ -13,7 +13,7 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { calculateNetGallons, netMethodForProduct } from "@/lib/trips/netGallons";
 import {
   defaultStepTimes,
-  delayMinutes,
+  minutesAtRack,
   needsDelayReason,
   timesProblem,
   type LoadedCompartmentEdit,
@@ -159,7 +159,7 @@ export function LoadedSheet({
       return next;
     }));
 
-  const delayNeeded = needsDelayReason(delayMinutes(times.arrivedAt, times.beginAt), settings.loading_delay_threshold_minutes);
+  const delayNeeded = needsDelayReason(minutesAtRack(times.arrivedAt, times.leftAt), settings.loading_delay_threshold_minutes);
   const totals = useMemo(() => rows.reduce(
     (a, r) => ({ gross: a.gross + (numOrNull(r.gross) ?? 0), net: a.net + (numOrNull(r.net) ?? 0) }),
     { gross: 0, net: 0 },

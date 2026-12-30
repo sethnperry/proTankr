@@ -9,7 +9,7 @@
 import { activePickup } from "../trips/tripFlow.ts";
 import type { TripPickupRow, TripRow } from "../trips/types.ts";
 
-export type ReportType = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down";
+export type ReportType = "out_of_product" | "out_of_allocation" | "long_line" | "terminal_issue" | "rack_down" | "arm_down";
 
 export type ActiveReport = {
   reportId: string;
@@ -65,6 +65,7 @@ export function productsForPickup(p: TripPickupRow, plannedByLoad: Map<string, s
 }
 
 function touches(r: ActiveReport, products: string[]): Severity | null {
+  if (r.type === "arm_down") return null; // one lane is down, the product still loads: drivers are told, it isn't a conflict
   if (TERMINAL_WIDE.includes(r.type)) return "hit";
   // Allocation reports are company-only already (RLS); a supplier cutoff
   // usually hits every load from that supplier, so treat it as a hit when

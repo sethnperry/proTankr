@@ -8,13 +8,14 @@
 export type NewReport = {
   reportId: string; terminalId: string; type: string; productId: string | null;
   supplierName: string | null; companyId: string; reporterUserId: string | null;
+  lane?: string | null;
 };
 export type HeadedTruck = {
   userId: string; companyId: string; terminalId: string; products: string[];
 };
 export type ReportPush = { reportId: string; userId: string };
 
-const WIDE = new Set(["long_line", "terminal_issue"]);
+const WIDE = new Set(["long_line", "terminal_issue", "rack_down"]);
 
 export function planReportPushes(reports: NewReport[], trucks: HeadedTruck[]): ReportPush[] {
   const out: ReportPush[] = [];
@@ -33,6 +34,8 @@ export function planReportPushes(reports: NewReport[], trucks: HeadedTruck[]): R
 export function reportPushText(r: NewReport, productName: string | null): string {
   if (r.type === "long_line") return "Long line";
   if (r.type === "terminal_issue") return "Terminal issue";
+  if (r.type === "rack_down") return "Rack down";
+  if (r.type === "arm_down") return `Arm down${r.lane ? ` · Lane ${r.lane}` : ""}${productName ? ` · ${productName}` : ""}`;
   if (r.type === "out_of_allocation") return r.supplierName ? `No allocation · ${r.supplierName}${productName ? ` (${productName})` : ""}` : `Out of allocation${productName ? ` · ${productName}` : ""}`;
   return `Out of ${productName ?? "a product"}`;
 }

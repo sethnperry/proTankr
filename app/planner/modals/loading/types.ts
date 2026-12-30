@@ -27,6 +27,8 @@ export type TripLoadExtras = {
   times?: StepTimes;
   delayReasonId?: string | null;
   delayNote?: string | null;
+  /** Arm Down picked as the delay reason: the lane and the products it loads (empty = the whole load). */
+  armDown?: { lane: string; productIds: string[] };
   odometer?: number | null;
   signed?: boolean;
 };

@@ -6,9 +6,11 @@
 
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import React, { useEffect, useRef, useState } from "react";
-import { delayMinutes, needsDelayReason, type StepTimes } from "@/lib/trips/tripFlow";
+import { delayMinutes, minutesAtRack, needsDelayReason, type StepTimes } from "@/lib/trips/tripFlow";
 import type { DelayReason } from "@/lib/trips/useTripData";
-import { TERMINAL_ISSUES, issueChoiceValue } from "@/lib/trips/terminalIssues";
+import { ARM_DOWN_ISSUE, TERMINAL_ISSUES, issueChoiceValue } from "@/lib/trips/terminalIssues";
+import { armDownText, armNote, parseArmNote } from "@/lib/trips/armDown";
+import { ArmDownSheet, type ArmDownProduct } from "../ArmDownSheet";
 
 export const muted = "rgba(255,255,255,0.5)";
 
@@ -87,8 +89,11 @@ export function TimesEditor({ times, onChange, beginLabel }: {
   );
 }
 
-// Delay line + required reason when over the company threshold (§5).
-export function DelayReasonField({ times, threshold, reasons, kind, reasonId, note, onChange }: {
+// Delay line + required reason when over the company threshold (§5). A loading reason is asked on the total time at the
+// rack (Arrive to Finish Loading); a delivery's on the wait before Begin.
+export const ARM_CHOICE = issueChoiceValue(ARM_DOWN_ISSUE.code);
+
+export function DelayReasonField({ times, threshold, reasons, kind, reasonId, note, onChange, armProducts }: {
   times: StepTimes;
   threshold: number;
   reasons: DelayReason[];
@@ -96,41 +101,58 @@ export function DelayReasonField({ times, threshold, reasons, kind, reasonId, no
   reasonId: string | null;
   note: string;
   onChange: (reasonId: string | null, note: string) => void;
+  /** The products on this load. Given = Arm Down is offered (it asks the lane, and the product on a split load). */
+  armProducts?: ArmDownProduct[];
 }) {
-  const mins = delayMinutes(times.arrivedAt, times.beginAt);
+  const mins = kind === "loading" ? minutesAtRack(times.arrivedAt, times.leftAt) : delayMinutes(times.arrivedAt, times.beginAt);
   const need = needsDelayReason(mins, threshold);
   const opts = reasons.filter((r) => r.kind === kind && r.is_active);
   // Loading delays lead with the shared terminal issues (they also warn other
   // drivers); the company's own reasons follow.
   const issues = kind === "loading" ? TERMINAL_ISSUES : [];
+  const [armOpen, setArmOpen] = useState(false);
+  const arm = reasonId === ARM_CHOICE ? parseArmNote(note) : null;
+  const nameOf = (id: string) => armProducts?.find((p) => p.productId === id)?.name ?? null;
   return (
     <div style={{ marginTop: 4 }}>
       <div style={{ fontSize: 13, color: need ? "#fbbf24" : muted }}>
-        {kind === "loading" ? "Loading" : "Delivery"} delay: {mins == null ? "—" : `${mins} min`}
+        {kind === "loading" ? "Time at the rack" : "Delivery delay"}: {mins == null ? "—" : `${mins} min`}
         {need ? ` (over ${threshold} min, reason required)` : ""}
       </div>
       {need && (
         <div style={{ marginTop: 8 }}>
           <div style={{ marginBottom: 8 }}>
-            <CustomSelect value={reasonId ?? "__other__"} onChange={(v) => onChange(v === "__other__" ? null : v, note)}
+            <CustomSelect value={reasonId ?? "__other__"} onChange={(v) => { if (v === ARM_CHOICE) return setArmOpen(true); onChange(v === "__other__" ? null : v, note); }}
               options={[
                 ...issues.map((t) => ({ value: issueChoiceValue(t.code), label: t.label })),
+                ...(armProducts ? [{ value: ARM_CHOICE, label: ARM_DOWN_ISSUE.label }] : []),
                 ...opts.map((r) => ({ value: r.reason_id, label: r.label })),
                 { value: "__other__", label: "Other" },
               ]} />
           </div>
+          {arm && (
+            <button type="button" onClick={() => setArmOpen(true)} style={{ ...fieldInput, textAlign: "left", cursor: "pointer", fontWeight: 700 }}>
+              {armDownText({ lane: arm.lane, productName: arm.productIds.map(nameOf).filter(Boolean).join(", ") || null })} · change
+            </button>
+          )}
           {reasonId == null && (
             <input value={note} onChange={(e) => onChange(null, e.target.value)} placeholder="What held you up?" style={fieldInput} />
           )}
         </div>
       )}
+      {armProducts && (
+        <ArmDownSheet open={armOpen} products={armProducts} initialLane={arm?.lane ?? ""} onCancel={() => setArmOpen(false)}
+          onDone={(r) => { setArmOpen(false); onChange(ARM_CHOICE, armNote(r.lane, r.productIds)); }} />
+      )}
     </div>
   );
 }
 
-// True when the delay reason is satisfied.
-export function delayReasonOk(times: StepTimes, threshold: number, reasonId: string | null, note: string): boolean {
-  if (!needsDelayReason(delayMinutes(times.arrivedAt, times.beginAt), threshold)) return true;
+// True when the delay reason is satisfied (an arm down also needs its lane).
+export function delayReasonOk(times: StepTimes, threshold: number, reasonId: string | null, note: string, kind: "loading" | "delivery" = "loading"): boolean {
+  const mins = kind === "loading" ? minutesAtRack(times.arrivedAt, times.leftAt) : delayMinutes(times.arrivedAt, times.beginAt);
+  if (!needsDelayReason(mins, threshold)) return true;
+  if (reasonId === ARM_CHOICE) return parseArmNote(note) != null;
   return !!reasonId || note.trim().length > 0;
 }
 

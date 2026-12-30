@@ -19,6 +19,7 @@ import {
   confirmLoaded,
   defaultStepTimes,
   delayMinutes,
+  minutesAtRack,
   finishDelivery,
   handoffCandidate,
   markCompartmentsCleaned,
@@ -624,4 +625,12 @@ test("pumped transfer: the receiving trip gets a transfer pickup and loads under
   const orders = b.s.list("trip_orders", () => true);
   assert.equal(usedOrderNumbers(trips, orders, b.trip.trip_id).has("4471"), false);
   assert.deepEqual(openTransferLines([{ kind: "trailer", status: "fueled", transfer_id: null }, { kind: "tank", status: "fueled" }, { kind: "trailer", status: "fueled", transfer_id: "x" }]).length, 1);
+});
+
+test("the loading reason is asked on the total time at the rack", () => {
+  const arrived = "2026-12-30T14:00:00Z", left = "2026-12-30T14:55:00Z";
+  assert.equal(minutesAtRack(arrived, left), 55);
+  assert.equal(needsDelayReason(minutesAtRack(arrived, left), 30), true, "55 minutes in total is over a 30 minute limit, even if Begin came right after Arrive");
+  assert.equal(needsDelayReason(minutesAtRack(arrived, "2026-12-30T14:25:00Z"), 30), false);
+  assert.equal(minutesAtRack(arrived, null), null);
 });

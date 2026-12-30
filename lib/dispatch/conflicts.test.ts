@@ -64,3 +64,8 @@ test("a truck that gets there after the report expires is not held up by it", ()
   // Everyone arrives after it expires: no friction at all.
   assert.equal(findConflicts([trips[1]], [rep({ type: "out_of_allocation", productId: null, expiresAtMs: midnight })], new Map(), eta).length, 0);
 });
+
+test("an arm down is a warning to drivers, not a dispatch conflict", () => {
+  const trips = [f("a", { pickups: [pk({ planned_comps: [{ comp_number: 1, product_id: "D2" }] })] })];
+  assert.equal(findConflicts(trips, [rep({ type: "arm_down" })], new Map()).length, 0);
+});

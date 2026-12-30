@@ -25,6 +25,7 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { clearOutageReport, type ComposedOutageReport } from "../hooks/useTerminalOutageReports";
 import { hhmmInTimeZone, outageAge } from "../utils/dates";
 import { productColorFor } from "../utils/productColor";
+import { armDownText } from "@/lib/trips/armDown";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../cards/cardTheme";
 
 function ReportRow({ report, timeZone, onClear, clearing }: {
@@ -41,7 +42,9 @@ function ReportRow({ report, timeZone, onClear, clearing }: {
   const topLine = report.reportType !== "out_of_allocation"
     ? report.personLabel
     : `${report.personLabel} Truck ${report.truckLabel}`;
-  const productLine = report.reportType === "out_of_product"
+  const productLine = report.reportType === "arm_down"
+    ? armDownText({ lane: report.lane, productName: report.productName, rackName: report.rackName })
+    : report.reportType === "out_of_product"
     ? `Terminal Out of ${report.productName}`
     : report.reportType === "out_of_allocation"
       ? (report.supplierName ? `No Allocation - ${report.supplierName} (${report.productName})` : `OOA ${report.productName}`)
@@ -110,6 +113,7 @@ export default function TerminalOutageDetailModal({
   }
 
   const terminalReports = reports.filter((r) => r.reportType === "long_line" || r.reportType === "terminal_issue" || r.reportType === "rack_down");
+  const armReports = reports.filter((r) => r.reportType === "arm_down");
   const productReports = reports.filter((r) => r.reportType === "out_of_product");
   const allocationReports = reports.filter((r) => r.reportType === "out_of_allocation");
 
@@ -128,6 +132,16 @@ export default function TerminalOutageDetailModal({
                   Terminal
                 </div>
                 {terminalReports.map((r) => (
+                  <ReportRow key={r.reportId} report={r} timeZone={timeZone} onClear={handleClear} clearing={clearingId === r.reportId} />
+                ))}
+              </div>
+            )}
+            {armReports.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: "rgba(255,255,255,0.4)", letterSpacing: 0.5, textTransform: "uppercase" as const }}>
+                  Arm down
+                </div>
+                {armReports.map((r) => (
                   <ReportRow key={r.reportId} report={r} timeZone={timeZone} onClear={handleClear} clearing={clearingId === r.reportId} />
                 ))}
               </div>

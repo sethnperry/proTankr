@@ -29,6 +29,7 @@ export function TripStepOverlays({ m }: { m: LoadingModel }) {
     setTripStepError,
     setTripTimes,
     trip,
+    productNameById,
     tripNote,
     tripOdometer,
     tripReasonId,
@@ -84,6 +85,7 @@ export function TripStepOverlays({ m }: { m: LoadingModel }) {
             threshold={trip.settings.loading_delay_threshold_minutes}
             reasons={trip.reasons}
             kind="loading"
+            armProducts={[...new Set(seqGroups.map((g) => g.productId))].map((id) => ({ productId: id, name: productNameById.get(id) ?? "Product" }))}
             reasonId={tripReasonId}
             note={tripNote}
             onChange={(id, n) => {

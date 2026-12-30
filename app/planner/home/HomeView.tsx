@@ -3,6 +3,7 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
+import { laneNoteText } from "@/lib/trips/armDown";
 import { TripsMenuSheet, type TripsMenuRow } from "../components/trip/TripsMenuSheet";
 import { EditMoveSheet } from "../components/trip/EditMoveSheet";
 import { CancelDispatchedSheet } from "../components/trip/CancelDispatchedSheet";
@@ -96,6 +97,7 @@ import { getTripSplash } from "@/lib/trips/tripSplash";
 
 import { SplashPlanSheet } from "../components/trip/SplashPlanSheet";
 import { productColorFor } from "../utils/productColor";
+import { outageAge } from "../utils/dates";
 import { TripCardView } from "../components/trip/TripCardView";
 import { deliveryRows, pickupRows } from "@/lib/trips/cardRows";
 import { PickupOrderSheet } from "../components/trip/OrderChooser";
@@ -1385,6 +1387,23 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           );
           return (
             <>
+              {(() => {
+                // An arm down is specific to this rack and the products you load, so it is plain here: don't pull into that lane.
+                const arms = rackAlerts.reports.filter((r) => r.reportType === "arm_down");
+                if (!arms.length) return null;
+                return (
+                  <div style={{ padding: "12px 14px", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.6)", marginBottom: 8 }}>
+                    <div style={{ ...cap, color: "#f87171" }}>Arm down</div>
+                    {arms.map((r) => (
+                      <div key={r.reportId} style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 6 }}>
+                        <span className="dash-num" style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>Lane {r.lane ?? "?"}</span>
+                        <span style={{ fontSize: 14, fontWeight: 700, flex: 1, minWidth: 0, color: productColorFor(r.productName) }}>{r.productName}{r.rackName ? ` · ${r.rackName}` : ""}</span>
+                        <span style={{ fontSize: 12, color: muted }}>{outageAge(r.createdAtMs, Date.now())} ago</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
               {arrivalPickup?.arrived_at && (
                 <div style={{ padding: "12px 14px", background: "#0f0f10", border: `1px solid ${hair}`, marginBottom: 4 }}>
                   <div style={{ ...cap }}>Arrived</div>
@@ -1437,18 +1456,18 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         open={rackDelayOpen}
         products={rackStatus.products.map((r: any) => ({ productId: String(r.product_id), name: productInfo(String(r.product_id)).name }))}
         onClose={() => setRackDelayOpen(false)}
-        onSubmit={async (code, productIds) => {
+        onSubmit={async (code, productIds, lane) => {
           const pk = arrivalPickup;
           if (!userId || !pk) return "No rack arrival to delay.";
           if (!readRunningDelay(userId)) {
-            const d: RunningDelay = { tripId: pk.trip_id, leg: "at_rack", code, note: null, startedAt: new Date().toISOString(), pickupId: pk.pickup_id, deliveryId: null };
+            const d: RunningDelay = { tripId: pk.trip_id, leg: "at_rack", code, note: lane ? laneNoteText(lane) : null, startedAt: new Date().toISOString(), pickupId: pk.pickup_id, deliveryId: null };
             const started = store ? recordDelayStart(store, userId, d) : d;
             writeRunningDelay(userId, started);
             setRunningDelay(started);
             void syncNow();
           }
           if (pk.terminal_id && companyId) {
-            const r = await submitOutageReport({ terminalId: String(pk.terminal_id), selectedRackId: pk.rack_id ?? null, productIds, reportType: code as OutageReportType, companyId, userId, truckLabel: equipment.currentTruckName ?? "" });
+            const r = await submitOutageReport({ terminalId: String(pk.terminal_id), selectedRackId: pk.rack_id ?? null, productIds, reportType: code as OutageReportType, lane: lane ?? null, companyId, userId, truckLabel: equipment.currentTruckName ?? "" });
             if (r.error) return "The delay started, but the warning to other drivers didn't go out. Try again from the Terminal sheet.";
           }
           return null;

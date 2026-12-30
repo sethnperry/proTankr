@@ -8,6 +8,7 @@
 
 import { stampFinishLoading, readFinishLoading, clearFinishLoading } from "@/lib/trips/finishStamp";
 import { undoBeginPickup } from "@/lib/trips/tripFlow";
+import { laneNoteText } from "@/lib/trips/armDown";
 import { newId } from "@/lib/trips/tripStore";
 import { StampQuestion, stampClock } from "../components/StampQuestion";
 import { useEffect, useState } from "react";
@@ -93,14 +94,14 @@ export default function PlanReviewFlow() {
     if (pickup) store.put("trip_pickups", { pickup_id: pickup.pickup_id, begin_at: at });
     setRackDelayStartedAt(null);
   };
-  const startRackDelay = async (code: any, productIds: string[]): Promise<string | null> => {
+  const startRackDelay = async (code: any, productIds: string[], lane?: string): Promise<string | null> => {
     const pickup = tripPickup ?? tripWaitingPickup ?? null;
     if (effectiveUserId && pickup && !readRunningDelay(effectiveUserId)) {
-      const d: RunningDelay = { tripId: pickup.trip_id, leg: "at_rack", code, note: null, startedAt: new Date().toISOString(), pickupId: pickup.pickup_id, deliveryId: null };
+      const d: RunningDelay = { tripId: pickup.trip_id, leg: "at_rack", code, note: lane ? laneNoteText(lane) : null, startedAt: new Date().toISOString(), pickupId: pickup.pickup_id, deliveryId: null };
       writeRunningDelay(effectiveUserId, d);
       try { window.dispatchEvent(new Event("protankr:delay")); } catch { /* not a browser */ }
     }
-    const r = await handleSubmitOutageReport(code, productIds);
+    const r = await handleSubmitOutageReport(code, productIds, undefined, null, lane);
     return r?.error ? "The delay started, but the warning to other drivers didn't go out. Try again from the Terminal sheet." : null;
   };
 
