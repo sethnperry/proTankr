@@ -166,6 +166,8 @@ export function buildPtd(input: PtdInput, names: PtdNames) {
         ? noLoadText(p.no_load_reason, p.no_load_note)
         : null,
       supplierSwitches: supplierSwitches(input.events, p.pickup_id),
+      // Who it was loaded from at this rack (one name, or several on a split load), shown beside the rack.
+      suppliers: [...new Set(loads.filter((c) => c.pickup_id === p.pickup_id).map((c) => (c.supplier ?? "").trim()).filter(Boolean))],
     }));
 
   // What went where at one delivery: each compartment to its tank, with that

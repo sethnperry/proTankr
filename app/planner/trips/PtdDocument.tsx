@@ -213,7 +213,7 @@ export function PtdDocument({ ptd, truckName, trailerName, print = false }: {
       {ptd.pickups.map((p) => (
         <div key={p.pickupId} style={{ ...box, padding: "5px 8px", marginBottom: 4 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-            <b style={{ overflowWrap: "anywhere" }}>{p.name}</b>
+            <span style={{ overflowWrap: "anywhere" }}><b>{p.name}</b>{p.suppliers.length > 0 && <span style={{ color: faint }}> · Supplier {p.suppliers.join(", ")}</span>}</span>
             {p.odometer != null && <span style={{ color: faint, whiteSpace: "nowrap" }}>Odometer {p.odometer.toLocaleString("en-US")}</span>}
           </div>
           {p.noLoad && <div style={{ fontWeight: 700, color: "#b45309" }}>Couldn&apos;t load: {p.noLoadReason}</div>}

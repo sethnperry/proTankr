@@ -41,7 +41,7 @@ export function drawPtd(d: PdfDoc, ptd: Ptd, o: { truckName?: string | null; tra
 
   d.heading("Pickups");
   for (const p of ptd.pickups) {
-    d.kv(`${p.name}:`, p.noLoad
+    d.kv(`${p.name}${p.suppliers.length ? ` (Supplier ${p.suppliers.join(", ")})` : ""}:`, p.noLoad
       ? `Couldn't load. ${p.noLoadReason ?? ""}`
       : `arrived ${hm(p.arrivedAt, tz)}, began ${hm(p.beginAt, tz)}, departed ${hm(p.leftAt, tz)}${p.delayReason || p.delayNote ? `. Delay: ${p.delayReason ?? p.delayNote}` : ""}`);
   }

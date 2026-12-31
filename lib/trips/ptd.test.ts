@@ -207,3 +207,24 @@ test("the document shows the saved running delay once, even when the phone also 
   );
   assert.equal(ptd.delays.length, 1);
 });
+
+test("each pickup lists the supplier it loaded from; a rack with no load lists none", () => {
+  const base = { trip_id: trip.trip_id, pickup_type: "terminal" as const, terminal_id: null, rack_id: null, city: "Tampa", state: "FL",
+    odometer: null, delay_reason_id: null, delay_note: null, load_id: null };
+  const ptd = buildPtd(
+    {
+      trip,
+      orders: [],
+      pickups: [
+        { ...base, pickup_id: "p0", seq: 1, name: "Marathon", arrived_at: "2026-10-10T09:50:00Z", begin_at: null, left_at: "2026-10-10T10:20:00Z", outcome: "no_load", no_load_reason: "long_line", no_load_note: null },
+        { ...base, pickup_id: "p1", seq: 2, name: "Citgo", arrived_at: "2026-10-10T10:35:00Z", begin_at: "2026-10-10T10:45:00Z", left_at: "2026-10-10T11:00:00Z", outcome: "loaded" },
+      ],
+      deliveries: [],
+      compLoads: [cl({ comp_number: 1, supplier: "Atlas - MO" }), cl({ comp_number: 2, supplier: "Atlas - MO" }), cl({ comp_number: 3, supplier: "Motiva", compartment_load_id: "3" }), cl({ comp_number: 4, supplier: null, compartment_load_id: "4" })],
+      tanks: [], events: [],
+    },
+    { product: () => "Diesel", delivery: () => "", driver: () => "Seth", delayReason: () => null },
+  );
+  assert.deepEqual(ptd.pickups[0].suppliers, []);
+  assert.deepEqual(ptd.pickups[1].suppliers, ["Atlas - MO", "Motiva"]);
+});
