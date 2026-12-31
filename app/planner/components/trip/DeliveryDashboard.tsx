@@ -1658,7 +1658,7 @@ export function DeliveryDashboard({
         );
       })()}
 
-      <BioBlendSheet open={bioOpen} comps={bioPicks} slots={[...new Set([...trailerComps.map((c) => c.comp_number), ...delivered.map((c) => c.comp_number)])].sort((a, b) => a - b)}
+      <BioBlendSheet open={bioOpen} comps={bioPicks}
           onSave={(m) => setBio((cur) => { const next = { ...cur }; for (const c of bioComps) next[c.compartment_load_id] = m[c.compartment_load_id] != null ? String(m[c.compartment_load_id]) : ""; return next; })}
           onClose={() => setBioOpen(false)} />
 

@@ -30,36 +30,24 @@ const gal = (n: number) => `${Math.round(n).toLocaleString("en-US")} gal`;
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const primary: React.CSSProperties = { width: "100%", padding: "18px 0", fontSize: 18, fontWeight: 800, background: "#fff", color: "#000", border: "none", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.06em" };
 
-/** One card per BOL: "BOL# 5186517 · 3608/--/4300", every trailer compartment in order, "--" for ones not on that BOL.
- *  Gallons are in the product's color. Helps with blending bio and the like. */
-export function BolCard({ slots, comps }: { slots: number[]; comps: DropComp[] }) {
+/** One card per BOL, the number big so it can be read at the blender. */
+export function BolCard({ comps }: { comps: DropComp[] }) {
   if (!comps.length) return null;
   const keys: (string | null)[] = [];
   for (const c of comps) if (!keys.includes(c.bol)) keys.push(c.bol);
   return (
     <div style={{ marginBottom: 12 }}>
       {keys.map((bol) => (
-        <div key={bol ?? "none"} style={{ padding: "12px 14px", background: "#0f0f10", border: `1px solid ${hair}`, marginBottom: 6, display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: muted }}>{bol ? `BOL# ${bol}` : "No BOL#"}</span>
-          <span style={{ color: muted }}>·</span>
-          <span className="dash-num" style={{ fontSize: 18, fontWeight: 800 }}>
-            {slots.map((n, i) => {
-              const c = comps.find((x) => x.n === n && x.bol === bol);
-              return (
-                <React.Fragment key={n}>
-                  {i > 0 && <span style={{ color: muted, fontWeight: 600 }}>/</span>}
-                  <span style={{ color: c ? c.color : muted }}>{c ? Math.round(c.gallons).toLocaleString("en-US").replace(/,/g, "") : "--"}</span>
-                </React.Fragment>
-              );
-            })}
-          </span>
+        <div key={bol ?? "none"} style={{ padding: "14px 14px", background: "#0f0f10", border: `1px solid ${hair}`, marginBottom: 6, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, fontWeight: 800, color: muted }}>{bol ? "BOL#" : "No BOL#"}</span>
+          {bol && <span className="dash-num" style={{ fontSize: 28, fontWeight: 800, color: "#fff", wordBreak: "break-all" }}>{bol}</span>}
         </div>
       ))}
     </div>
   );
 }
 
-export function DropSiteSheet({ open, siteName, arrivedAt, beganAt, board, products, comps = [], slots = [], delay, notes, avg, sop, onBegin, onFinish, onBioSave, onUndoArrival, onUndoBegin, onClose }: {
+export function DropSiteSheet({ open, siteName, arrivedAt, beganAt, board, products, comps = [], delay, notes, avg, sop, onBegin, onFinish, onBioSave, onUndoArrival, onUndoBegin, onClose }: {
   open: boolean; siteName: string; arrivedAt: string; beganAt: string | null;
   /** The site board (other trucks, recent drops), drawn by the page. */
   board: React.ReactNode;
@@ -185,7 +173,7 @@ export function DropSiteSheet({ open, siteName, arrivedAt, beganAt, board, produ
         onKeep={() => { setLeaveAsk(false); onClose(); }}
         onUndo={() => { setLeaveAsk(false); if (beganAt) onUndoBegin(); else onUndoArrival(); }}
         onStay={() => setLeaveAsk(false)} />
-      <BioBlendSheet open={open && bioOpen} comps={bioComps} slots={slots.length ? slots : [...new Set(comps.map((c) => c.n))].sort((a, b) => a - b)}
+      <BioBlendSheet open={open && bioOpen} comps={bioComps}
         onSave={(m) => onBioSave?.(m)} onClose={() => setBioOpen(false)} />
       <ValueEntryOverlay
         open={open && !!beganAt && !!cur}

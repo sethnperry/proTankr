@@ -14,8 +14,8 @@ const hair = "rgba(255,255,255,0.12)";
 
 export type BioComp = DropComp & { id: string; code: string; diesel: boolean; bio: string };
 
-export function BioBlendSheet({ open, comps, slots, onSave, onClose }: {
-  open: boolean; comps: BioComp[]; slots: number[];
+export function BioBlendSheet({ open, comps, onSave, onClose }: {
+  open: boolean; comps: BioComp[];
   /** Bio gallons by compartment_load_id; a compartment with none entered is left out. */
   onSave: (bio: Record<string, number>) => void; onClose: () => void;
 }) {
@@ -33,7 +33,7 @@ export function BioBlendSheet({ open, comps, slots, onSave, onClose }: {
       <button type="button" className="dash-press" onClick={save}
         style={{ width: "100%", padding: "16px 0", fontSize: 16, fontWeight: 800, background: "#fff", color: "#000", border: "none", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.06em" }}>Save</button>}>
       <div style={{ fontSize: 13, color: muted, marginBottom: 10 }}>Enter these in the blender, then type the bio gallons it prints for each compartment.</div>
-      <BolCard slots={slots} comps={comps} />
+      <BolCard comps={comps} />
       {diesel.length === 0 && <div style={{ color: muted, fontSize: 14 }}>No diesel aboard for this stop.</div>}
       {diesel.map((c) => {
         const bio = parseBio(v[c.id]);
