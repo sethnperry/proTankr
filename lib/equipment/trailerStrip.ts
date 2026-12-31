@@ -31,6 +31,18 @@ export function residueStands(lastLoadAt: string | null, lastWashAt: string | nu
   return Date.parse(lastWashAt) <= Date.parse(lastLoadAt);
 }
 
+/** An interior (tank) wash: when, and which compartments it covered (null = all of them). */
+export type InteriorWash = { at: string; comps: number[] | null };
+
+/**
+ * Whether what a compartment held in a load is still there. Only an interior wash newer than the load cleans it, and only
+ * the compartments that wash covered. A truck or trailer wash on the outside leaves the tanks as they were.
+ */
+export function residueStandsFor(comp: number, loadAt: string, washes: InteriorWash[]): boolean {
+  const t = Date.parse(loadAt);
+  return !washes.some((w) => Date.parse(w.at) > t && (w.comps == null || w.comps.length === 0 || w.comps.includes(comp)));
+}
+
 /** Compartment segments from a trailer's sizes plus what is in each compartment right now. */
 export function segsFor(
   sizes: { comp: number; size: number | null }[] | undefined,

@@ -5,7 +5,7 @@
 // board and the dispatch live board, so both draw the same bird's-eye tab.
 
 import { supabase } from "@/lib/supabase/client";
-import { residueStands } from "./trailerStrip";
+import { residueStandsFor, type InteriorWash } from "./trailerStrip";
 
 export type TrailerCompSizes = Record<string, { comp: number; size: number | null }[]>;
 export type TrailerResidue = Record<string, Record<number, string>>;
@@ -39,18 +39,17 @@ export async function fetchTrailerResidue(ids: string[]): Promise<{ sizes: Trail
       loadsBy.set(tid, ((data ?? []) as { load_id: string; completed_at: string }[]).map((r) => ({ loadId: r.load_id, at: r.completed_at })));
     }));
   }
-  const lastWash = new Map<string, string>();
+  // Only an interior wash cleans a tank: an exterior wash of the trailer says nothing about what is inside.
+  const washes = new Map<string, InteriorWash[]>();
   for (const part of chunk(ids, 80)) {
-    const { data } = await supabase.from("wash_records").select("trailer_id, washed_at").in("trailer_id", part).order("washed_at", { ascending: false }).limit(1000);
-    for (const r of (data ?? []) as { trailer_id: string | null; washed_at: string }[]) if (r.trailer_id && !lastWash.has(r.trailer_id)) lastWash.set(r.trailer_id, r.washed_at);
+    const { data } = await supabase.from("wash_records").select("trailer_id, washed_at, interior_comp_numbers").eq("wash_type", "interior").in("trailer_id", part).order("washed_at", { ascending: false }).limit(1000);
+    for (const r of (data ?? []) as { trailer_id: string | null; washed_at: string; interior_comp_numbers: number[] | null }[])
+      if (r.trailer_id) (washes.get(r.trailer_id) ?? washes.set(r.trailer_id, []).get(r.trailer_id)!).push({ at: r.washed_at, comps: r.interior_comp_numbers ? r.interior_comp_numbers.map(Number) : null });
   }
-  const recent = new Map<string, string[]>(); // trailer -> its newest standing loads, newest first
-  for (const [tid, arr] of loadsBy) {
-    const live = arr.sort((x, y) => y.at.localeCompare(x.at)).filter((l) => residueStands(l.at, lastWash.get(tid) ?? null)).slice(0, 40);
-    if (live.length) recent.set(tid, live.map((l) => l.loadId));
-  }
+  const recent = new Map<string, { loadId: string; at: string }[]>(); // trailer -> its newest loads, newest first
+  for (const [tid, arr] of loadsBy) if (arr.length) recent.set(tid, arr.sort((x, y) => y.at.localeCompare(x.at)).slice(0, 40));
   const byLoad = new Map<string, Record<number, string>>();
-  const loadIds = [...new Set([...recent.values()].flat())];
+  const loadIds = [...new Set([...recent.values()].flat().map((l) => l.loadId))];
   for (const part of chunk(loadIds, 80)) {
     const { data } = await supabase.from("load_lines").select("load_id, comp_number, product_id").in("load_id", part);
     for (const r of (data ?? []) as { load_id: string; comp_number: number; product_id: string | null }[])
@@ -59,7 +58,11 @@ export async function fetchTrailerResidue(ids: string[]): Promise<{ sizes: Trail
   const residue: TrailerResidue = {};
   for (const [tid, loads] of recent) {
     const per: Record<number, string> = {};
-    for (const id of loads) for (const [c, pid] of Object.entries(byLoad.get(id) ?? {})) if (per[Number(c)] == null) per[Number(c)] = pid;
+    // Per compartment: what the newest load put there, unless an interior wash since then covered that compartment.
+    for (const l of loads) for (const [c, pid] of Object.entries(byLoad.get(l.loadId) ?? {})) {
+      if (per[Number(c)] != null) continue;
+      if (residueStandsFor(Number(c), l.at, washes.get(tid) ?? [])) per[Number(c)] = pid;
+    }
     if (Object.keys(per).length) residue[tid] = per;
   }
   // What a driver told us a trailer last held (a handoff answer) wins over older logged loads, per compartment.
