@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DELAY_EVENT, DELAY_REASONS, delayEventPayload, delayReasonLabel, dropDelayMinutes, legForStep, loggedDelays, type RunningDelay } from "./delays.ts";
+import { DELAY_EVENT, DELAY_REASONS, customCode, delayEventPayload, delayReasonLabel, dropDelayMinutes, legForStep, loggedDelays, reasonsForLeg, standardLegEdit, type RunningDelay } from "./delays.ts";
 import type { TripEventRow } from "./types.ts";
 
 const running: RunningDelay = { tripId: "t", leg: "at_drop", code: "blocked_access", note: null, startedAt: "2026-10-23T12:00:00.000Z", pickupId: null, deliveryId: "d1" };
@@ -58,4 +58,24 @@ test("a delay logged at the drop explains the wait; road delays do not count", (
   assert.equal(unexplainedWait(a, b, 37), 8);
   assert.equal(unexplainedWait(a, b, 60), 0);
   assert.equal(unexplainedWait(a, null, 10), null);
+});
+
+
+test("a leg with no edits shows the standard list", () => {
+  assert.equal(reasonsForLeg("at_rack", null), DELAY_REASONS.at_rack);
+  assert.equal(reasonsForLeg("at_rack", { to_rack: [{ code: "traffic", label: "Traffic" }] }), DELAY_REASONS.at_rack);
+});
+
+test("an edited leg is renamed, hides what is hidden, and adds the company's own", () => {
+  const edit = standardLegEdit("at_drop").map((r) => (r.code === "no_fit" ? { ...r, label: "Load did not fit" } : r.code === "store_closed" ? { ...r, hidden: true } : r));
+  edit.push({ code: customCode("Waiting on the hose cart"), label: "Waiting on the hose cart" });
+  const shown = reasonsForLeg("at_drop", { at_drop: edit });
+  assert.ok(shown.some((r) => r.code === "no_fit" && r.label === "Load did not fit"));
+  assert.ok(!shown.some((r) => r.code === "store_closed"));
+  assert.equal(shown[shown.length - 1].label, "Waiting on the hose cart");
+});
+
+test("a company-written code reads back as its own words in history", () => {
+  assert.equal(delayReasonLabel(customCode("Waiting on the hose cart")), "Waiting on the hose cart");
+  assert.equal(delayReasonLabel("traffic"), "Traffic");
 });

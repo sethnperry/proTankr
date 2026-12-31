@@ -799,7 +799,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
         </div>
       )}
       {(delayLeg || hasTrips) && !openingPlanner && (
-        <DelayButton leg={delayLeg ? runningDelay?.leg ?? delayLeg : null} running={runningDelay} onStart={startDelay} onEnd={() => endDelay()}
+        <DelayButton overrides={settings.delay_button_reasons} leg={delayLeg ? runningDelay?.leg ?? delayLeg : null} running={runningDelay} onStart={startDelay} onEnd={() => endDelay()}
           menu={hasTrips ? { label: `Plan${tripsMenuRows.length > 1 ? ` (${tripsMenuRows.length})` : ""}`, onClick: () => setTripsMenuOpen(true) } : undefined}
           rackActions={canNoLoad ? { onAnotherRack: () => { setNoLoadErr(null); setNoLoadOpen(true); } } : undefined} />
       )}
@@ -1156,7 +1156,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
       )}
 
       {dutyStop && !arrival.suggest && (stopName || hopPickup) && delayLeg && (
-        <DutyStopCard stop={dutyStop} targetName={stopName ?? "the stop"} leg={delayLeg}
+        <DutyStopCard overrides={settings.delay_button_reasons} stop={dutyStop} targetName={stopName ?? "the stop"} leg={delayLeg}
           hop={hopPickup ? { rackName: hopPickup.name ?? "the rack" } : null}
           preset={dutyStop.answer} presetReason={dutyStop.reason} reportPosted={dutyStop.reported} onArrived={confirmDutyArrival} products={plannedProducts} onHop={hopToAnotherRack} onDelay={logDutyDelay} onDismiss={() => answerStop(dutyStop.at)} />
       )}
@@ -1798,7 +1798,7 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
               etaFor={() => null} canOpen={(tid) => fleet.trips.some((f) => f.trip.trip_id === tid && f.trip.driver_id === userId)}
               onOpenTrip={(tid) => { setDropSiteOpen(false); nav.go(`trip:${tid}`, `/planner/trips/${tid}`); }} />
           ) : null}
-          delay={<DelayButton leg="at_drop" running={runningDelay} onStart={startDelay} onEnd={() => endDelay()} />}
+          delay={<DelayButton overrides={settings.delay_button_reasons} leg="at_drop" running={runningDelay} onStart={startDelay} onEnd={() => endDelay()} />}
           notes={finishDeliveryRow.location_id ? <SiteNotes kind="location" id={finishDeliveryRow.location_id} mode="edit" userId={userId} /> : undefined}
           avg={<SiteAverage kind="location" id={finishDeliveryRow.location_id ?? null} />}
           sop={settings.sop_drop_begin?.trim() || DEFAULT_SOP_DROP}

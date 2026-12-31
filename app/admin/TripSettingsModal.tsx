@@ -17,6 +17,7 @@ import { DEFAULT_TRIP_SETTINGS, deliveryOffset, loadingOffset, type DelayReason,
 import { ARM_DOWN_ISSUE, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
 import { CarrierCard } from "./CarrierCard";
 import { TimeExceptions } from "./TimeExceptions";
+import { DelayButtonReasons } from "./DelayButtonReasons";
 import { useTimeAverages } from "./useTimeAverages";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
@@ -75,6 +76,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
   const [newLabel, setNewLabel] = useState<Record<string, string>>({});
   const [newCategory, setNewCategory] = useState<Record<string, string>>({});
   const averages = useTimeAverages(companyId, open);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -135,16 +137,59 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
     await load();
   };
 
+  const saveLabel = async (r: DelayReason, text: string) => {
+    const label = text.trim();
+    setEditing(null);
+    if (!label || label === r.label) return;
+    const { error } = await supabase.from("delay_reasons").update({ label }).eq("reason_id", r.reason_id);
+    if (error) return setMsg({ ok: false, text: error.message });
+    await load();
+  };
+  const move = async (kind: ReasonKind, r: DelayReason, dir: -1 | 1) => {
+    const list = reasons.filter((x) => x.kind === kind);
+    const i = list.findIndex((x) => x.reason_id === r.reason_id), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    const next = [...list]; [next[i], next[j]] = [next[j], next[i]];
+    // Number the whole list so equal sort_order values can't leave two rows swapping places.
+    const results = await Promise.all(next.map((x, k) => (x.sort_order === k + 1 ? null : supabase.from("delay_reasons").update({ sort_order: k + 1 }).eq("reason_id", x.reason_id))));
+    const bad = results.find((x) => x && x.error);
+    if (bad && bad.error) return setMsg({ ok: false, text: bad.error.message });
+    await load();
+  };
+  const remove = async (r: DelayReason) => {
+    const { error } = await supabase.from("delay_reasons").delete().eq("reason_id", r.reason_id);
+    if (!error) { setMsg({ ok: true, text: `"${r.label}" deleted.` }); return load(); }
+    // A trip already points at it: hide it instead, so those trips keep their reason.
+    if (/foreign key|violates|23503/i.test(error.message)) {
+      await supabase.from("delay_reasons").update({ is_active: false }).eq("reason_id", r.reason_id);
+      setMsg({ ok: true, text: `"${r.label}" was used on past trips, so it was hidden instead of deleted.` });
+      return load();
+    }
+    setMsg({ ok: false, text: error.message });
+  };
+
   const reasonList = (kind: ReasonKind) => {
     const list = reasons.filter((r) => r.kind === kind);
     return (
       <div style={card}>
         <div style={title}>{KIND_TITLE[kind]}</div>
         {list.length === 0 && <div style={{ fontSize: 13, color: muted, marginBottom: 8 }}>None yet. Drivers can still type a note.</div>}
-        {list.map((r) => (
-          <div key={r.reason_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", opacity: r.is_active ? 1 : 0.45 }}>
-            <span style={{ fontSize: 15, color: "#fff" }}>{r.label}{r.category ? <span style={{ fontSize: 12, color: muted, marginLeft: 8 }}>{categoryLabel(r.category)}</span> : null}</span>
-            <button type="button" onClick={() => void setActive(r, !r.is_active)} style={link}>{r.is_active ? "Hide" : "Show"}</button>
+        {list.length > 0 && <div style={{ fontSize: 12, color: muted, marginBottom: 6 }}>Tap a reason to rename it. A rename also changes the wording on past trips.</div>}
+        {list.map((r, i) => (
+          <div key={r.reason_id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", opacity: r.is_active ? 1 : 0.45 }}>
+            {editing?.id === r.reason_id ? (
+              <input autoFocus value={editing.text} onChange={(e) => setEditing({ id: r.reason_id, text: e.target.value })}
+                onBlur={() => void saveLabel(r, editing.text)} onKeyDown={(e) => { if (e.key === "Enter") void saveLabel(r, editing.text); if (e.key === "Escape") setEditing(null); }}
+                style={{ ...textInput, flex: 1, minWidth: 0 }} />
+            ) : (
+              <button type="button" onClick={() => setEditing({ id: r.reason_id, text: r.label })} style={{ ...link, flex: 1, minWidth: 0, textAlign: "left", fontSize: 15, color: "#fff", fontWeight: 400 }}>
+                {r.label}{r.category ? <span style={{ fontSize: 12, color: muted, marginLeft: 8 }}>{categoryLabel(r.category)}</span> : null}
+              </button>
+            )}
+            <button type="button" disabled={i === 0} onClick={() => void move(kind, r, -1)} aria-label="Move up" style={{ ...link, opacity: i === 0 ? 0.3 : 1 }}>↑</button>
+            <button type="button" disabled={i === list.length - 1} onClick={() => void move(kind, r, 1)} aria-label="Move down" style={{ ...link, opacity: i === list.length - 1 ? 0.3 : 1 }}>↓</button>
+            <button type="button" onClick={() => void setActive(r, !r.is_active)} style={{ ...link, width: 40 }}>{r.is_active ? "Hide" : "Show"}</button>
+            <button type="button" onClick={() => void remove(r)} aria-label={`Delete ${r.label}`} style={{ ...link, color: "#f87171", width: 46 }}>Delete</button>
           </div>
         ))}
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -236,6 +281,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
           warns your own drivers.
         </div>
       </div>
+      <DelayButtonReasons companyId={companyId} isAdmin={isAdmin} />
       {reasonList("loading")}
       {reasonList("delivery")}
       {reasonList("shift_explanation")}

@@ -83,6 +83,25 @@ export const DELAY_REASONS: Record<DelayLeg, DelayReasonOption[]> = {
   ],
 };
 
+/** A company-written delay reason. The label rides in the code, so history reads right wherever it is shown. */
+export const CUSTOM_PREFIX = "x:";
+export const customCode = (label: string): string => `${CUSTOM_PREFIX}${label.trim().slice(0, 60)}`;
+export const isCustomCode = (code: string | null | undefined): boolean => !!code && code.startsWith(CUSTOM_PREFIX);
+
+/** What a company saves when it edits a leg's list: every reason in order, built-ins renamed or hidden, its own added. */
+export type LegReasonEdit = { code: string; label: string; hidden?: boolean };
+export type LegOverrides = Partial<Record<DelayLeg, LegReasonEdit[]>>;
+
+/** The reasons the driver sees on this leg: the company's edited list if it has one, else the standard list. */
+export function reasonsForLeg(leg: DelayLeg, overrides?: LegOverrides | null): DelayReasonOption[] {
+  const mine = overrides?.[leg];
+  if (!mine || !mine.length) return DELAY_REASONS[leg];
+  return mine.filter((r) => !r.hidden && r.label.trim()).map((r) => ({ code: r.code, label: r.label.trim() }));
+}
+
+/** The standard list for a leg as an editable list. */
+export const standardLegEdit = (leg: DelayLeg): LegReasonEdit[] => DELAY_REASONS[leg].map((r) => ({ code: r.code, label: r.label }));
+
 export const OTHER_CODE = "other";
 
 /** Reasons a drop was held up, offered when the company hasn't written its own. Saved as the delay note (no id needed). */
@@ -109,6 +128,7 @@ export const INSTANT_CODES = new Set(["breakdown"]);
 export function delayReasonLabel(code: string | null | undefined, note?: string | null): string {
   if (!code) return note?.trim() || "Delay";
   if (code === OTHER_CODE) return note?.trim() || "Other";
+  if (isCustomCode(code)) return code.slice(CUSTOM_PREFIX.length);
   const fromTerminal = terminalIssueLabel(code);
   if (fromTerminal) return fromTerminal;
   for (const leg of Object.keys(DELAY_REASONS) as DelayLeg[]) {

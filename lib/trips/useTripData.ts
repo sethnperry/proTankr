@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { DeliveryLocation, LocationTank } from "./deliveryLocations";
 import type { TimeException } from "./timeLimits";
+import type { LegOverrides } from "./delays";
 
 export type TripSettings = {
   /** The one address that approves repair requests (Truck Down). */
@@ -44,6 +45,8 @@ export type TripSettings = {
   sop_drop_begin?: string | null;
   // Longer time limits for particular products, pump offs, above-ground tanks and sites (20261231010000). Absent = none.
   time_exceptions?: TimeException[];
+  // The company's own Delay button reasons per leg (20261231020000). Absent = the built-in lists.
+  delay_button_reasons?: LegOverrides | null;
 };
 
 export const DEFAULT_TRIP_SETTINGS: TripSettings = {

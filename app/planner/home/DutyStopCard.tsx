@@ -6,14 +6,15 @@
 // time once the truck's logs reach us.
 
 import React, { useEffect, useRef, useState } from "react";
-import { DELAY_REASONS, LEG_LABEL, OTHER_CODE, type DelayLeg } from "@/lib/trips/delays";
+import { LEG_LABEL, OTHER_CODE, reasonsForLeg, type DelayLeg, type LegOverrides } from "@/lib/trips/delays";
 import { DUTY_NAME } from "@/lib/trips/stopPrompt";
 import { OTHER_NO_LOAD_REASONS, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
 import { LOOK } from "./dashLook";
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-export function DutyStopCard({ stop, targetName, leg, hop, products = [], onArrived, onHop, onDelay, onDismiss, preset, presetReason, reportPosted }: {
+export function DutyStopCard({ overrides, stop, targetName, leg, hop, products = [], onArrived, onHop, onDelay, onDismiss, preset, presetReason, reportPosted }: {
+  overrides?: LegOverrides | null;
   stop: { at: string; code: string; resumedAt: string | null }; targetName: string; leg: DelayLeg;
   /** Set when the driver was at a rack and has driven elsewhere: the rack they left. */
   hop?: { rackName: string } | null;
@@ -88,7 +89,7 @@ export function DutyStopCard({ stop, targetName, leg, hop, products = [], onArri
       ) : (
         <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Not there yet. {LEG_LABEL[leg]} · what held you up?</div>
-          {[...DELAY_REASONS[leg].filter((r) => r.code !== "arm_down"), { code: OTHER_CODE, label: "Other" }].map((r) => ( // an arm down needs its lane: reported from Delay or Rack Delay
+          {[...reasonsForLeg(leg, overrides).filter((r) => r.code !== "arm_down"), { code: OTHER_CODE, label: "Other" }].map((r) => ( // an arm down needs its lane: reported from Delay or Rack Delay
             <button key={r.code} type="button" className="dash-press" onClick={() => onDelay(r.code, null)} style={{ ...btn, width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 6 }}>{r.label}</button>
           ))}
           {!hop && <button type="button" className="dash-press" onClick={onDismiss} style={{ ...btn, width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 6 }}>Nothing, just a stop</button>}

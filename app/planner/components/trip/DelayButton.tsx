@@ -7,7 +7,7 @@
 
 import { Dot } from "@/lib/ui/Dot";
 import React, { useEffect, useState } from "react";
-import { DELAY_REASONS, LEG_LABEL, OTHER_CODE, delayReasonLabel, type DelayLeg, type RunningDelay } from "@/lib/trips/delays";
+import { LEG_LABEL, OTHER_CODE, delayReasonLabel, reasonsForLeg, type DelayLeg, type LegOverrides, type RunningDelay } from "@/lib/trips/delays";
 import { fieldInput, muted } from "./tripUi";
 
 const mmss = (ms: number) => {
@@ -20,8 +20,10 @@ const mmss = (ms: number) => {
 
 export type RackActions = { onAnotherRack: () => void };
 
-function DelayCore({ leg, running, onStart, onEnd, rackActions, flush }: {
+function DelayCore({ leg, running, onStart, onEnd, rackActions, flush, overrides }: {
   leg: DelayLeg;
+  /** The company's own reasons for each leg, if it has edited them. */
+  overrides?: LegOverrides | null;
   /** Sits in a row with another button: no top margin or full width of its own. */
   flush?: boolean;
   running: RunningDelay | null;
@@ -89,7 +91,7 @@ function DelayCore({ leg, running, onStart, onEnd, rackActions, flush }: {
             <div style={{ fontSize: 12, color: muted, marginBottom: 2 }}>{LEG_LABEL[leg]}. The timer runs until you tap it again or tap Arrive.</div>
             {!other && (
               <>
-                {DELAY_REASONS[leg].map((r) => (
+                {reasonsForLeg(leg, overrides).map((r) => (
                   <button key={r.code} type="button" onClick={() => pick(r.code)}
                     style={{ textAlign: "left", padding: "13px 12px", borderRadius: 2, fontSize: 15, fontWeight: 700, cursor: "pointer", border: "1px solid rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.04)", color: "#fff" }}>
                     {r.label}
