@@ -21,8 +21,12 @@ export function endStatusOptions(o: { sleeper: boolean; loaded: boolean }): EndS
   return order.map((value) => ({ value, label: LABEL[value], hint: HINT[value] }));
 }
 
-/** The truck's status was set after this shift began (in the equipment modal or elsewhere): leave it alone. */
-export function statusSetThisShift(statusUpdatedAt: string | null | undefined, shiftStartedAt: string | null | undefined): boolean {
+/**
+ * The truck's status was set after this shift began (in the equipment modal or elsewhere): leave it alone. "In use" doesn't
+ * count: taking the truck sets it by itself, so it says nothing about where the driver is leaving it.
+ */
+export function statusSetThisShift(statusUpdatedAt: string | null | undefined, shiftStartedAt: string | null | undefined, statusCode?: string | null): boolean {
+  if (statusCode === "in_use") return false;
   const s = statusUpdatedAt ? Date.parse(statusUpdatedAt) : NaN;
   const b = shiftStartedAt ? Date.parse(shiftStartedAt) : NaN;
   return Number.isFinite(s) && Number.isFinite(b) && s >= b;

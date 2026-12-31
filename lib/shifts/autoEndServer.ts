@@ -17,6 +17,7 @@ import { deriveShifts, openShift, SHIFT_END } from "./shiftLogic";
 import { wrapUp } from "./wrapUp";
 import { driverOwnProviders, hosOwnFirst, providerFor } from "@/lib/telematics/server";
 import { nearestPlace } from "./catchUp";
+import { statusSetThisShift } from "./endStatus";
 import type { ShiftEventRow } from "@/lib/trips/types";
 import { isOpenDelivery } from "@/lib/trips/staleDelivery";
 
@@ -188,9 +189,10 @@ async function closeShift(companyId: string, userId: string, startedAt: string, 
   // status was already set during this shift. A trailer left loaded is the parked trip above, preloaded, where it sits.
   let setStatus = !aboard;
   if (truckId && setStatus) {
-    const { data: t } = await admin.from("trucks").select("status_updated_at").eq("truck_id", truckId).maybeSingle();
-    const su = (t as { status_updated_at?: string | null } | null)?.status_updated_at;
-    if (su && Date.parse(su) >= Date.parse(startedAt)) setStatus = false;
+    const { data: t } = await admin.from("trucks").select("status_updated_at, status_code").eq("truck_id", truckId).maybeSingle();
+    const tt = t as { status_updated_at?: string | null; status_code?: string | null } | null;
+    // In use is set by taking the truck, not chosen: it never counts as "already set this shift".
+    if (statusSetThisShift(tt?.status_updated_at, startedAt, tt?.status_code)) setStatus = false;
   }
   if (truckId || trailerId) {
     const rr = await admin.rpc("auto_park_equipment", { p_user_id: userId, p_truck_id: truckId, p_trailer_id: trailerId, p_lat: lat, p_lon: lon, p_label: label, p_place_id: place?.id ?? null, p_set_status: setStatus, p_notes: "Shift ended automatically" });

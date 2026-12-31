@@ -18,3 +18,9 @@ test("a status set after the shift began is left alone; an older one is asked ab
   assert.equal(statusSetThisShift(null, "2026-11-03T10:00:00Z"), false);
   assert.equal(statusSetThisShift("2026-11-03T14:00:00Z", null), false);
 });
+
+test("taking the truck sets In use by itself, so that never skips the End shift question", () => {
+  assert.equal(statusSetThisShift("2026-11-03T14:00:00Z", "2026-11-03T10:00:00Z", "in_use"), false);
+  assert.equal(statusSetThisShift("2026-11-03T14:00:00Z", "2026-11-03T10:00:00Z", "readyline"), true, "a status the driver chose this shift still stands");
+  assert.equal(statusSetThisShift("2026-11-03T14:00:00Z", "2026-11-03T10:00:00Z", "deadline"), true);
+});

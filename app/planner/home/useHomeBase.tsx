@@ -300,7 +300,7 @@ export function useHomeBase() {
       const { data } = await supabase.from("trucks").select("truck_name, status_updated_at, has_sleeper, status_code, status_notes, sub_status, local_area").eq("truck_id", truckId).maybeSingle();
       const t = data as { truck_name?: string; status_updated_at?: string | null; has_sleeper?: boolean; status_code?: string | null; status_notes?: string | null; sub_status?: string | null; local_area?: string | null } | null;
       // The status was already set this shift, or there is nothing to ask: ending the shift still lets go of the equipment.
-      if (!t || statusSetThisShift(t.status_updated_at, shiftStartedAt)) { void releaseAfterShift(); return; }
+      if (!t || statusSetThisShift(t.status_updated_at, shiftStartedAt, t.status_code)) { void releaseAfterShift(); return; }
       setEndAsk({ name: t.truck_name ?? "", sleeper: !!t.has_sleeper, loaded: !!openTrip && !!snap && onBoard(snap.compLoads).length > 0, status: t.status_code ?? null, notes: t.status_notes ?? null, sub: t.sub_status ?? null, area: t.local_area ?? null });
     } catch { void releaseAfterShift(); /* no question to ask */ }
   };
