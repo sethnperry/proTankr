@@ -9,6 +9,7 @@
 import type { FleetTrip } from "../trips/useFleetTrips.ts";
 import { terminalIssueLabel } from "../trips/terminalIssues.ts";
 import { deliveryPlace, type Place } from "../trips/fleetProgress.ts";
+import { resolveLimit, type TimeException } from "../trips/timeLimits.ts";
 
 export type LiveKind = "to_rack" | "to_drop" | "loading" | "unloading";
 
@@ -49,12 +50,35 @@ const minutesSince = (iso: string | null, now: number) => (iso ? Math.max(0, Mat
 const reasonOf = (code?: string | null, note?: string | null) => [terminalIssueLabel(code), note?.trim() || null].filter(Boolean).join(" · ") || null;
 const placeText = (p: { city?: string | null; state?: string | null } | null | undefined) => [p?.city, p?.state].filter(Boolean).join(", ") || null;
 
+/** The company's loading and delivery time, plus its exceptions: a longer limit for a product, pump off, above-ground tank or site. */
+export type LiveThreshold = {
+  loading: number; delivery: number;
+  exceptions?: TimeException[];
+  /** Store tanks, so a drop into an above-ground tank gets its longer limit once the driver has picked the tank. */
+  tanks?: { location_id: string; tank_number: string; ground_type?: string | null }[];
+};
+
 export function classifyLive(
   trips: FleetTrip[], locations: Map<string, Place>, now: number,
-  threshold: { loading: number; delivery: number },
+  threshold: LiveThreshold,
   etaFor?: (q: EtaQuery) => number | null,
 ): LiveRow[] {
   const out: LiveRow[] = [];
+  const groundOf = new Map((threshold.tanks ?? []).map((t) => [`${t.location_id}|${t.tank_number.trim()}`, t.ground_type ?? "bgt"]));
+  // The limit for THIS stop, the same one the driver's phone uses: the longest that applies to what is being loaded or delivered.
+  const loadLimit = (ft: FleetTrip, p: FleetTrip["pickups"][number]): number => resolveLimit(threshold.loading, "loading", threshold.exceptions, {
+    productIds: [...ft.compLoads.filter((c) => c.pickup_id === p.pickup_id && c.disposition !== "cancelled").map((c) => c.product_id), ...(p.planned_comps ?? []).map((c) => c.product_id)],
+    terminalId: p.terminal_id ?? null,
+  }).minutes;
+  const dropLimit = (ft: FleetTrip, d: FleetTrip["deliveries"][number]): number => {
+    const comps = ft.compLoads.filter((c) => c.delivery_id === d.delivery_id && c.disposition !== "cancelled");
+    return resolveLimit(threshold.delivery, "delivery", threshold.exceptions, {
+      productIds: [...comps.map((c) => c.product_id), ...(d.planned_comps ?? []).map((c) => c.product_id)],
+      deliveryType: d.delivery_type,
+      grounds: comps.map((c) => (c.tank_number && d.location_id ? groundOf.get(`${d.location_id}|${String(c.tank_number).trim()}`) ?? "bgt" : null)),
+      locationId: d.location_id ?? null,
+    }).minutes;
+  };
   for (const ft of trips) {
     if (ft.trip.status === "parked" || ft.trip.status === "dispatched" || ft.trip.status === "complete" || ft.trip.status === "cancelled") continue;
     const base = {
@@ -67,20 +91,20 @@ export function classifyLive(
     const atRack = pickups.find((p) => p.arrived_at && !p.left_at);
     if (atRack) {
       const minutes = minutesSince(atRack.arrived_at, now);
-      out.push({ ...base, kind: "loading", where: atRack.name ?? "Rack", place: placeText(atRack), sinceIso: atRack.arrived_at, minutes, delayed: (minutes ?? 0) >= threshold.loading, reason: reasonOf(atRack.delay_code, atRack.delay_note) });
+      out.push({ ...base, kind: "loading", where: atRack.name ?? "Rack", place: placeText(atRack), sinceIso: atRack.arrived_at, minutes, delayed: (minutes ?? 0) >= loadLimit(ft, atRack), reason: reasonOf(atRack.delay_code, atRack.delay_note) });
       continue;
     }
     const atDrop = drops.find((d) => d.arrived_at && !d.left_at);
     if (atDrop) {
       const minutes = minutesSince(atDrop.arrived_at, now);
       const pl = deliveryPlace(atDrop, locations);
-      out.push({ ...base, kind: "unloading", where: pl.name ?? "Delivery", place: placeText(pl), sinceIso: atDrop.arrived_at, minutes, delayed: (minutes ?? 0) >= threshold.delivery, reason: reasonOf(null, atDrop.delay_note) });
+      out.push({ ...base, kind: "unloading", where: pl.name ?? "Delivery", place: placeText(pl), sinceIso: atDrop.arrived_at, minutes, delayed: (minutes ?? 0) >= dropLimit(ft, atDrop), reason: reasonOf(null, atDrop.delay_note) });
       continue;
     }
     // The stop just left: if it ran past its delay threshold, the delay has ended and the load is moving again.
     const lastLeft = [
-      ...pickups.filter((p) => p.arrived_at && p.left_at).map((p) => ({ arr: p.arrived_at!, left: p.left_at!, limit: threshold.loading, name: p.name ?? "the rack", reason: reasonOf(p.delay_code, p.delay_note) })),
-      ...ft.deliveries.filter((d) => d.arrived_at && d.left_at).map((d) => ({ arr: d.arrived_at!, left: d.left_at!, limit: threshold.delivery, name: deliveryPlace(d, locations).name ?? "the store", reason: reasonOf(null, d.delay_note) })),
+      ...pickups.filter((p) => p.arrived_at && p.left_at).map((p) => ({ arr: p.arrived_at!, left: p.left_at!, limit: loadLimit(ft, p), name: p.name ?? "the rack", reason: reasonOf(p.delay_code, p.delay_note) })),
+      ...ft.deliveries.filter((d) => d.arrived_at && d.left_at).map((d) => ({ arr: d.arrived_at!, left: d.left_at!, limit: dropLimit(ft, d), name: deliveryPlace(d, locations).name ?? "the store", reason: reasonOf(null, d.delay_note) })),
     ].sort((a, b) => Date.parse(b.left) - Date.parse(a.left))[0];
     const dwell = lastLeft ? Math.round((Date.parse(lastLeft.left) - Date.parse(lastLeft.arr)) / 60000) : null;
     const recovered = !!lastLeft && dwell != null && dwell >= lastLeft.limit && now - Date.parse(lastLeft.left) <= RECOVERED_WINDOW_MIN * 60000;

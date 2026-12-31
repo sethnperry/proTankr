@@ -34,3 +34,20 @@ test("a delay that has ended and is moving again counts as delayed, with a new E
   const quick = mk({ id: "q", status: "in_transit", pickups: [pk({ arrived_at: "2026-10-30T16:50:00Z", left_at: "2026-10-30T17:00:00Z" })], deliveries: [dl({})], compLoads: [{ disposition: "loaded" }] });
   assert.equal(classifyLive([quick], new Map(), NOW, { loading: 30, delivery: 30 })[0].recovered, undefined);
 });
+
+test("an exception's longer limit holds the Delayed flag back for that stop only", () => {
+  const ex = [
+    { exception_id: "1", applies_to: "delivery" as const, kind: "pump_drop" as const, delivery_type: "pump_off" as const, limit_minutes: 60 },
+    { exception_id: "2", applies_to: "delivery" as const, kind: "ground" as const, ground_type: "agt" as const, limit_minutes: 50 },
+    { exception_id: "3", applies_to: "loading" as const, kind: "site" as const, terminal_id: "T9", limit_minutes: 90 },
+  ];
+  const drop = (o: any) => mk({ id: o.id, status: "delivering", pickups: [pk({ arrived_at: "x", left_at: "y" })], deliveries: [dl({ delivery_id: "D" + o.id, location_id: "L1", arrived_at: "2026-10-30T17:15:00Z", ...o.d })], compLoads: o.comps ?? [] }); // 45 min on site
+  const threshold = { loading: 30, delivery: 30, exceptions: ex, tanks: [{ location_id: "L1", tank_number: "2", ground_type: "agt" }] };
+  assert.equal(classifyLive([drop({ id: "a", d: { delivery_type: "drop" } })], new Map(), NOW, threshold)[0].delayed, true);               // plain drop: over 30
+  assert.equal(classifyLive([drop({ id: "b", d: { delivery_type: "pump_off" } })], new Map(), NOW, threshold)[0].delayed, false);         // pump off: 60
+  assert.equal(classifyLive([drop({ id: "c", d: { delivery_type: "drop" }, comps: [{ delivery_id: "Dc", disposition: "loaded", tank_number: "2", product_id: "p" }] })], new Map(), NOW, threshold)[0].delayed, false); // above ground: 50
+  const rack = mk({ id: "r", pickups: [pk({ pickup_id: "P", terminal_id: "T9", arrived_at: "2026-10-30T16:30:00Z" })], deliveries: [dl({})] }); // 90 min at a site allowed 90
+  assert.equal(classifyLive([rack], new Map(), NOW, threshold)[0].delayed, true);
+  const rack2 = mk({ id: "r2", pickups: [pk({ pickup_id: "P", terminal_id: "T9", arrived_at: "2026-10-30T16:31:00Z" })], deliveries: [dl({})] });
+  assert.equal(classifyLive([rack2], new Map(), NOW, threshold)[0].delayed, false);
+});

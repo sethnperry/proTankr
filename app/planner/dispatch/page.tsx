@@ -410,7 +410,7 @@ export default function DispatchPage() {
     [fleetTrips, fleetHos]);
   useHosNotifier({ userId: authUserId || null, alerts: lowHours, ready: fleet.loaded && fleetHos.size > 0 });
   const liveRows = useMemo(
-    () => classifyLive(fleetTrips, fleet.locations, Date.now(), { loading: tripSettings.loading_delay_threshold_minutes, delivery: tripSettings.delivery_delay_threshold_minutes },
+    () => classifyLive(fleetTrips, fleet.locations, Date.now(), { loading: tripSettings.loading_delay_threshold_minutes, delivery: tripSettings.delivery_delay_threshold_minutes, exceptions: tripSettings.time_exceptions, tanks: locList.tanks },
       (q) => {
         const dest = q.kind === "to_rack" ? (q.terminalId ? terminalLLOf(q.terminalId) : null) : (q.locationId ? locationLLOf(q.locationId) : null);
         if (!dest) return null;
@@ -418,7 +418,7 @@ export default function DispatchPage() {
         if (pos && Date.now() - Date.parse(pos.at ?? "") < 30 * 60000) return Date.now() + driveMinutesByDistance({ lat: pos.lat, lon: pos.lon }, dest) * 60000;
         return null;
       }),
-    [fleetTrips, fleet.locations, tripSettings.loading_delay_threshold_minutes, tripSettings.delivery_delay_threshold_minutes, liveTick, livePositions, terminalsCatalog, locList.locations]); // eslint-disable-line react-hooks/exhaustive-deps
+    [fleetTrips, fleet.locations, tripSettings.loading_delay_threshold_minutes, tripSettings.delivery_delay_threshold_minutes, tripSettings.time_exceptions, locList.tanks, liveTick, livePositions, terminalsCatalog, locList.locations]); // eslint-disable-line react-hooks/exhaustive-deps
   const geo = useGeofenceWatch({ userId: authUserId || null, companyId: companyId || null, trips: fleetTrips, locations: fleet.locations, positions: livePositions, terminalLL: terminalLLOf, locationLL: locationLLOf });
   const terminalOptions = useMemo<TerminalOption[]>(() => {
     const used = new Set(plan.usedTerminalIds);
