@@ -15,6 +15,8 @@ import { supabase } from "@/lib/supabase/client";
 import { useTerminalsCatalog } from "@/lib/queries/useTerminalsCatalog";
 import { PRIMARY_BTN, SECONDARY_BTN } from "@/lib/ui/look";
 import { addMonthsIso, formatLong, isoFromDate, monthGrid } from "@/lib/equipment/calendar";
+import { isFleetWideDoc, type FleetTruck } from "@/lib/equipment/fleetDoc";
+import { attachToFleet, otherActiveTrucks } from "./attachToFleet";
 
 type UnitKind = "truck" | "trailer";
 type PermitType = { permit_type_id: string; name: string; applies_to: "truck" | "trailer" | "both"; is_active: boolean; terminal_id: string | null };
@@ -204,6 +206,9 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
   const [date, setDate] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [ack, setAck] = useState(false);
+  // A fleet-wide document (the UCR) can go on every other active truck too.
+  const [others, setOthers] = useState<FleetTruck[]>([]);
+  const [allTrucks, setAllTrucks] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const seeded = useRef<File[] | null>(null);
@@ -219,6 +224,14 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
       setTypes((data ?? []) as PermitType[]);
     })();
   }, [open, initialFiles, companyId]);
+
+  const fleetDoc = unitKind === "truck" && !!label && isFleetWideDoc(label.name);
+  useEffect(() => {
+    if (!open || !fleetDoc) { setOthers([]); return; }
+    let off = false;
+    void otherActiveTrucks(companyId, unitId).then((t) => { if (!off) setOthers(t); });
+    return () => { off = true; };
+  }, [open, fleetDoc, companyId, unitId]);
 
   const urls = useMemo(() => pages.map((f) => URL.createObjectURL(f)), [pages]);
   const isImage = (f: File) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/i.test(f.name);
@@ -284,6 +297,24 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
           truck_id: unitKind === "truck" ? unitId : null, trailer_id: unitKind === "trailer" ? unitId : null,
         });
         if (i.error) throw i.error;
+      }
+      // The first truck is saved. The rest are copies: a failure there never takes this truck's document back out.
+      if (fleetDoc && allTrucks && others.length) {
+        try {
+          const r = await attachToFleet({
+            companyId, typeId, typeName: label.name, firstTruckId: unitId, trucks: others, date, userId: user.user?.id ?? null,
+            pages: uploaded.map((path, i) => ({ path, name: pages[i]?.name || `${label.name}.${(path.split(".").pop() || "jpg")}`, mime: pages[i]?.type || "image/jpeg" })),
+          });
+          if (r.failed.length) {
+            onSaved();
+            setErr(`Saved to this truck and ${r.done} other${r.done === 1 ? "" : "s"}. Couldn't attach to ${r.failed.map((f) => f.name).join(", ")}: ${r.failed[0].error}`);
+            return;
+          }
+        } catch (e: any) {
+          onSaved();
+          setErr(`Saved to this truck. The other trucks didn't get it: ${e?.message ?? "something went wrong"}.`);
+          return;
+        }
       }
       onSaved();
       onClose();
@@ -362,6 +393,14 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
                 <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18 }} />
                 <span style={{ fontSize: 13, lineHeight: 1.5 }}>
                   <b>No expiration date set.</b> The date is how ProTankr tracks this document and warns you and dispatch before it expires. Without one, it won't be tracked and no reminders will be sent. I understand and want to save it without a date.
+                </span>
+              </label>
+            )}
+            {fleetDoc && others.length > 0 && (
+              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.04)", padding: 12, margin: "4px 0 14px", cursor: "pointer" }}>
+                <input type="checkbox" checked={allTrucks} onChange={(e) => setAllTrucks(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18 }} />
+                <span style={{ fontSize: 13, lineHeight: 1.5 }}>
+                  <b>Also attach to the other {others.length} active truck{others.length === 1 ? "" : "s"}.</b> This one covers the whole fleet. Each truck keeps its own copy and its own date.
                 </span>
               </label>
             )}
