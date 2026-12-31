@@ -7,7 +7,7 @@ import TruckFuelTankField from "@/lib/ui/driver/TruckFuelTankField";
 import TruckSleeperField from "@/lib/ui/driver/TruckSleeperField";
 import { useMemo, useState } from "react";
 import { ServiceTypeListModal } from "../ServiceTypeManager";
-import { AddDocumentSheet, CameraButton } from "../../components/equipment/AddDocumentSheet";
+import { AddDocumentSheet, DocSourceButton } from "../../components/equipment/AddDocumentSheet";
 import { usePermitAttachments } from "@/lib/ui/driver/DocHub";
 
 import type { PermitType, PermitRecord, UnitDetail, UnitKind, Row } from "./types";
@@ -190,7 +190,7 @@ export function UnitSection({
               onSaved={onSaved}
             />
           ))}
-          <CameraButton
+          <DocSourceButton
             onFile={(files) => setDocFiles(files)}
             style={{
               display: "block",
@@ -205,7 +205,7 @@ export function UnitSection({
             }}
           >
             + Document
-          </CameraButton>
+          </DocSourceButton>
           {docFiles && (
             <AddDocumentSheet
               open

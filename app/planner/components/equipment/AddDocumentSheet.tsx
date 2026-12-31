@@ -2,7 +2,7 @@
 // app/planner/components/equipment/AddDocumentSheet.tsx
 //
 // The "+ Document" process, shared by the equipment pop-out and the unit's file:
-//   1. The device camera opens straight from the + Document button (CameraButton).
+//   1. + Document asks how to add it: take a photo, or choose a file already on the phone (photo or PDF).
 //   2. Label it: a company's own document types, common ones, a terminal certification
 //      (opens a terminal search), or a custom name.
 //   3. Pick the expiration date. Leaving it blank forces an acknowledgement, because the
@@ -30,7 +30,7 @@ const input: React.CSSProperties = {
 };
 
 export const COMMON_DOCS: Record<UnitKind, string[]> = {
-  truck: ["Registration", "Annual Inspection", "IFTA Permits + Decals", "PHMSA HazMat Permit", "Alliance HazMat Permit", "Fleet Insurance Cab Card", "HazMat Transportation Lic", "Inner Bridge Permit"],
+  truck: ["Registration", "Unified Carrier Registration (UCR)", "Annual Inspection", "IFTA Permits + Decals", "PHMSA HazMat Permit", "Alliance HazMat Permit", "Fleet Insurance Cab Card", "HazMat Transportation Lic", "Inner Bridge Permit"],
   trailer: ["Trailer Registration", "Annual Inspection", "Tank V", "Tank K", "Tank L", "Tank T", "Tank I", "Tank P", "Tank UC"],
 };
 
@@ -44,6 +44,45 @@ export function CameraButton({ onFile, children, style, multiple = false }: {
       <input type="file" accept="image/*" capture="environment" multiple={multiple} style={{ display: "none" }}
         onChange={(e) => { const f = Array.from(e.target.files ?? []); if (f.length) onFile(f); e.target.value = ""; }} />
     </label>
+  );
+}
+
+/**
+ * "+ Document": asks how to add it, then hands back the files. A phone's camera is one way; a file already saved on the
+ * phone (a photo or a PDF, like a UCR receipt) is the other, so neither one is forced.
+ */
+export function DocSourceButton({ onFile, children, style, multiple = true }: {
+  onFile: (files: File[]) => void; children: React.ReactNode; style?: React.CSSProperties; multiple?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const picked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    setOpen(false);
+    if (f.length) onFile(f);
+  };
+  const opt: React.CSSProperties = { display: "block", textAlign: "left", padding: "16px 18px", marginBottom: 10, border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.05)", color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer", borderRadius: 2 };
+  return (
+    <>
+      <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }} style={{ cursor: "pointer", ...style }}>{children}</div>
+      {open && (
+        <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 600, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#151515", border: "1px solid rgba(255,255,255,0.12)", padding: 20, maxWidth: 360, width: "100%" }}>
+            <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 14 }}>Add the document</div>
+            <label style={opt}>
+              Take a photo
+              <input type="file" accept="image/*" capture="environment" multiple={multiple} style={{ display: "none" }} onChange={picked} />
+            </label>
+            <label style={opt}>
+              Choose a file
+              <div style={{ fontSize: 12, fontWeight: 600, color: MUTED, marginTop: 2 }}>A photo or PDF already on your phone</div>
+              <input type="file" accept="image/*,application/pdf,.pdf" multiple={multiple} style={{ display: "none" }} onChange={picked} />
+            </label>
+            <button type="button" onClick={() => setOpen(false)} style={{ ...opt, textAlign: "center", marginBottom: 0, fontWeight: 700, color: "rgba(255,255,255,0.65)" }}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -182,6 +221,7 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
   }, [open, initialFiles, companyId]);
 
   const urls = useMemo(() => pages.map((f) => URL.createObjectURL(f)), [pages]);
+  const isImage = (f: File) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/i.test(f.name);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
 
   const mine = types.filter((t) => (t.applies_to === unitKind || t.applies_to === "both") && !t.terminal_id);
@@ -264,17 +304,24 @@ export function AddDocumentSheet({ open, onClose, companyId, unitKind, unitId, u
         <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 6 }}>
           {urls.map((u, i) => (
             <div key={u} style={{ position: "relative", flex: "0 0 auto" }}>
-              <img src={u} alt={`Page ${i + 1}`} style={{ height: 120, width: "auto", border: "1px solid rgba(255,255,255,0.2)", display: "block" }} />
+              {isImage(pages[i]) ? (
+                <img src={u} alt={`Page ${i + 1}`} style={{ height: 120, width: "auto", border: "1px solid rgba(255,255,255,0.2)", display: "block" }} />
+              ) : (
+                <div style={{ height: 120, width: 96, border: "1px solid rgba(255,255,255,0.2)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, padding: 6, boxSizing: "border-box", textAlign: "center" }}>
+                  <span style={{ fontSize: 22, fontWeight: 900 }}>PDF</span>
+                  <span style={{ fontSize: 10, color: MUTED, wordBreak: "break-all", maxHeight: 48, overflow: "hidden" }}>{pages[i].name}</span>
+                </div>
+              )}
               {pages.length > 1 && (
                 <button type="button" aria-label="Remove page" onClick={() => setPages((p) => p.filter((_, j) => j !== i))}
                   style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.75)", color: "#fff", cursor: "pointer" }}>✕</button>
               )}
             </div>
           ))}
-          <CameraButton onFile={(f) => setPages((p) => [...p, ...f])}
+          <DocSourceButton onFile={(f) => setPages((p) => [...p, ...f])}
             style={{ flex: "0 0 auto", width: 90, height: 120, border: "1px dashed rgba(255,255,255,0.3)", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 12, fontWeight: 800, color: MUTED }}>
             + Page
-          </CameraButton>
+          </DocSourceButton>
         </div>
         <div style={{ fontSize: 12, color: MUTED, marginBottom: 14 }}>{pages.length} {pages.length === 1 ? "page" : "pages"}. Add more for the back or extra sheets.</div>
 

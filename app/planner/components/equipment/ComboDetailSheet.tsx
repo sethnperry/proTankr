@@ -12,7 +12,7 @@ import { useUnitAlerts } from "../../hooks/useDashboardCards";
 import { DARK_EXP_COLOR } from "../../cards/cardTheme";
 import type { TrackUnit } from "@/lib/equipment/trackList";
 import { PRIMARY_BTN as primaryBtn, SECONDARY_BTN as secondaryBtn } from "@/lib/ui/look";
-import { CameraButton } from "./AddDocumentSheet";
+import { DocSourceButton } from "./AddDocumentSheet";
 import { TelematicsLink } from "./TelematicsPanel";
 import { fleetStatusColor, fleetStatusLabel } from "../../modals/EquipmentStatusModal";
 import { storyLine } from "@/lib/equipment/statusStoryLogic";
@@ -172,7 +172,7 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
         {truck && trailer ? (
           <button type="button" onClick={() => setChooseUnit(true)} style={{ ...secondaryBtn, padding: "14px 4px", fontSize: 13 }}>+ New Doc</button>
         ) : (
-          <CameraButton onFile={(f) => onDocCaptured(truck ? "truck" : "trailer", f)} style={docBtn}>+ New Doc</CameraButton>
+          <DocSourceButton onFile={(f) => onDocCaptured(truck ? "truck" : "trailer", f)} style={docBtn}>+ New Doc</DocSourceButton>
         )}
       </div>
       {secondSeat && <button type="button" onClick={secondSeat} style={{ ...secondaryBtn, width: "100%", marginTop: 10 }}>Join as second seat</button>}
@@ -181,9 +181,9 @@ export function ComboDetailSheet({ open, onClose, companyId, truck, trailer, hol
         <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div style={{ background: "#151515", border: "1px solid rgba(255,255,255,0.12)", padding: 20, maxWidth: 360, width: "100%" }}>
             <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 4 }}>Document for which unit?</div>
-            <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.6, marginBottom: 16 }}>Pick one and the camera opens.</div>
-            <CameraButton onFile={(f) => { setChooseUnit(false); onDocCaptured("truck", f); }} style={{ ...docBtn, textAlign: "left", padding: "16px 18px", fontSize: 16, marginBottom: 10 }}>Truck · {truck.name}</CameraButton>
-            <CameraButton onFile={(f) => { setChooseUnit(false); onDocCaptured("trailer", f); }} style={{ ...docBtn, textAlign: "left", padding: "16px 18px", fontSize: 16, marginBottom: 10 }}>Trailer · {trailer.name}</CameraButton>
+            <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.6, marginBottom: 16 }}>Pick one, then add it from the camera or a file on your phone.</div>
+            <DocSourceButton onFile={(f) => { setChooseUnit(false); onDocCaptured("truck", f); }} style={{ ...docBtn, textAlign: "left", padding: "16px 18px", fontSize: 16, marginBottom: 10 }}>Truck · {truck.name}</DocSourceButton>
+            <DocSourceButton onFile={(f) => { setChooseUnit(false); onDocCaptured("trailer", f); }} style={{ ...docBtn, textAlign: "left", padding: "16px 18px", fontSize: 16, marginBottom: 10 }}>Trailer · {trailer.name}</DocSourceButton>
             <button type="button" onClick={() => setChooseUnit(false)} style={{ ...secondaryBtn, width: "100%" }}>Cancel</button>
           </div>
         </div>
