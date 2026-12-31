@@ -36,6 +36,8 @@
 // Terminal tab's own product list never disagrees with this banner -- see
 // CLAUDE.md "Terminal outage banners" for the full design.
 
+import { issueCompanyOnly } from "@/lib/trips/issueOptions";
+import { useIssueOptionsVersion } from "@/lib/trips/useIssueOptions";
 import { startPoll } from "@/lib/ui/startPoll";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
@@ -111,6 +113,7 @@ export async function submitOutageReport({
     product_id: productId,
     report_type: reportType,
     company_id: companyId,
+    company_only: issueCompanyOnly(reportType),
     reporter_user_id: userId,
     truck_label: truckLabel || null,
     ...(reportType === "arm_down" ? { lane: lane ?? null } : {}),
@@ -275,6 +278,7 @@ export function useActiveOutageBanner(
     const seen = new Set<string>();
     const rows: OutageRow[] = [];
     for (const r of data as OutageRow[]) {
+  useIssueOptionsVersion(); // report lifetimes follow the company's options once they load
       if (!outageIsActive(r.report_type, new Date(r.created_at).getTime(), nowMs, tz, r.last_activity_at ? new Date(r.last_activity_at).getTime() : null)) continue;
       if (!allProducts && !isTerminalWide(r.report_type) && !(r.product_id && planned.has(r.product_id))) continue;
       if (r.report_type === "arm_down" && !armDownMatters(r, { rackId: armOpts?.rackId ?? null, products: allProducts ? armOpts?.armProducts ?? null : planned })) continue;

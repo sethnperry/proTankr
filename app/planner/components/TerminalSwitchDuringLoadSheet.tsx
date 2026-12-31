@@ -48,6 +48,7 @@
 // nothing" outcome once the terminal has already been changed live by the
 // picker; the driver has to pick one of the three real options.
 
+import { enabledIssues } from "@/lib/trips/issueOptions";
 import React, { useEffect, useMemo, useState } from "react";
 import { GRAPHITE, GRAPHITE_DARKER, themeFill, themeTextOnFill , SURFACE } from "../theme";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../cards/cardTheme";
@@ -228,7 +229,7 @@ export default function TerminalSwitchDuringLoadSheet({
                 ? `${prevTerminalName} goes on your PTD as couldn't load. You'll pick the next terminal after this.`
                 : `${prevTerminalName} goes on your PTD as couldn't load, and ${newTerminalName} becomes your pickup.`}
             </div>
-            {TERMINAL_ISSUES.map((t) => (
+            {enabledIssues(TERMINAL_ISSUES).map((t) => (
               <button aria-busy={!!(submitBusy && reportType === t.code)}
                 key={t.code}
                 type="button" style={{ ...secondaryRowStyle, opacity: submitBusy ? 0.55 : 1 }}
@@ -320,7 +321,7 @@ export default function TerminalSwitchDuringLoadSheet({
             <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginBottom: 14 }}>
               This warns other drivers headed to {prevTerminalName} and goes on your PTD.
             </div>
-            {TERMINAL_ISSUES.map((t) => (
+            {enabledIssues(TERMINAL_ISSUES).map((t) => (
               <button aria-busy={!!(submitBusy && reportType === t.code)}
                 key={t.code}
                 type="button" style={{ ...secondaryRowStyle, opacity: submitBusy ? 0.55 : 1 }}

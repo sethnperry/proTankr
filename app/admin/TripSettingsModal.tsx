@@ -14,10 +14,10 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { DEFAULT_TRIP_SETTINGS, deliveryOffset, loadingOffset, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
-import { ARM_DOWN_ISSUE, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
 import { CarrierCard } from "./CarrierCard";
 import { TimeExceptions } from "./TimeExceptions";
 import { DelayButtonReasons } from "./DelayButtonReasons";
+import { TerminalIssueOptions } from "./TerminalIssueOptions";
 import { useTimeAverages } from "./useTimeAverages";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
@@ -273,14 +273,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       </div>
       {msg && <div style={{ color: msg.ok ? "#4ade80" : "#f87171", fontSize: 14, marginBottom: 12 }}>{msg.text}</div>}
       <CarrierCard companyId={companyId} isAdmin={isAdmin} />
-      <div style={card}>
-        <div style={title}>Terminal issues (built in)</div>
-        <div style={{ fontSize: 13, color: muted }}>
-          {[...TERMINAL_ISSUES, ARM_DOWN_ISSUE].map((t) => t.label).join(", ")}. Drivers pick these when a rack is slow or they can&apos;t load. Arm Down asks which lane, and warns only drivers loading that product at that rack.
-          They show on the PTD with the times, and warn other drivers headed to that terminal. Out of Allocation only
-          warns your own drivers.
-        </div>
-      </div>
+      <TerminalIssueOptions companyId={companyId} isAdmin={isAdmin} />
       <DelayButtonReasons companyId={companyId} isAdmin={isAdmin} />
       {reasonList("loading")}
       {reasonList("delivery")}

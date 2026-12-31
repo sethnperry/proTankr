@@ -29,6 +29,7 @@ import { BackToDashboard } from "./components/dash/BackToDashboard";
 import { dashboardForPath } from "@/lib/ui/driver/dashboards";
 import { TerminalHub } from "./components/terminal/TerminalHub";
 import TerminalOutageBanner from "./components/TerminalOutageBanner";
+import IssueOptionsSync from "./components/IssueOptionsSync";
 import AnnouncementBanner from "./components/AnnouncementBanner";
 import AdminNoticeBanner from "./components/AdminNoticeBanner";
 import { useActiveOutageBanner } from "./hooks/useTerminalOutageReports";
@@ -274,6 +275,7 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
   const outageBanner = useActiveOutageBanner(terminalId, shell.effectiveUserId || null, shell.plannedProductIds);
   return (
     <div style={{ height: "100dvh", background: "#0b0b0b", color: "#fff", display: "flex", flexDirection: isLandscape ? "row" : "column", overflow: "hidden" }}>
+      <IssueOptionsSync companyId={shell.companyId || null} />
       <Header isLandscape={isLandscape} outageBanner={outageBanner} />
       {/* The content wrapper is rendered with an IDENTICAL structure in both
           orientations so {children} (the entire planner page) keeps the same

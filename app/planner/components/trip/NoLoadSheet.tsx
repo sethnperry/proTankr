@@ -6,6 +6,7 @@
 // other drivers headed to that terminal, and confirms when they got there and
 // when they left. The times and reason go on the PTD for billing.
 
+import { enabledIssues } from "@/lib/trips/issueOptions";
 import React, { useEffect, useMemo, useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { isTerminalIssueCode, OTHER_NO_LOAD_REASONS, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
@@ -71,7 +72,7 @@ export function NoLoadSheet({ open, rackName, arrivedAt, products, busy, error, 
       <div style={sectionCard}>
         <div style={sectionTitle}>What stopped you?</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {TERMINAL_ISSUES.map((t) => (
+          {enabledIssues(TERMINAL_ISSUES).map((t) => (
             <button key={t.code} type="button" style={chip(reason === t.code)} onClick={() => setReason(t.code)}>{t.label}</button>
           ))}
           {OTHER_NO_LOAD_REASONS.map((r) => (

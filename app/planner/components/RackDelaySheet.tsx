@@ -6,6 +6,7 @@
 // when it ends) and warns other drivers headed here: Long Line and Rack Down for the whole terminal, Allocation,
 // Out of Product and Arm Down (which lane) for the products picked. Stays in Plan Review afterward.
 
+import { issueEnabled } from "@/lib/trips/issueOptions";
 import React, { useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import type { TerminalIssueCode } from "@/lib/trips/terminalIssues";
@@ -65,7 +66,7 @@ export default function RackDelaySheet({ open, products, onClose, onSubmit }: {
         <>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>What is holding you up? A timer starts and other drivers headed here are warned.</div>
           <div style={{ border: `1px solid ${HAIR}`, borderTop: "none" }}>
-            {REASONS.map((r) => (
+            {REASONS.filter((r) => issueEnabled(r.code)).map((r) => (
               <button key={r.code} type="button" disabled={busy} aria-busy={busy && code === r.code} onClick={() => choose(r)} style={{ ...row, opacity: busy ? 0.55 : 1 }}>
                 <span style={{ flex: 1 }}>{r.label}</span><span style={{ color: "rgba(255,255,255,0.35)" }}>›</span>
               </button>

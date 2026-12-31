@@ -5,6 +5,7 @@
 // holding the truck up: pick why (the list depends on the leg), and a small
 // timer runs until the driver taps it again or taps Arrive (at the rack: until Begin Loading in Plan Review). See lib/trips/delays.ts.
 
+import { issueEnabled } from "@/lib/trips/issueOptions";
 import { Dot } from "@/lib/ui/Dot";
 import React, { useEffect, useState } from "react";
 import { LEG_LABEL, OTHER_CODE, delayReasonLabel, reasonsForLeg, type DelayLeg, type LegOverrides, type RunningDelay } from "@/lib/trips/delays";
@@ -91,7 +92,7 @@ function DelayCore({ leg, running, onStart, onEnd, rackActions, flush, overrides
             <div style={{ fontSize: 12, color: muted, marginBottom: 2 }}>{LEG_LABEL[leg]}. The timer runs until you tap it again or tap Arrive.</div>
             {!other && (
               <>
-                {reasonsForLeg(leg, overrides).map((r) => (
+                {reasonsForLeg(leg, overrides).filter((r) => issueEnabled(r.code)).map((r) => (
                   <button key={r.code} type="button" onClick={() => pick(r.code)}
                     style={{ textAlign: "left", padding: "13px 12px", borderRadius: 2, fontSize: 15, fontWeight: 700, cursor: "pointer", border: "1px solid rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.04)", color: "#fff" }}>
                     {r.label}

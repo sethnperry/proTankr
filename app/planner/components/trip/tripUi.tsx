@@ -4,6 +4,7 @@
 // Shared pieces for the trip screens (Loaded, Finish Delivery): styles, the
 // three-times editor with a delay reason, and signatures.
 
+import { enabledIssues, issueEnabled } from "@/lib/trips/issueOptions";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import React, { useEffect, useRef, useState } from "react";
 import { delayMinutes, minutesAtRack, needsDelayReason, type StepTimes } from "@/lib/trips/tripFlow";
@@ -109,7 +110,7 @@ export function DelayReasonField({ times, threshold, reasons, kind, reasonId, no
   const opts = reasons.filter((r) => r.kind === kind && r.is_active);
   // Loading delays lead with the shared terminal issues (they also warn other
   // drivers); the company's own reasons follow.
-  const issues = kind === "loading" ? TERMINAL_ISSUES : [];
+  const issues = kind === "loading" ? enabledIssues(TERMINAL_ISSUES) : [];
   const [armOpen, setArmOpen] = useState(false);
   const arm = reasonId === ARM_CHOICE ? parseArmNote(note) : null;
   const nameOf = (id: string) => armProducts?.find((p) => p.productId === id)?.name ?? null;
@@ -125,7 +126,7 @@ export function DelayReasonField({ times, threshold, reasons, kind, reasonId, no
             <CustomSelect value={reasonId ?? "__other__"} onChange={(v) => { if (v === ARM_CHOICE) return setArmOpen(true); onChange(v === "__other__" ? null : v, note); }}
               options={[
                 ...issues.map((t) => ({ value: issueChoiceValue(t.code), label: t.label })),
-                ...(armProducts ? [{ value: ARM_CHOICE, label: ARM_DOWN_ISSUE.label }] : []),
+                ...(armProducts && issueEnabled("arm_down") ? [{ value: ARM_CHOICE, label: ARM_DOWN_ISSUE.label }] : []),
                 ...opts.map((r) => ({ value: r.reason_id, label: r.label })),
                 { value: "__other__", label: "Other" },
               ]} />

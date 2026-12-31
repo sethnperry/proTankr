@@ -77,6 +77,7 @@
 // menu was just unwanted friction, not something actually used -- both
 // report types now go straight to the cardRenewal question and end there.
 
+import { enabledIssues } from "@/lib/trips/issueOptions";
 import React, { useEffect, useMemo, useState } from "react";
 import { GRAPHITE, GRAPHITE_DARKER, themeFill, themeTextOnFill , SURFACE } from "../theme";
 import { CARD_BG, CARD_BORDER, CARD_SHADOW } from "../cards/cardTheme";
@@ -281,7 +282,7 @@ export default function CancelLoadSheet({
             <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginBottom: 14 }}>
               This posts a heads-up banner for other drivers heading to this terminal.
             </div>
-            {TERMINAL_ISSUES.map((t) => (
+            {enabledIssues(TERMINAL_ISSUES).map((t) => (
               <button aria-busy={!!(submitBusy && reportType === t.code)}
                 key={t.code}
                 type="button" style={{ ...secondaryRowStyle, opacity: submitBusy ? 0.55 : 1 }}

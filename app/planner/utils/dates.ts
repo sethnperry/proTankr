@@ -1,4 +1,5 @@
 // Keep function names identical to page.tsx (underscore suffix) to avoid behavior drift.
+import { issueClearHours } from "../../../lib/trips/issueOptions.ts";
 
 export function todayYMD() {
   const d = new Date();
@@ -164,6 +165,9 @@ export const LONG_LINE_CLEAR_AFTER_MS = 60 * 60 * 1000;
 export const LONG_LINE_MAX_MS = 6 * 60 * 60 * 1000;
 
 export function outageExpiresAtMs(reportType: string, createdAtMs: number, timeZone: string, lastActivityMs?: number | null): number {
+  // The company chose how long this kind of report stays up.
+  const chosen = issueClearHours(reportType);
+  if (chosen != null) return createdAtMs + chosen * 60 * 60 * 1000;
   if (reportType === "long_line") {
     const last = Math.max(createdAtMs, lastActivityMs != null && Number.isFinite(lastActivityMs) ? lastActivityMs : 0);
     return Math.min(last + LONG_LINE_CLEAR_AFTER_MS, createdAtMs + LONG_LINE_MAX_MS);
