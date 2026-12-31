@@ -36,11 +36,11 @@ export function GaugingAskSheet({ terminalId, terminalName, initial, onClose }: 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 520, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 24, paddingTop: "calc(env(safe-area-inset-top, 0px) + 24px)" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 360, boxSizing: "border-box", background: "#161616", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 2, padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: "#fff" }}>When does {terminalName} normally gauge?</div>
-        <div style={{ fontSize: 12, color: muted }}>Terminal time. This helps dispatch warn other drivers about it. Skip it if you don't know.</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: "#fff" }}>When do the lanes close and reopen at {terminalName}?</div>
+        <div style={{ fontSize: 12, color: muted }}>Terminal time. When they shut the lanes down for gauging and when you can load again, not when the gauging itself happens. This helps dispatch warn about it. Skip it if you don't know.</div>
         <div style={{ display: "flex", gap: 10 }}>
-          <div style={{ flex: 1 }}><div style={fieldLabel}>Begins</div><input type="time" value={start} onChange={(e) => setStart(e.target.value)} style={fieldInput} /></div>
-          <div style={{ flex: 1 }}><div style={fieldLabel}>Ends</div><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} style={fieldInput} /></div>
+          <div style={{ flex: 1 }}><div style={fieldLabel}>Lanes close</div><input type="time" value={start} onChange={(e) => setStart(e.target.value)} style={fieldInput} /></div>
+          <div style={{ flex: 1 }}><div style={fieldLabel}>Lanes reopen</div><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} style={fieldInput} /></div>
         </div>
         {err && <div style={{ fontSize: 12, color: "#f87171" }}>{err}</div>}
         <button type="button" disabled={!parsed || busy} onClick={() => void save()} style={{ ...primaryBtn, opacity: parsed && !busy ? 1 : 0.5 }}>{busy ? "Saving…" : "Save"}</button>

@@ -16,6 +16,7 @@ function trip(day: number, startH: number, over: Partial<{ toTerm: number; load:
     deliveries: [{ location_id: "L", arrived_at: iso(da), left_at: iso(dl), seq: 1 }],
   };
 }
+const GAUGE = { ...DEFAULT_TIMELINE_SETTINGS, gaugingCutoff: "23:30", gaugingMinutes: 30 };
 const base = { terminal: { id: "T", name: "Marathon", tz: TZ, ll: null }, location: { id: "L", name: "Store 12", ll: null } };
 
 test("legs come from history and add up", () => {
@@ -48,7 +49,7 @@ test("distance estimate when coordinates exist but no pair history", () => {
 });
 
 test("arriving around 11 PM is held until after midnight gauging", () => {
-  const f = forecastLoad({ ...base, startFrom: null, startMs: at(20, 22, 30), history: [trip(5, 22, { toTerm: 40 })].concat([trip(6, 22), trip(7, 22)]) });
+  const f = forecastLoad({ ...base, settings: GAUGE, startFrom: null, startMs: at(20, 22, 30), history: [trip(5, 22, { toTerm: 40 })].concat([trip(6, 22), trip(7, 22)]) });
   // start 22:30 + 40 = arrives 23:10, load ~50 would run past midnight -> gauging until 00:00 (gauges 23:30, back up at midnight)
   const g = f.segments.find((s) => s.key === "gauging")!;
   assert.ok(g, "gauging segment");
@@ -95,4 +96,19 @@ test("real hours of service replace the estimate when the start is soon", () => 
   // a start days away ignores today's clocks and falls back to the estimate
   const far = forecastLoad({ ...base, startFrom: null, startMs: at(22, 8), history: [], hos, nowMs });
   assert.equal(far.flags.some((x) => /left on the clock/.test(x.text)), false);
+});
+
+test("a terminal with no gauging times gets no gauging warning, never a company guess", async () => {
+  const { settingsForTerminal, DEFAULT_TIMELINE_SETTINGS } = await import("./forecast.ts");
+  assert.equal(settingsForTerminal(DEFAULT_TIMELINE_SETTINGS, null).gaugingMinutes, 0);
+  assert.equal(settingsForTerminal(DEFAULT_TIMELINE_SETTINGS, { gauging_cutoff: null, gauging_minutes: 30 }).gaugingMinutes, 0);
+  const t = settingsForTerminal(DEFAULT_TIMELINE_SETTINGS, { gauging_cutoff: "23:55", gauging_minutes: 10 });
+  assert.equal(t.gaugingCutoff, "23:55");
+  assert.equal(t.gaugingMinutes, 10);
+});
+
+test("with no gauging times set, an arrival near midnight is not held", () => {
+  const f = forecastLoad({ ...base, startFrom: null, startMs: at(20, 22, 30), history: [trip(5, 22, { toTerm: 40 }), trip(6, 22), trip(7, 22)] });
+  assert.equal(f.segments.find((s) => s.key === "gauging"), undefined);
+  assert.ok(!f.flags.some((x) => x.kind === "gauging"));
 });

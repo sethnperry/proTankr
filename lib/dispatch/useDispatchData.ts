@@ -389,14 +389,13 @@ export function useTimelineSettings(companyId: string | null): TimelineSettings 
   useEffect(() => {
     if (!companyId) return;
     let off = false;
-    supabase.from("trip_settings").select("max_shift_hours, gauging_cutoff, gauging_minutes").eq("company_id", companyId).maybeSingle()
+    supabase.from("trip_settings").select("max_shift_hours").eq("company_id", companyId).maybeSingle()
       .then(({ data, error }) => {
         if (off || error || !data) return;
         const d = data as any;
         setS({
+          ...DEFAULT_TIMELINE_SETTINGS,
           maxShiftHours: Number(d.max_shift_hours ?? 12),
-          gaugingCutoff: String(d.gauging_cutoff ?? "23:30").slice(0, 5),
-          gaugingMinutes: Number(d.gauging_minutes ?? 30),
         });
       });
     return () => { off = true; };

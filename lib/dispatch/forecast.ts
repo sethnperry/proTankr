@@ -21,18 +21,21 @@ export type Seg = { key: SegKey; label: string; startMs: number; endMs: number; 
 export type Flag = { kind: "gauging" | "shift" | "dot14" | "driving" | "estimate"; severity: "info" | "warn" | "bad"; text: string };
 
 export type TimelineSettings = { maxShiftHours: number; gaugingCutoff: string; gaugingMinutes: number };
-/** A terminal's own gauging time wins over the company default; null/blank falls back. */
+/**
+ * Gauging is per terminal: the time its lanes shut down and the time they open back up, not when the gauging itself
+ * happens. A terminal with no times entered gets no warning, because a company-wide guess would be wrong for most of them.
+ */
 export function settingsForTerminal(
   base: TimelineSettings,
   t: { gauging_cutoff?: string | null; gauging_minutes?: number | null } | null | undefined,
 ): TimelineSettings {
-  if (!t) return base;
-  const cutoff = t.gauging_cutoff && /^\d{2}:\d{2}$/.test(t.gauging_cutoff) ? t.gauging_cutoff : base.gaugingCutoff;
-  const mins = t.gauging_minutes != null && Number.isFinite(Number(t.gauging_minutes)) ? Number(t.gauging_minutes) : base.gaugingMinutes;
+  const cutoff = t?.gauging_cutoff && /^\d{2}:\d{2}$/.test(t.gauging_cutoff) ? t.gauging_cutoff : null;
+  if (!cutoff) return { ...base, gaugingMinutes: 0 };
+  const mins = t?.gauging_minutes != null && Number.isFinite(Number(t.gauging_minutes)) ? Number(t.gauging_minutes) : 30;
   return { ...base, gaugingCutoff: cutoff, gaugingMinutes: mins };
 }
 
-export const DEFAULT_TIMELINE_SETTINGS: TimelineSettings = { maxShiftHours: 12, gaugingCutoff: "23:30", gaugingMinutes: 30 };
+export const DEFAULT_TIMELINE_SETTINGS: TimelineSettings = { maxShiftHours: 12, gaugingCutoff: "23:30", gaugingMinutes: 0 };
 
 const MIN = 60000;
 const DEFAULTS = { to_terminal: 30, loading: 60, to_delivery: 60, drop: 45 };
@@ -190,11 +193,13 @@ export function forecastLoad(i: ForecastInput): Forecast {
   const loadMin = lp?.minutes ?? DEFAULTS.loading;
   const flags: Flag[] = [];
   const cutoff = parseHM(set.gaugingCutoff);
+  const reopenMin = (cutoff + set.gaugingMinutes) % 1440;
+  const reopenText = `${String(Math.floor(reopenMin / 60)).padStart(2, "0")}:${String(reopenMin % 60).padStart(2, "0")}`;
   const a = localParts(t, i.terminal.tz).minuteOfDay;
   const d = ((a - cutoff + 720 + 1440) % 1440) - 720; // minutes after the cutoff (negative = before)
   if (set.gaugingMinutes > 0 && d >= -loadMin && d < set.gaugingMinutes) {
     const delay = set.gaugingMinutes - d;
-    t = push("gauging", "Terminal gauging", t, delay, { kind: "default", n: 0, note: `terminal gauges at ${set.gaugingCutoff} (terminal time) for ${set.gaugingMinutes} min` });
+    t = push("gauging", "Terminal gauging", t, delay, { kind: "default", n: 0, note: `lanes close at ${set.gaugingCutoff} and reopen at ${reopenText} (terminal time)` });
     flags.push({ kind: "gauging", severity: "warn", text: `Arrives about ${clock(arriveTerminalMs, i.terminal.tz)}, near gauging. Loading would start about ${clock(t, i.terminal.tz)} (${Math.round(delay)} min later).` });
   }
   t = push("loading", `Load at ${i.terminal.name}`, t, loadMin, basisFor(lp));

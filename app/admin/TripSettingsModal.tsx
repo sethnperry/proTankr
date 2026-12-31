@@ -104,8 +104,6 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       require_tank_readings: settings.require_tank_readings,
       require_bol_scan: settings.require_bol_scan === true,
       max_shift_hours: Math.min(24, Math.max(1, settings.max_shift_hours ?? 12)),
-      gauging_cutoff: (settings.gauging_cutoff ?? "23:30").slice(0, 5),
-      gauging_minutes: Math.min(600, Math.max(0, settings.gauging_minutes ?? 30)),
       auto_stamp_arrival: settings.auto_stamp_arrival !== false,
       require_shipper_customer: settings.require_shipper_customer !== false,
       tank_feed_tolerance_gal: Math.min(2000, Math.max(0, settings.tank_feed_tolerance_gal ?? 50)),
@@ -181,15 +179,8 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
         <div style={title}>Dispatch timeline</div>
         <NumRow label="Max shift (hours)" help="Dispatch flags a planned day that runs longer than this."
           value={settings.max_shift_hours ?? 12} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, max_shift_hours: n }))} />
-        <NumRow label="Gauging length (min)" help="Terminals can't load while they gauge, usually around midnight."
-          value={settings.gauging_minutes ?? 30} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, gauging_minutes: n }))} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0" }}>
-          <div>
-            <div style={{ fontSize: 15, color: "#fff" }}>Gauging time</div>
-            <div style={{ fontSize: 12, color: muted }}>Terminal local time. Midnight at most terminals.</div>
-          </div>
-          <input type="time" disabled={!isAdmin} value={(settings.gauging_cutoff ?? "23:30").slice(0, 5)}
-            onChange={(e) => setSettings((s) => ({ ...s, gauging_cutoff: e.target.value || "23:30" }))} style={{ ...input, width: 120, textAlign: "left" }} />
+        <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>
+          Gauging is set per terminal: the time its lanes close and the time they open back up. Set it from the terminal&apos;s own screen (Terminals, then the Lanes closed row). A terminal with no times set gets no warning.
         </div>
       </div>
       <div style={card}>

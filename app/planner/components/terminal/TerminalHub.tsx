@@ -251,7 +251,7 @@ function TerminalHubBody() {
             {/* Actions */}
             <button type="button" className="dash-press" onClick={() => setStudOpen(true)} style={{ width: "100%", marginTop: 12, padding: "15px 0", fontSize: 15, fontWeight: 800, ...L.cta, cursor: "pointer" }}>STUD</button>
             <div style={{ ...PANEL, marginTop: 12 }}>
-              <Row label="Gauging" value={gaugeText} onClick={() => setGaugeOpen(true)} />
+              <Row label="Lanes closed" value={gaugeText} onClick={() => setGaugeOpen(true)} />
               {companyId && <Row label={`Suppliers · ${name}`} onClick={() => setSuppliersOpen(true)} />}
               {(!manager || shell.isSolo) && <Row label="My terminal cards" onClick={() => setWalletOpen(true)} />}
             </div>

@@ -3,6 +3,7 @@
 //
 // Part of EditTerminalModal.tsx.
 
+import { gaugingFromTimes } from "@/lib/trips/gaugingAsk";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { TerminalRack } from "../rackProductTypes";
@@ -32,8 +33,19 @@ export function RacksView({
   gauging: { cutoff: string | null; minutes: number | null };
   onSaveGauging: (next: { cutoff: string | null; minutes: number | null }) => void;
 }) {
-  const [gMinDraft, setGMinDraft] = useState(gauging.minutes == null ? "" : String(gauging.minutes));
-  useEffect(() => { setGMinDraft(gauging.minutes == null ? "" : String(gauging.minutes)); }, [gauging.minutes]);
+  // Lanes close / reopen, as clock times. Saved as a start and a length once both are valid.
+  const hmOf = (c: string | null, m: number | null) => {
+    if (!c || m == null) return "";
+    const t = (Number(c.slice(0, 2)) * 60 + Number(c.slice(3)) + m) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+  };
+  const [gClose, setGClose] = useState(gauging.cutoff ?? "");
+  const [gOpen, setGOpen] = useState(hmOf(gauging.cutoff, gauging.minutes));
+  useEffect(() => { setGClose(gauging.cutoff ?? ""); setGOpen(hmOf(gauging.cutoff, gauging.minutes)); }, [gauging.cutoff, gauging.minutes]);
+  const saveTimes = (close: string, open: string) => {
+    const g = gaugingFromTimes(close, open);
+    if (g) onSaveGauging({ cutoff: g.cutoff, minutes: g.minutes });
+  };
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -102,30 +114,21 @@ export function RacksView({
 
       <div style={{ borderRadius: 2, border: "1px solid rgba(255,255,255,0.10)", background: "rgba(255,255,255,0.03)", padding: 12, display: "grid", gap: 8 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Gauging</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Gauging lanes</div>
           <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 2 }}>
-            When this terminal shuts down to gauge (terminal time) and for how long. Dispatch uses it to flag late arrivals. Blank = company default.
+            When the lanes shut down and when they open back up (terminal time), not when the gauging itself happens. Dispatch warns if a driver would arrive close to it. Blank means no warning for this terminal.
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <input
-            type="time" value={gauging.cutoff ?? ""}
-            onChange={(e) => onSaveGauging({ cutoff: e.target.value || null, minutes: gauging.minutes })}
-            style={{ padding: "6px 6px", borderRadius: 2, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)", color: "#fff", fontSize: 14, colorScheme: "dark" }}
-          />
-          <input
-            type="text" inputMode="numeric" placeholder="min" value={gMinDraft}
-            onChange={(e) => setGMinDraft(e.target.value.replace(/[^0-9]/g, ""))}
-            onFocus={(e) => e.currentTarget.select()}
-            onBlur={() => {
-              const n = gMinDraft === "" ? null : Math.min(720, parseInt(gMinDraft, 10));
-              onSaveGauging({ cutoff: gauging.cutoff, minutes: n });
-            }}
-            style={{ width: 56, padding: "6px 4px", borderRadius: 2, textAlign: "center" as const, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)", color: "#fff", fontSize: 14, fontWeight: 800, boxSizing: "border-box" as const }}
-          />
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,0.4)" }}>min</span>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
+          {([["Lanes close", gClose, setGClose, (v: string) => saveTimes(v, gOpen)], ["Lanes reopen", gOpen, setGOpen, (v: string) => saveTimes(gClose, v)]] as const).map(([label, val, set, save]) => (
+            <label key={label} style={{ display: "grid", gap: 4 }}>
+              <span style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{label}</span>
+              <input type="time" value={val} onChange={(e) => { set(e.target.value); save(e.target.value); }}
+                style={{ padding: "6px 6px", borderRadius: 2, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)", color: "#fff", fontSize: 14, colorScheme: "dark" }} />
+            </label>
+          ))}
           {(gauging.cutoff || gauging.minutes != null) && (
-            <button onClick={() => onSaveGauging({ cutoff: null, minutes: null })} style={{ fontSize: 12, fontWeight: 700, padding: "6px 10px", borderRadius: 2, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>Use default</button>
+            <button onClick={() => { setGClose(""); setGOpen(""); onSaveGauging({ cutoff: null, minutes: null }); }} style={{ fontSize: 12, fontWeight: 700, padding: "6px 10px", borderRadius: 2, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>Clear</button>
           )}
         </div>
       </div>
