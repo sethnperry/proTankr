@@ -3,7 +3,7 @@
 //
 // What the Driver Dashboard draws. Every value and handler comes from useHome.
 
-import { laneNoteText } from "@/lib/trips/armDown";
+import { armNote, laneNoteText } from "@/lib/trips/armDown";
 import { TripsMenuSheet, type TripsMenuRow } from "../components/trip/TripsMenuSheet";
 import { EditMoveSheet } from "../components/trip/EditMoveSheet";
 import { CancelDispatchedSheet } from "../components/trip/CancelDispatchedSheet";
@@ -113,6 +113,7 @@ import { ExplanationSheet } from "../components/shift/ExplanationSheet";
 import { explanationPayload } from "@/lib/shifts/explanation";
 import { RepairSheet } from "../components/repair/RepairSheet";
 import RackDelaySheet from "../components/RackDelaySheet";
+import { ArmDownSheet } from "../components/ArmDownSheet";
 import { RackDelayButton } from "../components/trip/RackDelayButton";
 
 
@@ -521,6 +522,8 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
     stampFloor,
     stampPlaceLabel,
     startDelay,
+    armAsk,
+    setArmAsk,
     startLoading,
     state,
     step,
@@ -1451,10 +1454,15 @@ export function HomeView({ h }: { h: ReturnType<typeof useHome> }) {
           onChanged={() => { void rackStatus.reload(); rackAlerts.refresh(); }}
         />
       )}
+      {/* The Delay button's Arm Down: which lane, and which product on a split load. */}
+      <ArmDownSheet open={armAsk}
+        products={plannedProducts.length ? plannedProducts : rackStatus.products.map((r) => ({ productId: r.productId, name: r.name }))}
+        onCancel={() => setArmAsk(false)}
+        onDone={(r) => { setArmAsk(false); startDelay("arm_down", armNote(r.lane, r.productIds)); }} />
       {/* After the rack window in the page, so it stacks above it. */}
       <RackDelaySheet
         open={rackDelayOpen}
-        products={rackStatus.products.map((r: any) => ({ productId: String(r.product_id), name: productInfo(String(r.product_id)).name }))}
+        products={rackStatus.products.map((r) => ({ productId: r.productId, name: r.name }))}
         onClose={() => setRackDelayOpen(false)}
         onSubmit={async (code, productIds, lane) => {
           const pk = arrivalPickup;

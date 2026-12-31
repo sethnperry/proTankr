@@ -88,7 +88,7 @@ export function DutyStopCard({ stop, targetName, leg, hop, products = [], onArri
       ) : (
         <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Not there yet. {LEG_LABEL[leg]} · what held you up?</div>
-          {[...DELAY_REASONS[leg], { code: OTHER_CODE, label: "Other" }].map((r) => (
+          {[...DELAY_REASONS[leg].filter((r) => r.code !== "arm_down"), { code: OTHER_CODE, label: "Other" }].map((r) => ( // an arm down needs its lane: reported from Delay or Rack Delay
             <button key={r.code} type="button" className="dash-press" onClick={() => onDelay(r.code, null)} style={{ ...btn, width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 6 }}>{r.label}</button>
           ))}
           {!hop && <button type="button" className="dash-press" onClick={onDismiss} style={{ ...btn, width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 6 }}>Nothing, just a stop</button>}

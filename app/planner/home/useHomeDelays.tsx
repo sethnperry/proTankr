@@ -20,7 +20,8 @@
 // Arrived → Finish Delivery. The load itself is begun in the Planner, which
 // attaches it to this trip (useLoadWorkflow -> linkLoadToOpenTrip).
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ARM_DOWN, armNote, laneNoteText, parseArmNote } from "@/lib/trips/armDown";
 
 import { supabase } from "@/lib/supabase/client";
 
@@ -137,8 +138,13 @@ export function useHomeDelays(p: ReturnType<typeof useHomeBase>) {
     const t = (terminalCatalog ?? []).find((x) => String(x.terminal_id) === String(terminalId));
     if (t && needsGaugingAnswer(t)) setGaugingAsk({ id: String(t.terminal_id), name: t.terminal_name ?? "this terminal" });
   };
+  // Arm Down asks the lane (and the product on a split load) first; the answer comes back through startDelay as an arm note.
+  const [armAsk, setArmAsk] = useState(false);
   const startDelay = (code: string, note: string | null) => {
     if (!userId || !delayLeg) return;
+    if (code === ARM_DOWN && !parseArmNote(note)) { setArmAsk(true); return; }
+    const arm = code === ARM_DOWN ? parseArmNote(note) : null;
+    if (arm) note = laneNoteText(arm.lane);
     const d: RunningDelay = {
       tripId: delayLeg === "pre_trip" ? "" : openTrip?.trip_id ?? "", leg: delayLeg, code, note, startedAt: new Date().toISOString(),
       // The "planner" step (Begin Loading) carries no pickup of its own: use the rack the driver is waiting at.
@@ -162,6 +168,14 @@ export function useHomeDelays(p: ReturnType<typeof useHomeBase>) {
     const issue = delayIssueCode(code);
     const pk = "pickup" in step ? step.pickup : null;
     if (code === "gauging" && delayLeg === "at_rack") askGauging(pk?.terminal_id ? String(pk.terminal_id) : snap?.pickups.find((p) => p.arrived_at && !p.left_at && !p.outcome)?.terminal_id as string | undefined);
+    // An arm down warns drivers loading that product at this rack (the rack the driver is at, even from Begin Loading's step).
+    const armPk = pk ?? snap?.pickups.find((p) => p.arrived_at && !p.left_at && !p.outcome) ?? null;
+    if (arm && delayLeg === "at_rack" && armPk?.terminal_id && companyId) {
+      void submitOutageReport({
+        terminalId: String(armPk.terminal_id), selectedRackId: armPk.rack_id ?? null, productIds: arm.productIds, reportType: "arm_down", lane: arm.lane,
+        companyId, userId, truckLabel: equipment.currentTruckName ?? "",
+      }).then((r) => { if (r.error) console.warn("[trips] arm down report failed (non-fatal):", r.error); });
+    }
     if (issue && delayLeg === "at_rack" && pk?.terminal_id && companyId) {
       void submitOutageReport({
         terminalId: String(pk.terminal_id), selectedRackId: pk.rack_id ?? null, productIds: [], reportType: issue,
@@ -390,5 +404,5 @@ export function useHomeDelays(p: ReturnType<typeof useHomeBase>) {
     return () => shell.setDeferRackPick(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return { ...p, delayLeg, endDelay, askGauging, startDelay, backInService, tripDelays, parked, handoff, emailPkg, reloadTrailerAlerts, parkedSnap, terminalName, pickupLabel, behindWheel, equipmentLabel, origin, terminalAlerts, fleet, myDelivery, rackTerminalId, rackStatus, rackAlerts, rackName, arrivalPickup, startLoading, rackCity, rackCount, nearbyParked, completedDeliveries, rememberDelivery, selectedLocId, selectedLoc, tripEquip, tripLoaded, truckChanged, currentGross, currentTarget, openEquipment, planDetour, editing } as const;
+  return { ...p, armAsk, setArmAsk, delayLeg, endDelay, askGauging, startDelay, backInService, tripDelays, parked, handoff, emailPkg, reloadTrailerAlerts, parkedSnap, terminalName, pickupLabel, behindWheel, equipmentLabel, origin, terminalAlerts, fleet, myDelivery, rackTerminalId, rackStatus, rackAlerts, rackName, arrivalPickup, startLoading, rackCity, rackCount, nearbyParked, completedDeliveries, rememberDelivery, selectedLocId, selectedLoc, tripEquip, tripLoaded, truckChanged, currentGross, currentTarget, openEquipment, planDetour, editing } as const;
 }

@@ -58,6 +58,7 @@ export const DELAY_REASONS: Record<DelayLeg, DelayReasonOption[]> = {
   at_rack: [
     { code: "long_line", label: "Long line" },
     { code: "rack_down", label: "Rack down" },
+    { code: "arm_down", label: "Arm down" }, // asks the lane (and the product on a split load) before the timer starts
     { code: "terminal_issue", label: "Terminal issue" },
     { code: "gauging", label: "Gauging / terminal closed" },
     SHOP,
