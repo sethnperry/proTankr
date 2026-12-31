@@ -92,7 +92,7 @@ export default function DelaysModal({ open, onClose, companyId }: { open: boolea
               <div style={{ fontSize: 12, color: muted }}>{report.delays} delay{report.delays === 1 ? "" : "s"} with a reason</div>
             </div>
             <div style={{ ...card, flex: 1, marginBottom: 0, borderColor: report.unaccountedMin > 0 ? "rgba(248,113,113,0.6)" : undefined }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: report.unaccountedMin > 0 ? "#f87171" : muted }}>Unaccounted</div>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: report.unaccountedMin > 0 ? "#f87171" : muted }}>Gray zone</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4, color: report.unaccountedMin > 0 ? "#f87171" : "#fff" }}>{fmtMin(report.unaccountedMin)}</div>
               <div style={{ fontSize: 12, color: muted }}>{report.unaccounted.length} drop{report.unaccounted.length === 1 ? "" : "s"} to ask about</div>
             </div>
@@ -100,8 +100,8 @@ export default function DelaysModal({ open, onClose, companyId }: { open: boolea
 
           {report.unaccounted.length > 0 && (
             <div style={card}>
-              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8, color: "#f87171" }}>To look into</div>
-              <div style={{ fontSize: 12, color: muted, marginBottom: 8 }}>The driver said there was no delay, but the drop ran past the estimate and grace.</div>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8, color: "#f87171" }}>Gray zone</div>
+              <div style={{ fontSize: 12, color: muted, marginBottom: 8 }}>Time over the Delivery time that the driver said had no reason. Nobody has explained it yet.</div>
               {report.unaccounted.map((u) => (
                 <div key={u.deliveryId} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: "1px solid rgba(255,255,255,0.06)", alignItems: "baseline" }}>
                   <span style={{ fontSize: 15, fontWeight: 800, color: "#f87171", minWidth: 64 }}>{fmtMin(u.minutes)}</span>
@@ -134,7 +134,7 @@ export default function DelaysModal({ open, onClose, companyId }: { open: boolea
                   <b>{who(d.driverId)}</b>
                   <span>
                     {fmtMin(d.loggedMin)}
-                    {d.unaccountedMin > 0 && <span style={{ color: "#f87171", fontWeight: 800 }}> · {fmtMin(d.unaccountedMin)} unaccounted</span>}
+                    {d.unaccountedMin > 0 && <span style={{ color: "#f87171", fontWeight: 800 }}> · {fmtMin(d.unaccountedMin)} gray zone</span>}
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>

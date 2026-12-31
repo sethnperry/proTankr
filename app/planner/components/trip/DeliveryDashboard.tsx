@@ -43,7 +43,8 @@ import { useIsLandscape } from "@/app/planner/hooks/useOrientation";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { busyProps } from "@/lib/ui/pending";
 import { readGeoDeparture } from "@/lib/telematics/geoDepartures";
-import { dropEstimate, dropOutcome, dropRules } from "@/lib/trips/dropSchedule";
+import { defaultBeginAt, siteOutcome } from "@/lib/trips/timeOnSite";
+import { deliveryOffset } from "@/lib/trips/useTripData";
 import { useStoreDeliveries, type StoreDelivery } from "@/app/planner/hooks/useDashboardCards";
 import {
   ADDITIVES,
@@ -58,9 +59,6 @@ import {
 } from "@/lib/trips/deliveryDetails";
 import { supabase } from "@/lib/supabase/client";
 import {
-  delayMinutes,
-  needsDelayReason,
-  unexplainedWait,
   suggestTank,
   plannedForStop,
   timesProblem,
@@ -783,21 +781,16 @@ export function DeliveryDashboard({
   };
 
   // ── Times ──────────────────────────────────────────────────────────────────
-  const rules = dropRules(settings);
-  const dropGallons = delivered.reduce((t, c) => t + (partialOf(c)?.gallons ?? gross(c)), 0);
   // The driver can correct the arrival time in the Times step (Arrive tapped late), so every figure in that
   // step is measured from the corrected time, not the stamped one.
   const arrivedIso = fromLocalInput(arrivedText) || arrivedAt;
-  const est = dropEstimate(arrivedIso, dropGallons, rules);
   const beginIso = fromLocalInput(beginText) || "";
   const finishIso = fromLocalInput(finishText) || "";
   const timesNow: StepTimes = { arrivedAt: arrivedIso, beginAt: beginIso || arrivedIso, leftAt: finishIso || arrivedIso };
-  const outcome = finishIso ? dropOutcome({ expectedEndAt: est.expectedEndAt, finishAt: finishIso, recordedDelayMin, graceMin: rules.graceMin }) : null;
-  // Time between Arrive and the start of the drop. A delay already logged at this drop (the Delay button, a reason that
-  // belongs at the location) explains that much of it, so a reason is only asked for what is left unexplained.
-  // Delays on the road, or before Arrive, never count here.
-  const arriveToBegin = delayMinutes(arrivedIso, beginIso || null);
-  const preDropLate = needsDelayReason(unexplainedWait(arrivedIso, beginIso || null, recordedDelayMin), settings.delivery_delay_threshold_minutes);
+  // One rule: total time on site, Arrive to Finish, against the company's Delivery time. A delay already logged here
+  // explains that much of it first, so a reason is only asked for what is left.
+  const limitMin = settings.delivery_delay_threshold_minutes;
+  const outcome = finishIso ? siteOutcome({ arrivedAt: arrivedIso, finishAt: finishIso, recordedDelayMin, limitMin }) : null;
   const milesProblem = (): string | null => {
     if (miles == null) return isLast ? "Enter ending miles." : null;
     if (miles > MAX_ODOMETER) return "That's too many digits for an odometer.";
@@ -810,7 +803,7 @@ export function DeliveryDashboard({
     const nowIso = new Date().toISOString();
     const dep = readGeoDeparture(delivery.delivery_id);
     const finish = dep && Date.parse(dep) <= Date.now() && Date.parse(dep) > Date.parse(arrivedAt) ? dep : nowIso;
-    const begin = delivery.begin_at ?? (Date.parse(est.beginAt) < Date.parse(finish) ? est.beginAt : finish);
+    const begin = delivery.begin_at ?? defaultBeginAt(arrivedAt, finish, deliveryOffset(settings));
     setArrivedText(toLocalInput(arrivedAt));
     setFinishText(toLocalInput(finish));
     setBeginText(toLocalInput(begin));
@@ -990,7 +983,7 @@ export function DeliveryDashboard({
     if (tp) return setErr(tp);
     const over = outcome?.kind === "over";
     if (over && !lateAnswer) return setErr("Was there a delay? Tap Yes or No.");
-    const needReason = preDropLate || (over && lateAnswer === "yes");
+    const needReason = over && lateAnswer === "yes";
     if (needReason && !reasonId && !note.trim()) return setErr("Pick a delay reason.");
     // BOLs are scanned at the end of the trip, once the paper is marked up, so this only applies to the last delivery.
     // Required: the trip can't close without every numbered BOL scanned. Otherwise one reminder, then it's the driver's call.
@@ -1518,14 +1511,6 @@ export function DeliveryDashboard({
             <input type="datetime-local" value={beginText} onChange={(e) => setBeginText(e.target.value)} style={{ ...fieldInput, marginBottom: 12 }} />
             <div style={{ ...miniLabel, marginBottom: 4 }}>Finished</div>
             <input type="datetime-local" value={finishText} onChange={(e) => setFinishText(e.target.value)} style={fieldInput} />
-            {preDropLate && (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 13, color: "#fbbf24" }}>
-                  Arrive to start was {arriveToBegin} min{recordedDelayMin > 0 ? `, ${fmtMin(recordedDelayMin)} of it explained by the delay you logged` : ""} (over {settings.delivery_delay_threshold_minutes}). Reason required.
-                </div>
-                {reasonPicker}
-              </div>
-            )}
           </div>
 
           {recordedDelayMin > 0 && (
@@ -1533,25 +1518,22 @@ export function DeliveryDashboard({
               Delay you logged: {recordedDelayLabels.join(", ") || `${recordedDelayMin} min`}
             </div>
           )}
-          {outcome && outcome.kind !== "over" && (
+          {outcome && outcome.kind === "within" && (
             <div style={{ fontSize: 14, fontWeight: 700, color: "#22c55e", textAlign: "center", margin: "4px 0 6px" }}>
-              {outcome.kind === "ahead" && outcome.minutes > 0
-                ? `On or ahead of schedule by ${fmtMin(outcome.minutes)}`
-                : "On schedule"}
+              {outcome.minutes > 0 ? `Within the ${fmtMin(limitMin)} limit by ${fmtMin(outcome.minutes)}` : `Right at the ${fmtMin(limitMin)} limit`}
             </div>
           )}
           {outcome && outcome.kind === "over" && (
             <div style={{ ...sectionCard }}>
               <div style={{ fontSize: 15, color: "#fff", lineHeight: 1.45 }}>
-                This took about <b>{fmtMin(outcome.minutes)}</b> longer than expected{recordedDelayMin > 0 ? `, even after the ${fmtMin(recordedDelayMin)} you logged` : ""}
-                <span style={{ color: muted }}> ({dropGallons.toLocaleString("en-US")} gal at {rules.gallonsPerMin} gal/min, plus {rules.prepMin} min to get started)</span>.
+                Total time here was over the {fmtMin(limitMin)} limit by <b>{fmtMin(outcome.minutes)}</b>{recordedDelayMin > 0 ? `, even after the ${fmtMin(recordedDelayMin)} you logged` : ""}.
                 {recordedDelayMin > 0 ? "Was there more delay?" : "Was there a delay?"}
               </div>
               <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
                 <button type="button" style={{ ...pill(lateAnswer === "yes"), flex: 1, padding: "12px 0", fontSize: 15 }} onClick={() => setLateAnswer("yes")}>Yes</button>
                 <button type="button" style={{ ...pill(lateAnswer === "no"), flex: 1, padding: "12px 0", fontSize: 15 }} onClick={() => setLateAnswer("no")}>No</button>
               </div>
-              {lateAnswer === "yes" && !preDropLate && reasonPicker}
+              {lateAnswer === "yes" && reasonPicker}
             </div>
           )}
 

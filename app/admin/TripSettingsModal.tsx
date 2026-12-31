@@ -107,9 +107,6 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       gauging_cutoff: (settings.gauging_cutoff ?? "23:30").slice(0, 5),
       gauging_minutes: Math.min(600, Math.max(0, settings.gauging_minutes ?? 30)),
       auto_stamp_arrival: settings.auto_stamp_arrival !== false,
-      delivery_prep_minutes: Math.min(120, Math.max(0, settings.delivery_prep_minutes ?? 15)),
-      pump_gal_per_min: Math.min(2000, Math.max(20, settings.pump_gal_per_min ?? 450)),
-      unaccounted_grace_minutes: Math.min(120, Math.max(0, settings.unaccounted_grace_minutes ?? 10)),
       require_shipper_customer: settings.require_shipper_customer !== false,
       tank_feed_tolerance_gal: Math.min(2000, Math.max(0, settings.tank_feed_tolerance_gal ?? 50)),
       repair_approver_email: (settings.repair_approver_email ?? "").trim() || null,
@@ -166,23 +163,14 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       <div style={card}>
         <div style={title}>Times</div>
         {!isAdmin && <div style={{ fontSize: 12, color: muted, marginBottom: 10 }}>Only an admin can change these.</div>}
-        <NumRow label="Loading time" help="If the driver didn't tap Begin Loading, Begin loading is prefilled this long before they finish."
-          value={loadingOffset(settings)} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, loading_begin_offset_minutes: n }))} />
-        <NumRow label="Delivery time" help="Begin delivering is prefilled this long before the driver taps Finish Delivery."
-          value={deliveryOffset(settings)} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, delivery_begin_offset_minutes: n }))} />
-        <NumRow label="Loading delay" help="Arrive → Begin loading longer than this asks for a reason."
+        <NumRow label="Loading time" help="Total time at the rack, from Arrive to Finish Loading. Longer than this asks the driver for a reason. A delay they already logged counts against it first."
           value={settings.loading_delay_threshold_minutes} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, loading_delay_threshold_minutes: n }))} />
-        <NumRow label="Delivery delay" help="Arrive → Begin delivering longer than this asks for a reason."
+        <NumRow label="Delivery time" help="Total time at the store, from Arrive to Finish Delivery. Longer than this asks the driver for a reason. A delay they already logged counts against it first."
           value={settings.delivery_delay_threshold_minutes} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, delivery_delay_threshold_minutes: n }))} />
-      </div>
-      <div style={card}>
-        <div style={title}>Drop timing</div>
-        <NumRow label="Time before the drop (min)" help="After the driver taps Arrive, this much time is allowed before the drop starts: get out, walk, gauge."
-          value={settings.delivery_prep_minutes ?? 15} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, delivery_prep_minutes: n }))} />
-        <NumRow label="Pump rate (gal/min)" help="Used to estimate how long a drop takes. Finishing later than the estimate asks about a delay."
-          value={settings.pump_gal_per_min ?? 450} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, pump_gal_per_min: n }))} />
-        <NumRow label="Grace (min)" help="Time over the estimate that isn't questioned. Past this, the driver says whether there was a delay."
-          value={settings.unaccounted_grace_minutes ?? 10} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, unaccounted_grace_minutes: n }))} />
+        <NumRow label="Begin Loading setback" help="If the driver forgot to tap Begin Loading, Began is prefilled this long before they finish."
+          value={loadingOffset(settings)} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, loading_begin_offset_minutes: n }))} />
+        <NumRow label="Begin Delivering setback" help="If the driver forgot to tap Begin, Began is prefilled this long before they tap Finish Delivery."
+          value={deliveryOffset(settings)} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, delivery_begin_offset_minutes: n }))} />
       </div>
       <div style={card}>
         <div style={title}>Tank readings</div>
