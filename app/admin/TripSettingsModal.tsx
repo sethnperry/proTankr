@@ -18,6 +18,7 @@ import { CarrierCard } from "./CarrierCard";
 import { TimeExceptions } from "./TimeExceptions";
 import { DelayButtonReasons } from "./DelayButtonReasons";
 import { TerminalIssueOptions } from "./TerminalIssueOptions";
+import { CancelReasonOptions } from "./CancelReasonOptions";
 import { useTimeAverages } from "./useTimeAverages";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
@@ -274,6 +275,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       {msg && <div style={{ color: msg.ok ? "#4ade80" : "#f87171", fontSize: 14, marginBottom: 12 }}>{msg.text}</div>}
       <CarrierCard companyId={companyId} isAdmin={isAdmin} />
       <TerminalIssueOptions companyId={companyId} isAdmin={isAdmin} />
+      <CancelReasonOptions companyId={companyId} isAdmin={isAdmin} />
       <DelayButtonReasons companyId={companyId} isAdmin={isAdmin} />
       {reasonList("loading")}
       {reasonList("delivery")}

@@ -8,7 +8,9 @@
 
 import React, { useEffect, useState } from "react";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
-import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/trips/cancelReasons";
+import { cancelReasonLabel, cancelReasonList } from "@/lib/trips/cancelReasons";
+import { issueEnabled } from "@/lib/trips/issueOptions";
+import { useIssueOptionsVersion } from "@/lib/trips/useIssueOptions";
 import { cleanOdometer, odometerProblem } from "@/lib/moves/emptyMoves";
 import { fieldInput, fromLocalInput, muted, toLocalInput } from "./tripUi";
 
@@ -22,7 +24,8 @@ export type CancelTripSubmit = {
 
 /** The six most common, one tap each. */
 export const QUICK_CANCEL_CODES = ["out_of_allocation", "out_of_product", "long_line", "hours_of_service", "traffic", "other"] as const;
-const quickLabel = (code: string) => (code === "hours_of_service" ? "Out of hours" : cancelReasonLabel(code));
+// The standard "Out of Hours (HOS)" is shortened on its big button; a company's own wording is shown as written.
+const quickLabel = (code: string) => (code === "hours_of_service" && cancelReasonLabel(code) === "Out of Hours (HOS)" ? "Out of hours" : cancelReasonLabel(code));
 
 export function CancelTripSheet({ open, title, busy, error, hasTruck, odometerGuess, odometerLoading, odometerFloor, onSubmit, onClose }: {
   open: boolean;
@@ -36,6 +39,7 @@ export function CancelTripSheet({ open, title, busy, error, hasTruck, odometerGu
   onSubmit: (v: CancelTripSubmit) => void;
   onClose: () => void;
 }) {
+  useIssueOptionsVersion();
   const [picked, setPicked] = useState<string[]>([]);
   const [more, setMore] = useState(false);
   const [showNote, setShowNote] = useState(false);
@@ -68,7 +72,7 @@ export function CancelTripSheet({ open, title, busy, error, hasTruck, odometerGu
     onSubmit({ reasons: picked, note: note.trim() || null, returnedTo: null, endMiles, cancelledAt: when });
   };
 
-  const rest = CANCEL_REASONS.filter((r) => !(QUICK_CANCEL_CODES as readonly string[]).includes(r.code));
+  const { quick, rest } = cancelReasonList(issueEnabled);
   const btn = (code: string, label: string) => {
     const n = picked.indexOf(code), on = n >= 0;
     return (
@@ -89,7 +93,7 @@ export function CancelTripSheet({ open, title, busy, error, hasTruck, odometerGu
         {shownErr && <div style={{ color: "#f87171", fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{shownErr}</div>}
         <div style={{ fontSize: 13, color: muted, marginBottom: 8 }}>Why? Tap one (more than one is fine).</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {QUICK_CANCEL_CODES.map((c) => btn(c, quickLabel(c)))}
+          {quick.map((r) => btn(r.code, quickLabel(r.code)))}
         </div>
         {!more ? <div style={{ marginTop: 10 }}><button type="button" style={link} onClick={() => setMore(true)}>More reasons</button></div> : (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>{rest.map((r) => btn(r.code, r.label))}</div>
