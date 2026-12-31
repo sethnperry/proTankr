@@ -200,7 +200,8 @@ export function useDeliveryLocationList(companyId: string | null, userId: string
         const tq = (c: string) => supabase.from("delivery_location_tanks")
           .select(c).in("location_id", ids.slice(i, i + 200)).eq("is_active", true);
         const base = "tank_id,location_id,tank_number,product_id,capacity_gallons,is_active";
-        let t = await tq(`${base},hose_length_ft,sort_order,kind,has_gauge,has_capacity,label,needs_fuel,request_note,requested_qty_gallons`);
+        let t = await tq(`${base},hose_length_ft,sort_order,kind,has_gauge,has_capacity,label,needs_fuel,request_note,requested_qty_gallons,ground_type`);
+        if (t.error) t = await tq(`${base},hose_length_ft,sort_order,kind,has_gauge,has_capacity,label,needs_fuel,request_note,requested_qty_gallons`);
         if (t.error) t = await tq(`${base},hose_length_ft,sort_order`);
         if (t.error) t = await tq(`${base},hose_length_ft`);
         if (t.error) t = await tq(base);
@@ -250,7 +251,7 @@ export function useDeliveryLocationList(companyId: string | null, userId: string
 // overwrites a product someone already set.
 export async function rememberTanks(
   locationId: string,
-  seen: { tank_number: string; product_id: string | null; kind?: string | null }[],
+  seen: { tank_number: string; product_id: string | null; kind?: string | null; ground?: "agt" | "bgt" | null }[],
   existing: LocationTank[],
 ) {
   const have = new Map(existing.filter((t) => t.location_id === locationId).map((t) => [t.tank_number.trim(), t]));
@@ -266,7 +267,7 @@ export async function rememberTanks(
     if (!old) {
       // A unit the driver added on the spot (a boat, a generator) is remembered as that kind, with no gauge and no capacity.
       const k = s.kind && s.kind !== "tank" ? s.kind : null;
-      added.push({ location_id: locationId, tank_number: num, product_id: s.product_id, client_updated_at: now, ...(k ? { kind: k, has_gauge: false, has_capacity: false } : {}) });
+      added.push({ location_id: locationId, tank_number: num, product_id: s.product_id, client_updated_at: now, ...(k ? { kind: k, has_gauge: false, has_capacity: false } : {}), ...(s.ground ? { ground_type: s.ground } : {}) });
       have.set(num, { tank_id: "", location_id: locationId, tank_number: num, product_id: s.product_id, capacity_gallons: null, is_active: true });
     } else if (!old.product_id && s.product_id) {
       filled.push({ tank_id: old.tank_id, location_id: locationId, tank_number: num, product_id: s.product_id, client_updated_at: now });

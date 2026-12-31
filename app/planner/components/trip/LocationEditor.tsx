@@ -20,13 +20,14 @@ import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { PLACE_KINDS, kindsOf, placeKindLabel, locationPlace, locationTitle, type DeliveryLocation, type LocationTank, type PlaceKind } from "@/lib/trips/deliveryLocations";
 import { sameStore, similarLocations } from "@/lib/trips/refs";
 import type { DeliveryType, ReceptacleKind } from "@/lib/trips/types";
+import { GROUND_OPTIONS, groundLabel, type GroundType } from "@/lib/trips/deliveryLocations";
 import { linkBtn, numOrNull } from "./tripUi";
 import type { PinResult } from "./PinMap";
 
 const PinMap = dynamic(() => import("./PinMap"), { ssr: false });
 import { CAPS, Chip, FIELD, FIELD_SM, Field, HAIR, Label, MUTE, PANEL, Segmented, primary } from "./deliveryUi";
 
-type TankDraft = { tank_id: string | null; tank_number: string; product_id: string; capacity: string; hose: string; kind: ReceptacleKind; label: string; needsFuel: boolean; requestNote: string };
+type TankDraft = { tank_id: string | null; tank_number: string; product_id: string; capacity: string; hose: string; kind: ReceptacleKind; ground: GroundType | ""; label: string; needsFuel: boolean; requestNote: string };
 const KIND_OPTIONS: { value: ReceptacleKind; label: string }[] = [{ value: "tank", label: "Tank" }, { value: "generator", label: "Generator" }, { value: "boat", label: "Boat" }, { value: "equipment", label: "Equipment" }, { value: "trailer", label: "Trailer" }, { value: "other", label: "Other" }];
 type Draft = {
   location_id: string | null;
@@ -61,7 +62,7 @@ function toDraft(l: DeliveryLocation | null, tanks: LocationTank[], seedName: st
     tanks: tanks
       .filter((t) => t.location_id === l.location_id)
       .sort((a, b) => a.tank_number.localeCompare(b.tank_number, undefined, { numeric: true }))
-      .map((t) => ({ tank_id: t.tank_id, tank_number: t.tank_number, product_id: t.product_id ?? "", capacity: t.capacity_gallons == null ? "" : String(t.capacity_gallons), hose: t.hose_length_ft == null ? "" : String(t.hose_length_ft), kind: (t.kind as ReceptacleKind | null) ?? "tank", label: t.label ?? "", needsFuel: !!t.needs_fuel, requestNote: t.request_note ?? "" })),
+      .map((t) => ({ tank_id: t.tank_id, tank_number: t.tank_number, product_id: t.product_id ?? "", capacity: t.capacity_gallons == null ? "" : String(t.capacity_gallons), hose: t.hose_length_ft == null ? "" : String(t.hose_length_ft), kind: (t.kind as ReceptacleKind | null) ?? "tank", ground: (t.ground_type as GroundType | null) ?? "bgt", label: t.label ?? "", needsFuel: !!t.needs_fuel, requestNote: t.request_note ?? "" })),
     removedTankIds: [],
   };
 }
@@ -217,6 +218,8 @@ export function LocationEditor({
     if (!draft.city.trim() || !draft.state.trim()) return setErr("Enter the city and state.");
     const nums = draft.tanks.map((t) => t.tank_number.trim()).filter(Boolean);
     if (new Set(nums).size !== nums.length) return setErr("Two tanks have the same number.");
+    const noGround = draft.tanks.find((t) => t.tank_number.trim() && !t.ground);
+    if (noGround) return setErr(`Pick above ground (AGT) or below ground (BGT) for ${noGround.tank_number.trim()}.`);
     if (sameStores.length > 0) return setErr(`${locationTitle(sameStores[0])} in ${locationPlace(sameStores[0])} is already saved. Use that one.`);
     // A likely duplicate needs one more tap, so it's a choice, not an accident.
     if (similar.length > 0 && !ackSimilar) {
@@ -273,7 +276,7 @@ export function LocationEditor({
 
       // What each receptacle is, and a request to fuel it (who asked and when are kept only while it is asked for).
       const receptacleCols = (t: TankDraft) => ({
-        kind: t.kind, has_gauge: t.kind === "tank", has_capacity: t.kind === "tank", label: t.label.trim() || null,
+        kind: t.kind, ground_type: t.ground || "bgt", has_gauge: t.kind === "tank", has_capacity: t.kind === "tank", label: t.label.trim() || null,
         needs_fuel: t.needsFuel, request_note: t.needsFuel ? t.requestNote.trim() || null : null,
         ...(t.needsFuel ? { requested_via: "driver", requested_at: now } : { requested_via: null, requested_at: null }),
       });
@@ -292,6 +295,10 @@ export function LocationEditor({
         let r = await supabase.from("delivery_location_tanks").upsert(rows, { onConflict });
         if (r.error && /hose_length_ft/i.test(r.error.message)) {
           r = await supabase.from("delivery_location_tanks").upsert(rows.map(({ hose_length_ft: _h, ...x }) => x), { onConflict });
+        }
+        // Before the ground-type migration there is no ground_type column; save without it.
+        if (r.error && /ground_type/i.test(r.error.message)) {
+          r = await supabase.from("delivery_location_tanks").upsert(rows.map(({ ground_type: _g, ...x }) => x), { onConflict });
         }
         if (r.error) throw new Error(r.error.message);
       };
@@ -423,6 +430,14 @@ export function LocationEditor({
               style={{ border: "none", background: "transparent", color: MUTE, fontSize: 18, cursor: "pointer" }}>×</button>
             <div style={{ gridColumn: "1 / -1", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ width: 116 }}><CustomSelect value={t.kind} onChange={(v) => patchTank(i, { kind: v as ReceptacleKind })} options={KIND_OPTIONS} buttonStyle={FIELD_SM} /></div>
+              <div role="group" aria-label="Above or below ground" style={{ display: "flex" }}>
+                {GROUND_OPTIONS.map((g) => (
+                  <button key={g.value} type="button" aria-pressed={t.ground === g.value} title={groundLabel(g.value)} onClick={() => patchTank(i, { ground: g.value })}
+                    style={{ border: `1px solid ${t.ground === g.value ? "#fff" : t.ground ? HAIR : "#fbbf24"}`, background: t.ground === g.value ? "#fff" : "transparent", color: t.ground === g.value ? "#000" : t.ground ? MUTE : "#fbbf24", padding: "7px 10px", fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", cursor: "pointer" }}>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
               {t.kind !== "tank" && <input value={t.label} onChange={(e) => patchTank(i, { label: e.target.value })} placeholder="Name (hull, unit #)" style={{ ...FIELD_SM, flex: 1, minWidth: 120 }} />}
               <button type="button" aria-pressed={t.needsFuel} onClick={() => patchTank(i, { needsFuel: !t.needsFuel })}
                 style={{ border: `1px solid ${t.needsFuel ? "#fbbf24" : HAIR}`, background: "transparent", color: t.needsFuel ? "#fbbf24" : MUTE, padding: "7px 10px", fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer" }}>
@@ -432,7 +447,7 @@ export function LocationEditor({
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => setDraft((d) => ({ ...d, tanks: [...d.tanks, { tank_id: null, tank_number: "", product_id: "", capacity: "", hose: "", kind: "tank", label: "", needsFuel: false, requestNote: "" }] }))}
+        <button type="button" onClick={() => setDraft((d) => ({ ...d, tanks: [...d.tanks, { tank_id: null, tank_number: "", product_id: "", capacity: "", hose: "", kind: "tank", ground: "", label: "", needsFuel: false, requestNote: "" }] }))}
           style={{ width: "100%", padding: "12px 0", border: "none", borderTop: `1px solid ${HAIR}`, background: "#050505", color: "#fff", ...CAPS, letterSpacing: "0.1em", cursor: "pointer" }}>
           + Receptacle
         </button>

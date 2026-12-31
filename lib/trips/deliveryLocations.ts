@@ -53,6 +53,11 @@ export type DeliveryLocation = {
 
 import type { ReceptacleKind } from "./types.ts";
 
+/** Above ground or below ground. Every receptacle has one; company exception times key off it. */
+export type GroundType = "agt" | "bgt";
+export const GROUND_OPTIONS: { value: GroundType; label: string }[] = [{ value: "agt", label: "AGT" }, { value: "bgt", label: "BGT" }];
+export const groundLabel = (g: string | null | undefined): string => (g === "agt" ? "Above ground" : "Below ground");
+
 export type LocationTank = {
   tank_id: string;
   location_id: string;
@@ -67,6 +72,8 @@ export type LocationTank = {
   has_gauge?: boolean | null;
   has_capacity?: boolean | null;
   label?: string | null;
+  /** Above or below ground (20261231000000). Absent on older reads, which are below ground. */
+  ground_type?: GroundType | null;
   needs_fuel?: boolean | null;
   request_note?: string | null;
   requested_qty_gallons?: number | null;

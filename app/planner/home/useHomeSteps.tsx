@@ -354,8 +354,8 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
     if (finishDeliveryRow.location_id) {
       // Every tank used, with or without a reading (the first tank of a split is saved here).
       const seen = [
-        ...v.delivered.flatMap((c) => (c.tank_number ? [{ tank_number: c.tank_number, product_id: c.product_id, kind: v.units?.kinds[c.tank_number] ?? null }] : [])),
-        ...v.tanks.map((t) => ({ tank_number: t.tank_number, product_id: t.product_id, kind: v.units?.kinds[t.tank_number] ?? null })),
+        ...v.delivered.flatMap((c) => (c.tank_number ? [{ tank_number: c.tank_number, product_id: c.product_id, kind: v.units?.kinds[c.tank_number] ?? null, ground: v.tankGround?.[c.tank_number] ?? null }] : [])),
+        ...v.tanks.map((t) => ({ tank_number: t.tank_number, product_id: t.product_id, kind: v.units?.kinds[t.tank_number] ?? null, ground: v.tankGround?.[t.tank_number] ?? null })),
       ];
       await rememberTanks(finishDeliveryRow.location_id, seen, locList.tanks);
       // A flagged unit that was fueled, or skipped and taken off the list, is no longer asking for fuel. Skipped ones stay flagged.
@@ -389,9 +389,9 @@ export function useHomeSteps(p: ReturnType<typeof useHomeDispatched>) {
       const seen = [
         ...(p.compTanks ?? []).flatMap((c) => {
           const cl = snap?.compLoads.find((x) => x.compartment_load_id === c.compartment_load_id);
-          return c.tank_number ? [{ tank_number: c.tank_number, product_id: cl?.product_id ?? null }] : [];
+          return c.tank_number ? [{ tank_number: c.tank_number, product_id: cl?.product_id ?? null, ground: p.tankGround?.[c.tank_number] ?? null }] : [];
         }),
-        ...(p.tanks ?? []).map((t) => ({ tank_number: t.tank_number, product_id: t.product_id ?? null })),
+        ...(p.tanks ?? []).map((t) => ({ tank_number: t.tank_number, product_id: t.product_id ?? null, ground: p.tankGround?.[t.tank_number] ?? null })),
       ];
       if (seen.length) void rememberTanks(loc, seen, locList.tanks).then(() => locList.reload());
     }

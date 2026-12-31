@@ -44,6 +44,7 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { busyProps } from "@/lib/ui/pending";
 import { readGeoDeparture } from "@/lib/telematics/geoDepartures";
 import { defaultBeginAt, siteOutcome } from "@/lib/trips/timeOnSite";
+import { GROUND_OPTIONS, groundLabel, type GroundType } from "@/lib/trips/deliveryLocations";
 import { deliveryOffset } from "@/lib/trips/useTripData";
 import { useStoreDeliveries, type StoreDelivery } from "@/app/planner/hooks/useDashboardCards";
 import {
@@ -120,6 +121,8 @@ export type FinishDeliverySubmit = {
   units?: { kinds: Record<string, ReceptacleKind>; skipped: { tank_number: string; kind: ReceptacleKind; label: string | null; clear: boolean }[]; fueled: string[] };
   bioBlends: { compartment_load_id: string; bio_blend: string | null; bio_gallons?: number | null }[];
   details: DeliveryDetails;
+  /** Above or below ground for tanks the driver added here. */
+  tankGround?: Record<string, GroundType>;
 };
 
 export type DeliveryProgress = {
@@ -128,6 +131,8 @@ export type DeliveryProgress = {
   delayNote?: string | null;
   tanks?: DeliveryTankReading[];
   compTanks?: { compartment_load_id: string; tank_number: string | null }[];
+  /** Above or below ground for tanks the driver added here, so the store remembers it. */
+  tankGround?: Record<string, GroundType>;
 };
 
 export type PartialState = { gallons: number; estimated: boolean; meterStart: number | null; meterEnd: number | null };
@@ -149,7 +154,7 @@ const WSTEPS: { id: WStep; label: string }[] = [
 type Draft = {
   choice: Record<string, string>;
   unit: ReadingUnit;
-  extraTanks: { tank_number: string; product_id: string | null }[];
+  extraTanks: { tank_number: string; product_id: string | null; ground?: GroundType }[];
   water: Record<string, string>;
   waterTanks: string[];
   consigneeName: string;
@@ -323,7 +328,9 @@ export function DeliveryDashboard({
   const tankOrder = useMemo(() => tankOrderLocal ?? new Map(
     locationTanks.filter((t) => t.location_id === delivery.location_id && t.sort_order != null).map((t) => [t.tank_number.trim(), Number(t.sort_order)] as [string, number]),
   ), [tankOrderLocal, locationTanks, delivery.location_id]);
-  const [extraTanks, setExtraTanks] = useState<{ tank_number: string; product_id: string | null }[]>([]);
+  const [extraTanks, setExtraTanks] = useState<{ tank_number: string; product_id: string | null; ground?: GroundType }[]>([]);
+  const [newTankGround, setNewTankGround] = useState<GroundType | "">("");
+  const [newTankErr, setNewTankErr] = useState<string | null>(null);
   const [water, setWater] = useState<Record<string, string>>({});
   const [waterTanks, setWaterTanks] = useState<string[]>([]);
   const [consigneeName, setConsigneeName] = useState("");
@@ -371,6 +378,9 @@ export function DeliveryDashboard({
   // A product dropped into a tank saved for another one it is always allowed in (E15 into regular): confirmed first.
   const [crossAsk, setCrossAsk] = useState<{ id: string; tank: string; split: boolean } | null>(null);
   const [newTankText, setNewTankText] = useState("");
+  // Tanks added on the spot carry their above/below-ground choice so the store remembers it.
+  const groundMap = (): Record<string, GroundType> => Object.fromEntries(extraTanks.flatMap((x) => (x.ground ? [[x.tank_number, x.ground] as const] : [])));
+  const saveProgress = (p: DeliveryProgress) => onSaveProgress(extraTanks.some((x) => x.ground) ? { ...p, tankGround: groundMap() } : p);
   const [wstep, setWstep] = useState<WStep>("tanks");
   // Times window: stamped when it opens, editable.
   const [arrivedText, setArrivedText] = useState("");
@@ -679,7 +689,7 @@ export function DeliveryDashboard({
     setPartials((m) => { if (!m[id]) return m; const { [id]: _p, ...rest } = m; return rest; });
     setPickFor(null);
     setErr(null);
-    onSaveProgress({ compTanks: [{ compartment_load_id: id, tank_number: v === RETAIN ? null : v }] });
+    saveProgress({ compTanks: [{ compartment_load_id: id, tank_number: v === RETAIN ? null : v }] });
   };
   // Tank map: connect a compartment to a tank (replace, or add when splitting).
   const tankProduct = (tank: string): string | null =>
@@ -706,7 +716,7 @@ export function DeliveryDashboard({
       const next = [...cur.map((x) => ({ tank: x.tank, gallons: share })), { tank, gallons: Math.round(total - share * (n - 1)) }];
       setSplits((m) => ({ ...m, [id]: next }));
       setSplitId(null);
-      onSaveProgress({ compTanks: [{ compartment_load_id: id, tank_number: next[0].tank }] });
+      saveProgress({ compTanks: [{ compartment_load_id: id, tank_number: next[0].tank }] });
       return;
     }
     choose(id, tank);
@@ -721,7 +731,7 @@ export function DeliveryDashboard({
     if (left.length > 1) return setSplits((m) => ({ ...m, [id]: left }));
     setSplits((m) => { const { [id]: _drop, ...rest } = m; return rest; });
     setChoice((m) => ({ ...m, [id]: left[0]?.tank ?? "" }));
-    onSaveProgress({ compTanks: [{ compartment_load_id: id, tank_number: left[0]?.tank ?? null }] });
+    saveProgress({ compTanks: [{ compartment_load_id: id, tank_number: left[0]?.tank ?? null }] });
   };
   // ── Equipment and boats ("Also at this stop") ──────────────────────────────
   const unitRows: UnitRow[] = (() => {
@@ -752,7 +762,7 @@ export function DeliveryDashboard({
       // Nothing else takes this compartment yet: the unit gets its gallons and the rest stays aboard for the next stop.
       setChoice((m) => ({ ...m, [compId]: tank }));
       if (g < total - 0.5) setPartials((m) => ({ ...m, [compId]: { gallons: Math.round(g * 10) / 10, estimated: true, meterStart: null, meterEnd: null } }));
-      onSaveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: tank }] });
+      saveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: tank }] });
       return null;
     }
     // Another tank already takes it: the unit's gallons come out of that share (largest first).
@@ -760,7 +770,7 @@ export function DeliveryDashboard({
     let take = g;
     for (const t of [...next].sort((a, b) => b.gallons - a.gallons)) { const d = Math.min(t.gallons, take); t.gallons -= d; take -= d; }
     setSplits((m) => ({ ...m, [compId]: [...next.filter((x) => x.gallons > 0.5), { tank, gallons: Math.round(g) }] }));
-    onSaveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: next[0].tank }] });
+    saveProgress({ compTanks: [{ compartment_load_id: compId, tank_number: next[0].tank }] });
     return null;
   };
   const undoUnit = (tank: string) => { for (const c of rows) if (targetsFor(c).some((x) => x.tank === tank)) unlinkComp(c.compartment_load_id, tank); };
@@ -774,10 +784,13 @@ export function DeliveryDashboard({
     const n = newTankText.trim();
     const row = newTankFor ? rows.find((c) => c.compartment_load_id === newTankFor) : null;
     if (!n || !row) return;
-    setExtraTanks((xs) => (xs.some((x) => x.tank_number === n && x.product_id === row.product_id) ? xs : [...xs, { tank_number: n, product_id: row.product_id }]));
+    if (!newTankGround) { setNewTankErr("Pick above ground (AGT) or below ground (BGT)."); return; }
+    setExtraTanks((xs) => (xs.some((x) => x.tank_number === n && x.product_id === row.product_id) ? xs : [...xs, { tank_number: n, product_id: row.product_id, ground: newTankGround }]));
     choose(row.compartment_load_id, n);
     setNewTankFor(null);
     setNewTankText("");
+    setNewTankGround("");
+    setNewTankErr(null);
   };
 
   // ── Times ──────────────────────────────────────────────────────────────────
@@ -820,7 +833,7 @@ export function DeliveryDashboard({
   const closeReadings = () => {
     setStep(null);
     setAllReadings(false);
-    onSaveProgress({ tanks: buildTanks() });
+    saveProgress({ tanks: buildTanks() });
   };
   const fillAfters = (p: (typeof products)[number]) => {
     setReadings((m) => {
@@ -1020,6 +1033,7 @@ export function DeliveryDashboard({
           gallons: p.gallons, estimated: p.estimated, meter_start: p.meterStart, meter_end: p.meterEnd, remaining: after.remaining, net_equiv: after.netEquiv };
       }),
       tanks: buildTanks(),
+      tankGround: extraTanks.some((x) => x.ground) ? groundMap() : undefined,
       consigneeName: consigneeName.trim() || null,
       consigneeSignature: consigneeSig,
       signed: !!signature || signedMine,
@@ -1604,9 +1618,20 @@ export function DeliveryDashboard({
         open={!!newTankFor}
         title="Tank number"
         fields={[{ key: "t", label: "Tank", value: newTankText, onChange: setNewTankText, text: true }]}
-        onCancel={() => setNewTankFor(null)}
+        onCancel={() => { setNewTankFor(null); setNewTankGround(""); setNewTankErr(null); }}
         submitLabel="Use"
         onSubmit={addNewTank}
+        error={newTankErr}
+        footer={
+          <div role="group" aria-label="Above or below ground" style={{ display: "flex", gap: 8 }}>
+            {GROUND_OPTIONS.map((g) => (
+              <button key={g.value} type="button" aria-pressed={newTankGround === g.value} onClick={() => { setNewTankGround(g.value); setNewTankErr(null); }}
+                style={{ ...pill(newTankGround === g.value), flex: 1, padding: "12px 0", fontSize: 14 }}>
+                {g.label}<span style={{ display: "block", fontSize: 11, fontWeight: 500, opacity: 0.75 }}>{groundLabel(g.value)}</span>
+              </button>
+            ))}
+          </div>
+        }
       />
 
       <ValueEntryOverlay
@@ -1677,7 +1702,7 @@ export function DeliveryDashboard({
             </div>
             {allTanks.length === 0 && <div style={{ fontSize: 12, color: muted }}>Pick tanks for the compartments first.</div>}
             {waterTanks.length > 0 && (
-              <button type="button" onClick={() => { setWaterTanks([]); setWater({}); setWaterOpen(false); onSaveProgress({ tanks: buildTanks() }); }}
+              <button type="button" onClick={() => { setWaterTanks([]); setWater({}); setWaterOpen(false); saveProgress({ tanks: buildTanks() }); }}
                 style={{ marginTop: 10, background: "transparent", border: "none", padding: 0, color: muted, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
                 No water after all, clear it
               </button>
@@ -1687,7 +1712,7 @@ export function DeliveryDashboard({
         cancelLabel="Close"
         onCancel={() => setWaterOpen(false)}
         submitLabel="Done"
-        onSubmit={() => { setWaterOpen(false); onSaveProgress({ tanks: buildTanks() }); }}
+        onSubmit={() => { setWaterOpen(false); saveProgress({ tanks: buildTanks() }); }}
       />
 
       {/* Consignee signature: a card in portrait, the whole screen sideways */}
