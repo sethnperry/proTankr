@@ -14,7 +14,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { DEFAULT_TRIP_SETTINGS, deliveryOffset, loadingOffset, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
-import { TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
+import { ARM_DOWN_ISSUE, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
 import { CarrierCard } from "./CarrierCard";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
@@ -59,7 +59,7 @@ function CheckRow({ label, help, value, onChange, disabled }: {
         <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{label}</div>
         <div style={{ fontSize: 12, color: muted }}>{help}</div>
       </div>
-      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22 }} />
+      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22, minWidth: 22, flexShrink: 0 }} />
     </label>
   );
 }
@@ -246,7 +246,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
       <div style={card}>
         <div style={title}>Terminal issues (built in)</div>
         <div style={{ fontSize: 13, color: muted }}>
-          {TERMINAL_ISSUES.map((t) => t.label).join(", ")}. Drivers pick these when a rack is slow or they can&apos;t load.
+          {[...TERMINAL_ISSUES, ARM_DOWN_ISSUE].map((t) => t.label).join(", ")}. Drivers pick these when a rack is slow or they can&apos;t load. Arm Down asks which lane, and warns only drivers loading that product at that rack.
           They show on the PTD with the times, and warn other drivers headed to that terminal. Out of Allocation only
           warns your own drivers.
         </div>
