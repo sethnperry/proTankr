@@ -44,6 +44,7 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { busyProps } from "@/lib/ui/pending";
 import { readGeoDeparture } from "@/lib/telematics/geoDepartures";
 import { defaultBeginAt, siteOutcome } from "@/lib/trips/timeOnSite";
+import { resolveLimit } from "@/lib/trips/timeLimits";
 import { GROUND_OPTIONS, groundLabel, type GroundType } from "@/lib/trips/deliveryLocations";
 import { deliveryOffset } from "@/lib/trips/useTripData";
 import { useStoreDeliveries, type StoreDelivery } from "@/app/planner/hooks/useDashboardCards";
@@ -802,7 +803,16 @@ export function DeliveryDashboard({
   const timesNow: StepTimes = { arrivedAt: arrivedIso, beginAt: beginIso || arrivedIso, leftAt: finishIso || arrivedIso };
   // One rule: total time on site, Arrive to Finish, against the company's Delivery time. A delay already logged here
   // explains that much of it first, so a reason is only asked for what is left.
-  const limitMin = settings.delivery_delay_threshold_minutes;
+  // A longer limit for these products, a pump off, an above-ground tank or this store replaces the company number.
+  const groundOf = (tank: string | null | undefined): string | null =>
+    !tank ? null : locationTanks.find((t) => t.location_id === delivery.location_id && t.tank_number.trim() === String(tank).trim())?.ground_type
+      ?? extraTanks.find((x) => x.tank_number === tank)?.ground ?? "bgt";
+  const usedTanks = delivered.flatMap((c) => (splits[c.compartment_load_id]?.length ? splits[c.compartment_load_id].map((x) => x.tank) : [choice[c.compartment_load_id]]));
+  const limit = resolveLimit(settings.delivery_delay_threshold_minutes, "delivery", settings.time_exceptions, {
+    productIds: delivered.map((c) => c.product_id), deliveryType: delivery.delivery_type,
+    grounds: usedTanks.map(groundOf), locationId: delivery.location_id,
+  });
+  const limitMin = limit.minutes;
   const outcome = finishIso ? siteOutcome({ arrivedAt: arrivedIso, finishAt: finishIso, recordedDelayMin, limitMin }) : null;
   const milesProblem = (): string | null => {
     if (miles == null) return isLast ? "Enter ending miles." : null;
@@ -1540,7 +1550,7 @@ export function DeliveryDashboard({
           {outcome && outcome.kind === "over" && (
             <div style={{ ...sectionCard }}>
               <div style={{ fontSize: 15, color: "#fff", lineHeight: 1.45 }}>
-                Total time here was over the {fmtMin(limitMin)} limit by <b>{fmtMin(outcome.minutes)}</b>{recordedDelayMin > 0 ? `, even after the ${fmtMin(recordedDelayMin)} you logged` : ""}.
+                Total time here was over the {fmtMin(limitMin)} limit{limit.because ? " (extended for this stop)" : ""} by <b>{fmtMin(outcome.minutes)}</b>{recordedDelayMin > 0 ? `, even after the ${fmtMin(recordedDelayMin)} you logged` : ""}.
                 {recordedDelayMin > 0 ? "Was there more delay?" : "Was there a delay?"}
               </div>
               <div style={{ display: "flex", gap: 10, marginTop: 12 }}>

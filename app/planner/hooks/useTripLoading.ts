@@ -1,3 +1,4 @@
+import { resolveLimit } from "@/lib/trips/timeLimits";
 import { fetchTruckShipments } from "@/lib/telematics/useTruckReading";
 import { shipmentsForPickup, type GeoShipment } from "@/lib/telematics/shipmentMatch";
 import { readGeoDeparture } from "@/lib/telematics/geoDepartures";
@@ -128,7 +129,14 @@ export function useTripLoading(a: Args) {
     return {
       pickupName: null,
       geotabBols,
-      settings: tripSettings,
+      // A longer limit for this product or terminal replaces the company number for everything downstream.
+      settings: {
+        ...tripSettings,
+        loading_delay_threshold_minutes: resolveLimit(tripSettings.loading_delay_threshold_minutes, "loading", tripSettings.time_exceptions, {
+          productIds: [...comps.map((c) => c.product_id), ...Object.values(compPlan).map((v) => (v && !v.empty ? String(v.productId ?? "") : null)), ...plannedProductIds],
+          terminalId: tripPickup.terminal_id ? String(tripPickup.terminal_id) : null,
+        }).minutes,
+      },
       reasons: tripReasons.filter((r) => r.kind === "loading" && r.is_active),
       arrivedAt: tripPickup.arrived_at,
       departedAt: readGeoDeparture(tripPickup.pickup_id),

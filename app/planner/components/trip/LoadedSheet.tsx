@@ -6,6 +6,7 @@
 // and API come from the Planner's Log the Load; net is calculated from them
 // and can be edited to match the BOL.
 
+import { resolveLimit } from "@/lib/trips/timeLimits";
 import { bolProblem } from "@/lib/trips/bols";
 import { readFinishLoading } from "@/lib/trips/finishStamp";
 import React, { useEffect, useMemo, useState } from "react";
@@ -159,7 +160,11 @@ export function LoadedSheet({
       return next;
     }));
 
-  const delayNeeded = needsDelayReason(minutesAtRack(times.arrivedAt, times.leftAt), settings.loading_delay_threshold_minutes);
+  // A longer limit for this product or terminal replaces the company number.
+  const loadingLimit = resolveLimit(settings.loading_delay_threshold_minutes, "loading", settings.time_exceptions, {
+    productIds: compLoads.map((c) => c.product_id), terminalId: pickup.terminal_id ? String(pickup.terminal_id) : null,
+  }).minutes;
+  const delayNeeded = needsDelayReason(minutesAtRack(times.arrivedAt, times.leftAt), loadingLimit);
   const totals = useMemo(() => rows.reduce(
     (a, r) => ({ gross: a.gross + (numOrNull(r.gross) ?? 0), net: a.net + (numOrNull(r.net) ?? 0) }),
     { gross: 0, net: 0 },
@@ -168,7 +173,7 @@ export function LoadedSheet({
   const submit = async () => {
     const tp = timesProblem(times);
     if (tp) return setErr(tp);
-    if (!delayReasonOk(times, settings.loading_delay_threshold_minutes, reasonId, note)) return setErr("Pick a delay reason.");
+    if (!delayReasonOk(times, loadingLimit, reasonId, note)) return setErr("Pick a delay reason.");
     const bolErr = rows.map((r) => bolProblem(perRowBol ? r.bol : bol)).find(Boolean);
     if (bolErr) return setErr(bolErr);
     if (rows.some((r) => !(numOrNull(r.gross)! > 0))) return setErr("Every compartment needs gross gallons.");
@@ -277,7 +282,7 @@ export function LoadedSheet({
       <div style={sectionCard}>
         <div style={sectionTitle}>Times</div>
         <TimesEditor times={times} onChange={setTimes} beginLabel="Begin loading" />
-        <DelayReasonField times={times} threshold={settings.loading_delay_threshold_minutes} reasons={reasons} kind="loading"
+        <DelayReasonField times={times} threshold={loadingLimit} reasons={reasons} kind="loading"
           reasonId={reasonId} note={note} onChange={(id, n) => { setReasonId(id); setNote(n); }} />
       </div>
 

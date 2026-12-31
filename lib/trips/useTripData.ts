@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { DeliveryLocation, LocationTank } from "./deliveryLocations";
+import type { TimeException } from "./timeLimits";
 
 export type TripSettings = {
   /** The one address that approves repair requests (Truck Down). */
@@ -41,6 +42,8 @@ export type TripSettings = {
   // The permanent line above Begin in the terminal and drop site windows (20261116000000). Absent or blank = the default.
   sop_terminal_begin?: string | null;
   sop_drop_begin?: string | null;
+  // Longer time limits for particular products, pump offs, above-ground tanks and sites (20261231010000). Absent = none.
+  time_exceptions?: TimeException[];
 };
 
 export const DEFAULT_TRIP_SETTINGS: TripSettings = {
@@ -88,12 +91,14 @@ export function useTripSettings(companyId: string | null) {
   const load = useCallback(async () => {
     if (!companyId || !cacheKey) return;
     try {
-      const [s, r] = await Promise.all([
+      const [s, r, x] = await Promise.all([
         supabase.from("trip_settings").select("*").eq("company_id", companyId).maybeSingle(),
         supabase.from("delay_reasons").select("reason_id,kind,label,sort_order,is_active,category").eq("company_id", companyId)
           .order("sort_order").order("label"),
+        // Before the exceptions migration the table is missing: no exceptions, the company numbers apply.
+        supabase.from("trip_time_exceptions").select("exception_id,company_id,applies_to,kind,product_id,delivery_type,ground_type,terminal_id,location_id,limit_minutes").eq("company_id", companyId),
       ]);
-      const next = { ...DEFAULT_TRIP_SETTINGS, ...((s.data as Partial<TripSettings>) ?? {}) };
+      const next = { ...DEFAULT_TRIP_SETTINGS, ...((s.data as Partial<TripSettings>) ?? {}), time_exceptions: x.error ? [] : ((x.data ?? []) as TimeException[]) };
       const list = (r.data ?? []) as DelayReason[];
       if (!s.error) setSettings(next);
       if (!r.error) setReasons(list);

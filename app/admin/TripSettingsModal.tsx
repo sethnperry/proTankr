@@ -16,6 +16,8 @@ import { FullscreenModal } from "@/lib/ui/FullscreenModal";
 import { DEFAULT_TRIP_SETTINGS, deliveryOffset, loadingOffset, type DelayReason, type TripSettings } from "@/lib/trips/useTripData";
 import { ARM_DOWN_ISSUE, TERMINAL_ISSUES } from "@/lib/trips/terminalIssues";
 import { CarrierCard } from "./CarrierCard";
+import { TimeExceptions } from "./TimeExceptions";
+import { useTimeAverages } from "./useTimeAverages";
 import { CustomSelect } from "@/lib/ui/CustomSelect";
 import { KINDS_WITH_CATEGORY, KIND_TITLE, SHIFT_CATEGORIES, categoryLabel, type ReasonKind } from "@/lib/reasons/reasons";
 
@@ -32,8 +34,8 @@ const btn: React.CSSProperties = {
 };
 const link: React.CSSProperties = { border: "none", background: "transparent", color: "rgba(255,255,255,0.75)", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0 };
 
-function NumRow({ label, help, value, onChange, disabled }: {
-  label: string; help: string; value: number; onChange: (n: number) => void; disabled: boolean;
+function NumRow({ label, help, value, onChange, disabled, avg }: {
+  label: string; help: string; value: number; onChange: (n: number) => void; disabled: boolean; avg?: number | null;
 }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
@@ -42,6 +44,7 @@ function NumRow({ label, help, value, onChange, disabled }: {
         <div style={{ fontSize: 12, color: muted }}>{help}</div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        {avg != null && <span title="Average over the last 90 days" style={{ fontSize: 11, color: muted, whiteSpace: "nowrap" }}>avg {avg}</span>}
         <input type="number" inputMode="numeric" value={value} disabled={disabled}
           onChange={(e) => onChange(Math.max(0, Math.round(Number(e.target.value) || 0)))} style={{ ...input, opacity: disabled ? 0.5 : 1 }} />
         <span style={{ fontSize: 13, color: muted }}>min</span>
@@ -71,6 +74,7 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
   const [reasons, setReasons] = useState<DelayReason[]>([]);
   const [newLabel, setNewLabel] = useState<Record<string, string>>({});
   const [newCategory, setNewCategory] = useState<Record<string, string>>({});
+  const averages = useTimeAverages(companyId, open);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -162,9 +166,11 @@ export default function TripSettingsModal({ open, onClose, companyId, isAdmin }:
         <div style={title}>Times</div>
         {!isAdmin && <div style={{ fontSize: 12, color: muted, marginBottom: 10 }}>Only an admin can change these.</div>}
         <NumRow label="Loading time" help="Total time at the rack, from Arrive to Finish Loading. Longer than this asks the driver for a reason. A delay they already logged counts against it first."
-          value={settings.loading_delay_threshold_minutes} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, loading_delay_threshold_minutes: n }))} />
+          value={settings.loading_delay_threshold_minutes} disabled={!isAdmin} avg={averages?.loading(null) ?? null} onChange={(n) => setSettings((s) => ({ ...s, loading_delay_threshold_minutes: n }))} />
+        <TimeExceptions companyId={companyId} applies="loading" isAdmin={isAdmin} baseMinutes={settings.loading_delay_threshold_minutes} averages={averages} />
         <NumRow label="Delivery time" help="Total time at the store, from Arrive to Finish Delivery. Longer than this asks the driver for a reason. A delay they already logged counts against it first."
-          value={settings.delivery_delay_threshold_minutes} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, delivery_delay_threshold_minutes: n }))} />
+          value={settings.delivery_delay_threshold_minutes} disabled={!isAdmin} avg={averages?.delivery(null) ?? null} onChange={(n) => setSettings((s) => ({ ...s, delivery_delay_threshold_minutes: n }))} />
+        <TimeExceptions companyId={companyId} applies="delivery" isAdmin={isAdmin} baseMinutes={settings.delivery_delay_threshold_minutes} averages={averages} />
         <NumRow label="Begin Loading setback" help="If the driver forgot to tap Begin Loading, Began is prefilled this long before they finish."
           value={loadingOffset(settings)} disabled={!isAdmin} onChange={(n) => setSettings((s) => ({ ...s, loading_begin_offset_minutes: n }))} />
         <NumRow label="Begin Delivering setback" help="If the driver forgot to tap Begin, Began is prefilled this long before they tap Finish Delivery."
